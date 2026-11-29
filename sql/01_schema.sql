@@ -6,6 +6,7 @@
 -- After the first setup, never run it again: the family's real check-ins live in these tables.
 --
 -- Order: 01_schema.sql -> 03_lock_down_api.sql -> 04_add_member.sql -> 07_strava.sql -> 08_pause.sql.
+-- (09_demo_backfill.sql and 10_restore_real_data.sql are optional: made-up history for the class demo, and its undo.)
 -- (02_remove_demo_data.sql is only for databases that were set up with the old demo data.)
 --
 -- PHASE 4 CHANGES IN ONE PARAGRAPH

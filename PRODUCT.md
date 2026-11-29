@@ -44,7 +44,8 @@ A private board for one family, built around one person's recovery. Not a fitnes
 
 ## Evidence on Hand
 
-- Real family data starts November 2026. No earlier history, no testimonials, no metrics to cite. Do not invent any.
+- Real family data starts November 2026. No earlier history, no testimonials, no metrics to cite. Do not invent any in the app's copy.
+- For the class presentations, `sql/09_demo_backfill.sql` replaces the family's goals and check-ins with made-up demo data from Oct 1, 2026 (one goal per person per month). The real rows are kept in backup tables; `sql/10_restore_real_data.sql` puts them back. While the demo data is loaded, the numbers on screen are not real.
 
 ## Product Principles
 
