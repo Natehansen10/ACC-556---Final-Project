@@ -58,10 +58,11 @@
   --color-success-600: #4f6150; /* fills behind white checks, 6.65:1 */
   --color-success-700: #34432f; /* text on the tint, 9.2:1 */
 
-  /* Hanken Grotesk and Instrument Serif are loaded with next/font in app/layout.tsx. */
-  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+  /* Inter is loaded with next/font in app/layout.tsx. Titles use the same font (font-display). */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --font-display: var(--font-instrument), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Motion (DESIGN.md, Motion): two easings. Expo for presses and pops, spring for sliding pills. */
@@ -129,11 +130,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Display serif: titles only, 20px and up. One weight (400); never faked bold or italic.
-   Unlayered on purpose, so it wins over any font-weight utility on the same element. */
+/* Titles: the same font as the body, set semibold with tighter letter spacing.
+   Unlayered on purpose, so it wins over any font-weight or tracking utility on the same element. */
 .font-display {
-  font-weight: 400;
-  font-synthesis: none;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 /* Browser surfaces carry the palette too. */

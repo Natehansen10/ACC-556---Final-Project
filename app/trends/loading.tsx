@@ -20,7 +20,7 @@ export default function Loading() {
 
       <Card>
         <div className="mb-4">
-          <Skeleton className="h-7 w-56 rounded-lg sm:h-[1.875rem]" />
+          <Skeleton className="h-6 w-56 rounded-lg sm:h-7" />
           <Skeleton className={`${line20} mt-1 w-full max-w-md`} />
           <Skeleton className={`${line20} w-1/2 sm:hidden`} />
         </div>
