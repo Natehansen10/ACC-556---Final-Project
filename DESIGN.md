@@ -36,27 +36,28 @@ colors:
   viz-ink: "#1c1b1a"
 typography:
   display:
-    fontFamily: "Instrument Serif, Iowan Old Style, Palatino Linotype, Georgia, serif"
-    fontSize: "2.5rem"
-    fontWeight: 400
-    lineHeight: 1.05
-    letterSpacing: "-0.01em"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
   headline:
-    fontFamily: "Instrument Serif, Iowan Old Style, Palatino Linotype, Georgia, serif"
-    fontSize: "1.5rem"
-    fontWeight: 400
-    lineHeight: 1.15
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
   title:
-    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 600
   body:
-    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
   label:
-    fontFamily: "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 400
   code:
@@ -150,7 +151,7 @@ The system was adapted from `design/DESIGN.reference.md`, an analysis of Oura's 
 
 ## Overview
 
-**Creative North Star: "The Oatmeal Journal".** A paper journal the family keeps together: warm oatmeal page, cream cards, serif titles, one mark per day. Calm, warm, premium. A considered object, not a fitness app.
+**Creative North Star: "The Oatmeal Journal".** A paper journal the family keeps together: warm oatmeal page, cream cards, clean sans titles, one mark per day. Calm, warm, premium. A considered object, not a fitness app.
 
 A warm oatmeal page with cream cards, a header the same color as the page, one charcoal color for actions, and olive only for "done" and "won". Checking in is the main event: each of your goals is one large button. Everything else is quieter. Mobile first, with a tab bar at the bottom on phones.
 
@@ -158,7 +159,7 @@ A warm oatmeal page with cream cards, a header the same color as the page, one c
 - Every control is at least 44px tall; the check-in button is 64px.
 - Charcoal for actions and selection; olive only for completion, met targets, positive change, and prizes.
 - Done = olive circle with a check, missed = faint dot, today not yet = open ring. Never color alone.
-- Instrument Serif for titles, Hanken Grotesk for everything else.
+- One font, Inter: semibold with tight tracking for titles, regular for everything else.
 - Depth comes from surface steps (page, then card, then tint) and hairlines. No shadows on cards.
 - Plain HTML/CSS charts in a warm ochre ramp, separate from the olive "done" color.
 - Light mode only.
@@ -195,20 +196,20 @@ Warm neutrals, one charcoal action ramp, and one olive for success. Token names 
 
 ## Typography
 
-Both fonts load through `next/font/google` in `app/layout.tsx`, so they are downloaded at build time and served from our own site.
+One font, loaded through `next/font/google` in `app/layout.tsx`, so it is downloaded at build time and served from our own site. (Until Nov 29, 2026 titles were Instrument Serif and body text was Hanken Grotesk.)
 
-- **Display Font:** [Instrument Serif](https://fonts.google.com/specimen/Instrument+Serif), weight 400 plus italic. Exposed as `--font-display` (class `font-display`). Never bold, `font-synthesis: none`, never below 20px.
-- **Body Font:** [Hanken Grotesk](https://fonts.google.com/specimen/Hanken+Grotesk), weights 400, 500, 600, 700. Exposed as `--font-sans`, with the system sans-serif stack as fallback.
+- **Font:** [Inter](https://fonts.google.com/specimen/Inter), a variable font (every weight in one file). Exposed as `--font-sans` and `--font-display`, with the system sans-serif stack as fallback.
+- **Titles** use the class `font-display`: weight 600, letter spacing -0.02em, never below 18px.
 - **Mono Font:** system monospace stack, kept as a token; the UI does not currently show code.
 
 ### Hierarchy
-- **Display** (serif 400, 2.5rem on phones, 2.75rem from 640px, line-height 1.05, tracking -0.01em): page titles. The sign-in headline runs larger (up to 3.5rem on desktop).
-- **Headline** (serif 400, 1.5rem to 1.625rem): card and section titles ("Your goals", "Family", the Leaderboard month, the Trends report). The header family name is serif at 1.3rem.
-- **Title** (sans 600, 1rem): goal names and people's names.
-- **Body** (sans 400, 0.875rem; 1rem in inputs on phones so iOS doesn't zoom): most text.
-- **Label** (sans 400, 0.75rem): weekday labels, legends, axis ticks, footer. Nothing smaller than 12px.
+- **Display** (600, 2rem on phones, 2.25rem from 640px, line-height 1.1, tracking -0.02em): page titles. The sign-in headline runs larger (2.25rem on phones, up to 3.25rem on desktop).
+- **Headline** (600, 1.25rem to 1.375rem): card and section titles ("Your goals", "Family", the Leaderboard month, the Trends report). The header family name is 1.125rem.
+- **Title** (600, 1rem): goal names and people's names.
+- **Body** (400, 0.875rem; 1rem in inputs on phones so iOS doesn't zoom): most text.
+- **Label** (400, 0.75rem): weekday labels, legends, axis ticks, footer. Nothing smaller than 12px.
 
-Numbers stay `tabular-nums` in the sans, never the serif. Long text uses `text-pretty`; explanatory paragraphs cap at 60ch (about 80 characters).
+Numbers stay `tabular-nums`. Long text uses `text-pretty`; explanatory paragraphs cap at 60ch (about 80 characters).
 
 ## Layout
 
@@ -250,7 +251,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 ## Components
 
 ### Header and navigation
-- Header: page color with a 1px hairline under it. Family name in Instrument Serif, ink. "Sign out" in muted sans, 14px/500.
+- Header: page color with a 1px hairline under it. Family name in the title style (Inter 600), ink. "Sign out" in muted sans, 14px/500.
 - Desktop (TopNav): muted text links; the current page is a charcoal pill with white text. Each link is a 44px target. One pill slides between the links (it measures the current link, since the links have different widths).
 - Phone (TabBar): surface background, hairline on top, 64px plus the safe-area inset. The current tab is a charcoal pill holding its white icon and label. One pill, a quarter of the bar wide, slides between the four tabs; the icon and label turn white over 200ms.
 - Installed to the home screen, the header and tab bar pad themselves by the safe-area insets.
@@ -286,7 +287,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Plain HTML/CSS bars, no browser JavaScript, in the ochre ramp. Every mark is a 44px focusable target with a charcoal tooltip on hover, tap, and keyboard focus. Under each chart: the rows as a table, one tap away. The app does not show SQL.
 
 ### Sign-in page (front door)
-- Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): serif headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
+- Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
 - The example board reuses the day-dot marks, is `aria-hidden`, carries an "Example" tag, and uses generic goal names only. No real names, stats, or quotes.
 - Signed out, the header shows the brand mark (an olive circle with a white check: the app icon without its charcoal tile) beside "Family Health Tracker".
 
@@ -299,7 +300,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - **Do** keep every control at least 44px tall and every label at least 12px.
 - **Do** keep olive for completion only, and never show a month in progress as a decline.
 - **Do** keep the table one tap away on Trends.
-- **Do** keep the serif for titles at 20px and up, at weight 400.
+- **Do** keep titles in `font-display` (Inter 600, tight tracking) and don't add a second font.
 - **Don't** add a second filled action color, or put a shadow on anything but a tooltip.
 - **Don't** add a chart, component, icon, or animation library. Icons are inline SVG on a 24px grid, 1.75 stroke.
 - **Don't** nest cards, or use unicode glyphs as icons.

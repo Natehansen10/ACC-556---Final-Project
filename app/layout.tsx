@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, Instrument_Serif } from "next/font/google";
+import { Inter } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
@@ -7,20 +7,13 @@ import { TabBar, TopNav } from "@/components/nav";
 import { getCurrentMember } from "@/lib/auth";
 import "./globals.css";
 
-// Fonts are downloaded at build time and served from this site (next/font), so the browser
-// never calls Google. Each is exposed as a CSS variable that app/globals.css maps to
-// --font-sans (all UI) and --font-display (titles only).
-const hanken = Hanken_Grotesk({
+// One font for the whole app: Inter. It is downloaded at build time and served from this site
+// (next/font), so the browser never calls Google. It is exposed as a CSS variable that
+// app/globals.css maps to --font-sans (all UI) and --font-display (titles, set heavier and tighter).
+// Inter is a "variable" font: one file holds every weight from 100 to 900.
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-hanken",
-  display: "swap",
-});
-const instrument = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-instrument",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -58,7 +51,7 @@ export const viewport: Viewport = {
   themeColor: "#f7f1e8",
 };
 
-// Header: cream like the page with a hairline under it. Family name (serif), the four pages (desktop), who's signed in. On phones the
+// Header: cream like the page with a hairline under it. Family name (title style), the four pages (desktop), who's signed in. On phones the
 // pages move to a tab bar at the bottom. Hidden pieces on /login and /setup.
 async function Header() {
   const me = await getCurrentMember().catch(() => null);
@@ -66,7 +59,7 @@ async function Header() {
     <>
       <header className="border-b border-divider bg-background pt-[env(safe-area-inset-top)] text-foreground">
         <div className="mx-auto flex min-h-14 max-w-4xl items-center justify-between gap-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5 py-3 font-display text-[1.3rem] leading-tight">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5 py-3 font-display text-lg leading-tight">
             {!me && <BrandMark />}
             <span className="truncate">{me ? me.family_name : "Family Health Tracker"}</span>
           </Link>
@@ -111,7 +104,7 @@ function BrandMark() {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${hanken.variable} ${instrument.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <Suspense fallback={<header className="min-h-14 border-b border-divider bg-background" />}>
           <Header />

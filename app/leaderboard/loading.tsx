@@ -15,7 +15,7 @@ export default function Loading() {
 
       <Card>
         <div className="mb-4">
-          <Skeleton className="h-7 w-44 rounded-lg sm:h-[1.875rem]" />
+          <Skeleton className="h-6 w-44 rounded-lg sm:h-7" />
           {/* The line under the month wraps to three lines on phones, one on desktop. */}
           <Skeleton className={`${line20} mt-1 w-full max-w-[17rem] sm:max-w-xl`} />
           <Skeleton className={`${line20} w-full max-w-[17rem] sm:hidden`} />

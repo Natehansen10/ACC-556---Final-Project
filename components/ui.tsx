@@ -2,10 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SlidingPill } from "./sliding-pill";
 
-// Serif titles (Instrument Serif, never bold, never under 20px).
+// Titles (Inter semibold, tight tracking; see .font-display in globals.css). Never under 20px.
 export const pageTitleClass =
-  "font-display text-[2.5rem] leading-[1.05] tracking-[-0.01em] text-balance sm:text-[2.75rem]";
-export const titleClass = "font-display text-2xl leading-[1.15] text-balance sm:text-[1.625rem]";
+  "font-display text-[2rem] leading-[1.1] text-balance sm:text-[2.25rem]";
+export const titleClass = "font-display text-xl leading-6 text-balance sm:text-[1.375rem] sm:leading-7";
 
 // Flat: a hairline border on the cream surface, no shadow. Never nest cards.
 // Concentric corners: outer radius = inner radius + padding. The card's padding is 16px
