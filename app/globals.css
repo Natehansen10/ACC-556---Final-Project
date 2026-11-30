@@ -349,6 +349,65 @@ summary::-webkit-details-marker {
   animation: ring-glow 800ms var(--ease-out-expo) both;
 }
 
+/* The podium (Leaderboard): the blocks rise from the floor, then each person steps up onto
+   theirs. The stage lights sway slowly and the crown settles onto first place. */
+@keyframes podium-block {
+  from {
+    transform: scaleY(0);
+  }
+}
+.podium-block {
+  transform-origin: bottom;
+  animation: podium-block 700ms var(--ease-out-expo) both;
+}
+@keyframes podium-step {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.podium-step {
+  animation: podium-step 700ms var(--ease-out-expo) both;
+}
+@keyframes spotlight {
+  0%,
+  100% {
+    transform: translateX(-50%) rotate(-3deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateX(-50%) rotate(3deg);
+    opacity: 1;
+  }
+}
+.spotlight {
+  transform-origin: top center;
+  background: linear-gradient(180deg, rgb(255 253 248 / 0.95) 0%, rgb(255 253 248 / 0.45) 55%, transparent 92%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  animation: spotlight 7s ease-in-out infinite;
+}
+@keyframes crown {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) rotate(-14deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+}
+.crown {
+  animation: crown 600ms var(--ease-spring) 1900ms both;
+}
+
 /* The prize reveal: each line slides up into place, its bar fills, and the winners get confetti. */
 @keyframes reveal-in {
   from {
@@ -373,6 +432,10 @@ summary::-webkit-details-marker {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .podium-block,
+  .podium-step,
+  .spotlight,
+  .crown,
   .reveal-in,
   .reveal-bar,
   .confetti > span,
