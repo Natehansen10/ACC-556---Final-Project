@@ -3,12 +3,7 @@ import { ActionButton } from "@/components/forms";
 import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, titleClass } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { formatDate, hoursMinutes, miles, yards } from "@/lib/format";
-import {
-  getFamilyMembers,
-  getStravaHistoryStart,
-  getVolume,
-  type VolumeRow,
-} from "@/lib/queries";
+import { getStravaHistoryStart, getVolume, type VolumeRow } from "@/lib/queries";
 import { stravaConfigured } from "@/lib/strava";
 
 // The time ranges, newest first. days = how many days back from today (today included).
@@ -38,8 +33,7 @@ export default async function VolumePage({
   const params = await searchParams;
   const range = RANGES.find((r) => r.key === params.range) ?? RANGES[1];
 
-  const [members, rows, myFirstDay] = await Promise.all([
-    getFamilyMembers(me.family_id),
+  const [rows, myFirstDay] = await Promise.all([
     getVolume(me.family_id, me.today, range.days),
     getStravaHistoryStart(me.id),
   ]);
@@ -57,7 +51,6 @@ export default async function VolumePage({
   people.sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id));
 
   const connected = people.some((p) => p.id === me.id);
-  const notConnected = members.filter((m) => !people.some((p) => p.id === m.id));
   // Each sport's bars are drawn against the biggest total in the family for that sport.
   const maxOf = (sport: string) => Math.max(0, ...rows.filter((r) => r.sport === sport).map((r) => r.meters));
   // "Import my past year" is offered until we hold something from before this month.
@@ -233,11 +226,6 @@ export default async function VolumePage({
               </>
             )}
 
-            {notConnected.length > 0 && people.length > 0 && (
-              <p className="mt-4 border-t border-divider pt-3 text-sm text-muted text-pretty">
-                Not on Strava here yet: {notConnected.map((m) => m.full_name).join(", ")}
-              </p>
-            )}
           </Card>
         </>
       )}
