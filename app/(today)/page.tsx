@@ -318,7 +318,8 @@ function groupByGoal(cells: TodayCell[]) {
 }
 
 // Your Strava: one line, with your recent activities tucked inside. Only ever rendered on
-// your own card: Strava's API terms say a person's activities may only be shown to that person.
+// your own card: a person's activities are shown only to that person. (The Volume page shows
+// the family each connected person's totals, never the activities.)
 async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals: boolean }) {
   const status = await getStravaStatus(memberId);
   if (!status.connected) {
@@ -326,6 +327,7 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-4">
         <p className="max-w-md text-sm text-muted text-pretty">
           Use Strava? Connect it and your runs, walks, and rides check in matching goals for you.
+          The family also sees your distance totals on Volume.
         </p>
         {/* A plain link, not a form: the route redirects to strava.com. */}
         <a
@@ -352,7 +354,7 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
         </span>
       </summary>
       <div className="mt-2 flex flex-col gap-3">
-        <p className="text-sm text-muted">Only you see this list. Your family sees only the check-ins.</p>
+        <p className="text-sm text-muted">Only you see this list. Your family sees the check-ins, and your distance totals on Volume.</p>
         {activities.length === 0 ? (
           <p className="text-sm text-muted">No Strava activities this month yet.</p>
         ) : (

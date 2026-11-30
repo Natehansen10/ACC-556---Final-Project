@@ -51,7 +51,7 @@ export const viewport: Viewport = {
   themeColor: "#f7f1e8",
 };
 
-// Header: cream like the page with a hairline under it. Family name (title style), the four pages (desktop), who's signed in. On phones the
+// Header: cream like the page with a hairline under it. Family name (title style), the five pages (desktop), who's signed in. On phones the
 // pages move to a tab bar at the bottom. Hidden pieces on /login and /setup.
 async function Header() {
   const me = await getCurrentMember().catch(() => null);

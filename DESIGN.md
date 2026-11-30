@@ -213,7 +213,7 @@ Numbers stay `tabular-nums`. Long text uses `text-pretty`; explanatory paragraph
 
 ## Layout
 
-Single centered column, max width 56rem, 16px side gutter. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the four pages move into the header. Family lists are one card with dividers, never a card per person.
+Single centered column, max width 56rem, 16px side gutter. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the five pages move into the header. Family lists are one card with dividers, never a card per person.
 
 ## Elevation & Depth
 
@@ -251,7 +251,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 ### Header and navigation
 - Header: page color with a 1px hairline under it. Family name in the title style (Inter 600), ink. "Sign out" in muted sans, 14px/500.
 - Desktop (TopNav): muted text links; the current page is a charcoal pill with white text. Each link is a 44px target. One pill slides between the links (it measures the current link, since the links have different widths).
-- Phone (TabBar): surface background, hairline on top, 64px plus the safe-area inset. The current tab is a charcoal pill holding its white icon and label. One pill, a quarter of the bar wide, slides between the four tabs; the icon and label turn white over 200ms.
+- Phone (TabBar): surface background, hairline on top, 64px plus the safe-area inset. The current tab is a charcoal pill holding its white icon and label. Five tabs: Today, Goals, Leaders (short for Leaderboard, which doesn't fit at this width), Trends, Volume. One pill, a fifth of the bar wide, slides between them; the icon and label turn white over 200ms.
 - Installed to the home screen, the header and tab bar pad themselves by the safe-area insets.
 
 ### Check-in button (CheckRow)
@@ -283,6 +283,11 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 
 ### Charts (Trends)
 - Plain HTML/CSS bars, no browser JavaScript, in the ochre ramp. Every mark is a 44px focusable target with a charcoal tooltip on hover, tap, and keyboard focus. Under each chart: the rows as a table, one tap away. The app does not show SQL.
+
+### Volume
+- One card for the chosen range. Each connected person gets three rows (Run, Ride, Swim): the label, the distance in bold with the count and moving time in muted text, and a 10px bar in the chart ochre on its track. Each sport's bars are measured against the family's biggest total for that sport. The bar is decoration (`aria-hidden`); the number carries the value.
+- Runs and rides in miles, swims in yards. The rows are one tap away as a table, like Trends.
+- Totals only: never an activity's name, date, or single distance.
 
 ### Sign-in page (front door)
 - Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.

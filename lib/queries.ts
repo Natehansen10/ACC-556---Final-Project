@@ -284,8 +284,8 @@ export async function getFamilyGoals(familyId: string, month: string): Promise<F
 }
 
 // ------------------------------------------------------------
-// Strava (only ever for the logged-in person: Strava's terms say a person's
-// activities may only be shown to that person)
+// Strava: activity details (only ever for the logged-in person). The family-wide
+// totals for the Volume page are at the end of this file.
 // ------------------------------------------------------------
 export type StravaStatus = { connected: boolean; last_synced: string | null };
 
@@ -327,4 +327,57 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
     ORDER BY a.activity_date DESC, a.id DESC
     LIMIT ${limit}
   `;
+}
+
+// ------------------------------------------------------------
+// Volume: run, ride, and swim totals from Strava
+// ------------------------------------------------------------
+// One row per connected person per sport, for the last N days (today included).
+// Only TOTALS leave this query: no activity names, dates, or single distances.
+//   JOIN strava_connections  = only people who connected Strava appear.
+//   CROSS JOIN the 3 sports  = every connected person gets a Run, Ride, and Swim row,
+//                              even with nothing in the range (LEFT JOIN keeps it as 0).
+//   LIKE '%' || sport        = 'Run' also counts TrailRun and VirtualRun, 'Ride' counts
+//                              VirtualRide and GravelRide (the same rule goals use).
+export type VolumeRow = {
+  member_id: string;
+  full_name: string;
+  sport: "Run" | "Ride" | "Swim";
+  activities: number;
+  meters: number;
+  seconds: number;
+};
+
+export async function getVolume(familyId: string, today: string, days: number): Promise<VolumeRow[]> {
+  await connection();
+  return sql<VolumeRow[]>`
+    SELECT p.id AS member_id,
+           p.full_name,
+           s.sport,
+           COUNT(a.id)::int                          AS activities,
+           COALESCE(SUM(a.distance_m), 0)::float8    AS meters,
+           COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds
+    FROM public.profiles p
+    JOIN public.strava_connections sc ON sc.profile_id = p.id
+    CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3)) AS s(sport, sort_order)
+    LEFT JOIN public.strava_activities a
+           ON a.profile_id = p.id
+          AND a.sport_type LIKE '%' || s.sport
+          AND a.activity_date >  ${today}::date - ${days}::int
+          AND a.activity_date <= ${today}::date
+    WHERE p.family_id = ${familyId}
+    GROUP BY p.id, p.full_name, s.sport, s.sort_order
+    ORDER BY p.full_name, s.sort_order
+  `;
+}
+
+// The oldest activity we hold for one person: shows how far back their history goes.
+export async function getStravaHistoryStart(memberId: string): Promise<string | null> {
+  await connection();
+  const [row] = await sql<{ first_day: string | null }[]>`
+    SELECT MIN(activity_date)::text AS first_day
+    FROM public.strava_activities
+    WHERE profile_id = ${memberId}
+  `;
+  return row?.first_day ?? null;
 }

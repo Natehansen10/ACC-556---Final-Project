@@ -9,7 +9,11 @@ import { sql } from "./db";
 //      Strava for this month's activities and saves new ones in strava_activities.
 //   3. Auto check-in: each NEW activity that matches one of their goals' strava_sport_type becomes
 //      a check-in for that goal on that day.
-// Only the owner ever sees their activity details (Strava's API terms). The family sees the check-in.
+//   4. History (optional): "Import my past year" on the Volume page saves the activities from
+//      before this month, for the distance totals. It never makes check-ins.
+// Only the owner ever sees their activity details (name, date, each distance). The family sees
+// the check-in, and on the Volume page each connected person's run, ride, and swim TOTALS.
+// (The family agreed to share totals. Strava's API terms are stricter: see README, Strava.)
 
 export { STRAVA_SPORT_TYPES } from "./strava-types";
 
@@ -113,6 +117,19 @@ type StravaActivity = {
   moving_time: number; // seconds
 };
 
+// One Strava activity -> one strava_activities row.
+function toRow(a: StravaActivity, memberId: string) {
+  return {
+    id: a.id,
+    profile_id: memberId,
+    name: (a.name || a.sport_type).slice(0, 200),
+    sport_type: a.sport_type,
+    activity_date: a.start_date_local.slice(0, 10),
+    distance_m: Math.max(0, Math.round((a.distance ?? 0) * 10) / 10),
+    moving_time_s: Math.max(0, Math.round(a.moving_time ?? 0)),
+  };
+}
+
 export type SyncResult = { imported: number; checkedIn: number } | null;
 
 // Steps 2 and 3. Skips quietly when not connected or synced recently (unless force).
@@ -132,17 +149,7 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
   if (!res.ok) throw new Error(`Strava activities request failed (${res.status})`);
   const activities = (await res.json()) as StravaActivity[];
 
-  const rows = activities
-    .map((a) => ({
-      id: a.id,
-      profile_id: me.id,
-      name: (a.name || a.sport_type).slice(0, 200),
-      sport_type: a.sport_type,
-      activity_date: a.start_date_local.slice(0, 10),
-      distance_m: Math.max(0, Math.round((a.distance ?? 0) * 10) / 10),
-      moving_time_s: Math.max(0, Math.round(a.moving_time ?? 0)),
-    }))
-    .filter((r) => r.activity_date >= me.month);
+  const rows = activities.map((a) => toRow(a, me.id)).filter((r) => r.activity_date >= me.month);
 
   let imported = 0;
   let checkedIn = 0;
@@ -195,18 +202,64 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
   return { imported, checkedIn };
 }
 
+// Step 4: the past year, for the Volume page. Saves activities from the 12 months BEFORE this
+// month (this month belongs to the normal sync, which also makes the check-ins).
+// It only fills strava_activities: no check-ins, so past months on the Leaderboard never change.
+// Strava returns up to 200 activities per page; we read pages until one comes back short.
+const HISTORY_PAGE_SIZE = 200;
+const HISTORY_MAX_PAGES = 15; // 3,000 activities: far more than a year of training
+
+export async function importStravaHistory(me: CurrentMember): Promise<number | null> {
+  if (!stravaConfigured()) return null;
+  const c = await getConnection(me.id);
+  if (!c) return null;
+  const token = await freshAccessToken(me.id, c);
+
+  // Seconds since 1970, with 14 hours of slack either side for time zones (same as the sync).
+  const monthStart = Math.floor(new Date(`${me.month}T00:00:00Z`).getTime() / 1000);
+  const before = monthStart + 14 * 3600;
+  const after = Math.floor(new Date(`${me.today}T00:00:00Z`).getTime() / 1000) - 366 * 86400 - 14 * 3600;
+
+  let imported = 0;
+  for (let page = 1; page <= HISTORY_MAX_PAGES; page++) {
+    const res = await fetch(
+      `${STRAVA}/api/v3/athlete/activities?after=${after}&before=${before}&per_page=${HISTORY_PAGE_SIZE}&page=${page}`,
+      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
+    );
+    if (!res.ok) throw new Error(`Strava activities request failed (${res.status})`);
+    const activities = (await res.json()) as StravaActivity[];
+
+    const rows = activities.map((a) => toRow(a, me.id)).filter((r) => r.activity_date < me.month);
+    if (rows.length > 0) {
+      // ON CONFLICT skips activities saved before, so tapping the button twice is harmless.
+      const inserted = await sql`
+        INSERT INTO public.strava_activities ${sql(rows)}
+        ON CONFLICT (id) DO NOTHING
+        RETURNING id
+      `;
+      imported += inserted.length;
+    }
+    if (activities.length < HISTORY_PAGE_SIZE) break; // last page
+  }
+  return imported;
+}
+
 // When a goal is linked to Strava (or created already linked), check it in for this month's
 // activities that were imported earlier and haven't counted for anything yet.
 // Same matching rules as the sync; NOT EXISTS skips activities that already made a check-in.
+// "This month" is checked in the query: the Volume page's history import also saves older
+// activities, and those must never check in a past month.
 export async function matchGoalToStrava(memberId: string, goalId: string): Promise<number> {
   const created = await sql`
     INSERT INTO public.checkins (goal_id, checkin_date, strava_activity_id)
     SELECT DISTINCT ON (a.activity_date)
            g.id, a.activity_date, a.id
     FROM public.goals g
+    JOIN public.profiles p ON p.id = g.user_id
     JOIN public.strava_activities a ON a.profile_id = g.user_id
     WHERE g.id = ${goalId}
       AND g.user_id = ${memberId}
+      AND a.activity_date >= date_trunc('month', now() AT TIME ZONE p.timezone)::date
       AND g.strava_sport_type IS NOT NULL
       AND (g.strava_sport_type = 'Any' OR a.sport_type LIKE '%' || g.strava_sport_type)
       AND a.activity_date >= g.start_date

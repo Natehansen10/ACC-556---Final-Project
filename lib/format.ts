@@ -30,6 +30,17 @@ export function formatShortMonth(month: string): string {
   return shortMonthFmt.format(utc(month));
 }
 
+// "Nov 28, 2025": for dates that may be in another year.
+const dateFmt = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export function formatDate(date: string): string {
+  return dateFmt.format(utc(date));
+}
+
 export function formatDay(date: string): string {
   return dayFmt.format(utc(date));
 }
@@ -71,4 +82,20 @@ export const PRIZE_PCT = 90;
 const listFmt = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" });
 export function formatNames(names: string[]): string {
   return listFmt.format(names);
+}
+
+// Volume page. Strava stores meters and seconds; these turn them into reading units.
+// 1 mile = 1,609.344 meters. 1 yard = 0.9144 meters (swims are shown in yards).
+export function miles(meters: number): string {
+  const mi = meters / 1609.344;
+  return `${mi.toLocaleString("en-US", { maximumFractionDigits: mi < 100 ? 1 : 0 })} mi`;
+}
+export function yards(meters: number): string {
+  return `${Math.round(meters / 0.9144).toLocaleString("en-US")} yd`;
+}
+// 22,500 seconds -> "6h 15m"
+export function hoursMinutes(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.round((seconds % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
