@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import type postgres from "postgres";
-import { sql } from "./db";
+import { PG_UNDEFINED_COLUMN, pgErrorCode, sql } from "./db";
 
 // Every read the app makes lives in this file, as plain SQL.
 // Dates come back as text (YYYY-MM-DD) and counts as int, so nothing here
@@ -503,20 +503,48 @@ export async function getPulse(
 // SUM of every connected person's Strava distance since start_date. Swims are left out (a mile
 // in the pool is not a mile on the road), and pickleball has no real distance.
 // LEFT JOIN keeps a connected person with no activities yet, as 0.
-export type Journey = { id: string; title: string; target_miles: number; start_date: string };
+export type Journey = {
+  id: string;
+  title: string;
+  target_miles: number;
+  start_date: string;
+  // Set when the journey was picked on the map (sql/13_journey_map.sql). NULL otherwise.
+  start_lat: number | null;
+  start_lng: number | null;
+  end_lat: number | null;
+  end_lng: number | null;
+  route_polyline: string | null;
+};
 export type JourneyShare = { member_id: string; full_name: string; meters: number };
 
 export async function getJourney(
   familyId: string,
 ): Promise<{ journey: Journey; shares: JourneyShare[] } | null> {
   await connection();
-  const [journey] = await sql<Journey[]>`
-    SELECT id, title, target_miles, start_date::text
-    FROM public.family_journeys
-    WHERE family_id = ${familyId}
-    ORDER BY created_at DESC
-    LIMIT 1
-  `;
+  let journey: Journey | undefined;
+  try {
+    [journey] = await sql<Journey[]>`
+      SELECT id, title, target_miles, start_date::text,
+             start_lat::float8, start_lng::float8, end_lat::float8, end_lng::float8, route_polyline
+      FROM public.family_journeys
+      WHERE family_id = ${familyId}
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+  } catch (err) {
+    // The map columns don't exist until sql/13_journey_map.sql has been run. Until then,
+    // read the journey without them, so the page works either way.
+    if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN) throw err;
+    [journey] = await sql<Journey[]>`
+      SELECT id, title, target_miles, start_date::text,
+             NULL::float8 AS start_lat, NULL::float8 AS start_lng,
+             NULL::float8 AS end_lat, NULL::float8 AS end_lng, NULL::text AS route_polyline
+      FROM public.family_journeys
+      WHERE family_id = ${familyId}
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+  }
   if (!journey) return null;
   const shares = await sql<JourneyShare[]>`
     SELECT p.id AS member_id,

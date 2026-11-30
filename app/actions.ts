@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentMember } from "@/lib/auth";
-import { PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
+import { PG_UNDEFINED_COLUMN, PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
 import { PRIZE_PCT, formatNames } from "@/lib/format";
 import { memberProgress } from "@/lib/queries";
 import {
@@ -508,11 +508,46 @@ export async function setJourney(_prev: ActionState, formData: FormData): Promis
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start > me.today) {
     return { ok: false, message: "Pick a start date that is today or earlier." };
   }
+
+  // From the map (optional): where it starts and ends, and the road between them.
+  // All four coordinates or none; anything off the globe is ignored rather than saved.
+  const coord = (key: string, max: number) => {
+    const raw = text(formData, key);
+    const v = Number(raw);
+    return raw !== "" && Number.isFinite(v) && Math.abs(v) <= max ? Math.round(v * 1e5) / 1e5 : null;
+  };
+  const startLat = coord("start_lat", 90);
+  const startLng = coord("start_lng", 180);
+  const endLat = coord("end_lat", 90);
+  const endLng = coord("end_lng", 180);
+  const onMap = startLat !== null && startLng !== null && endLat !== null && endLng !== null;
+  const routeRaw = text(formData, "route_polyline");
+  // An encoded polyline is plain printable text. Anything else, or anything huge, is dropped.
+  const route = onMap && routeRaw.length > 0 && routeRaw.length <= 20000 && /^[\x3f-\x7e]+$/.test(routeRaw) ? routeRaw : null;
+
   try {
-    await sql`
-      INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
-      VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
-    `;
+    if (onMap) {
+      try {
+        await sql`
+          INSERT INTO public.family_journeys
+            (family_id, title, target_miles, start_date, created_by, start_lat, start_lng, end_lat, end_lng, route_polyline)
+          VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id},
+                  ${startLat}, ${startLng}, ${endLat}, ${endLng}, ${route})
+        `;
+      } catch (err) {
+        // sql/13_journey_map.sql hasn't been run yet: save the journey without its map.
+        if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN) throw err;
+        await sql`
+          INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
+          VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
+        `;
+      }
+    } else {
+      await sql`
+        INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
+        VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
+      `;
+    }
   } catch (err) {
     return fail(err);
   }

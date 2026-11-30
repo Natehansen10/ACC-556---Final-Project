@@ -1,7 +1,8 @@
 import { importMyStravaHistory, setJourney, syncEveryoneStrava } from "@/app/actions";
 import { JourneyCard, TogetherCard } from "@/components/together";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
-import { ActionButton, JourneyForm } from "@/components/forms";
+import { ActionButton } from "@/components/forms";
+import { JourneyPicker } from "@/components/journey-map";
 import {
   Card,
   ChevronIcon,
@@ -189,7 +190,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                     Start a new journey
                   </summary>
                   <div className="mt-2">
-                    <JourneyForm action={setJourney} today={me.today} />
+                    <JourneyPicker action={setJourney} today={me.today} />
                   </div>
                 </details>
               )}
@@ -200,10 +201,10 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
               <Card>
                 <h2 className={titleClass}>Pick a family journey</h2>
                 <p className="mt-1 mb-3 max-w-[60ch] text-sm text-muted text-pretty">
-                  Choose somewhere to go together and how many miles away it is. Everyone&apos;s run, ride, and
-                  walk miles from Strava move the family along the trail.
+                  Choose where you start and where you&apos;re going. The map works out the miles. Everyone&apos;s
+                  run, ride, and walk miles from Strava then move the family along the road.
                 </p>
-                <JourneyForm action={setJourney} today={me.today} />
+                <JourneyPicker action={setJourney} today={me.today} />
               </Card>
             )
           )}
