@@ -238,7 +238,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Day ring | The ring on "Your goals" fills as you check in. On the tap that finishes the day it turns olive and throws ten small specks, once. | 700ms fill, 900ms burst | `--ease-out-expo` |
 | Cheer pop | The heart fills and pops when you cheer. | 420ms | `--ease-out-expo` |
 | Prize reveal | Full screen. Each place slides up, its bar fills and its percent counts up; the winners' panel lands with confetti. | 600 to 1400ms per step | `--ease-out-expo` |
-| Journey pictures | Each traveller (bear, runner, cougar, airplane, boat, rocket) moves along its path to where the family is, once, when the page or range changes. The runner keeps lapping. Animals bob, the flame flickers, stars twinkle, the map boat rocks. Reduced motion jumps each picture to its last frame. | 2.8 to 3.4s travel | ease in-out |
+| Journey pictures | Each traveller (bear, runner, cougar, airplane, boat, rocket) moves along its path to where the family is, once, when the page or range changes. The runner keeps lapping and the airplane keeps circling. Animals bob, the flame flickers, stars twinkle, the map's car bounces and its boat rocks. Reduced motion jumps each picture to its last frame. | 2.8 to 3.4s travel | ease in-out |
 | Haptics | A short buzz on check-in, cheer, finishing the day, and each reveal step, on phones that support it (Android). | 8 to 60ms | n/a |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).

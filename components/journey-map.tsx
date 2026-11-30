@@ -27,8 +27,29 @@ type Place = { at: LatLng; label: string };
 function dot(color: string, size = 18) {
   return `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid #fffdf8;box-shadow:0 1px 4px rgb(28 27 26 / 0.35)"></span>`;
 }
-// The family's marker on a journey with no road (across an ocean or to a pole): a small boat.
+// The family's marker while it is over water: a small boat.
 const BOAT = `<svg viewBox="0 0 36 32" width="36" height="32"><path d="M17 3 L17 20 L6 20 Z" fill="#fffdf8" stroke="#1c1b1a" stroke-width="1.5" stroke-linejoin="round"/><path d="M19 7 L19 20 L28 20 Z" fill="${HEART}" stroke="#1c1b1a" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 22 H33 L28 29 H8 Z" fill="#1c1b1a"/></svg>`;
+
+// The family's marker while it is on land: a small car.
+const CAR = `<svg viewBox="0 0 40 26" width="40" height="26"><path d="M4 16 L8 8 C9 6 10 5.5 12 5.5 H25 C27 5.5 28 6 29.5 8 L33 13 L36 14 C37.5 14.5 38 15.5 38 17 V19 H2 V18 C2 17 3 16 4 16 Z" fill="${HEART}" stroke="#1c1b1a" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 8.5 H18 V13 H8.5 Z M20.5 8.5 H26 L29.5 13 H20.5 Z" fill="#fffdf8" stroke="#1c1b1a" stroke-width="1"/><circle cx="11" cy="19.5" r="4" fill="#1c1b1a" stroke="#fffdf8" stroke-width="1.2"/><circle cx="29" cy="19.5" r="4" fill="#1c1b1a" stroke="#fffdf8" stroke-width="1.2"/></svg>`;
+
+// Is this spot on land? Asks OpenStreetMap what country it is in: the open ocean has none.
+// No answer (offline, or the service is busy) counts as "don't know".
+async function onLand(at: LatLng, signal: AbortSignal): Promise<boolean | null> {
+  try {
+    const lng = ((((at[1] + 180) % 360) + 360) % 360) - 180; // back to -180..180
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=${at[0].toFixed(4)}&lon=${lng.toFixed(4)}`,
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]) },
+    );
+    if (!res.ok) return null;
+    const j = (await res.json()) as { error?: string; address?: { country?: string } };
+    if (j.error) return false;
+    return Boolean(j.address?.country);
+  } catch {
+    return null;
+  }
+}
 
 // Where the journeys start unless you move it, and a few places worth walking to.
 const PROVO: Place = { at: [40.2338, -111.6585], label: "Provo" };
@@ -57,13 +78,14 @@ export function JourneyMap({
   line: LatLng[];
   done: LatLng[];
   arrived: boolean;
-  bySea: boolean; // no road: the marker is a boat
+  bySea: boolean; // no road: the journey goes straight across the globe
 }) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let map: LeafletMap | undefined;
     let cancelled = false;
+    const stop = new AbortController();
     (async () => {
       const L = (await import("leaflet")).default;
       if (cancelled || !box.current) return;
@@ -78,19 +100,26 @@ export function JourneyMap({
       L.marker(all[0], { icon: L.divIcon({ html: dot("#1c1b1a", 12), className: "", iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
       L.marker(all[all.length - 1], { icon: L.divIcon({ html: FLAG, className: "", iconSize: [24, 28], iconAnchor: [4, 27] }), interactive: false }).addTo(map);
       if (!arrived) {
+        // A car on land, a boat on the water. A journey that follows a road is always on land.
+        // One that goes straight across the globe starts as a boat, then OpenStreetMap is asked
+        // whether the family is still over land (say, between Provo and the coast).
         const here = travelled[travelled.length - 1];
-        L.marker(here, {
-          icon: bySea
-            ? L.divIcon({ html: `<span class="journey-boat">${BOAT}</span>`, className: "", iconSize: [36, 32], iconAnchor: [18, 26] })
-            : L.divIcon({ html: `<span class="journey-here">${dot(HEART, 20)}</span>`, className: "", iconSize: [26, 26], iconAnchor: [13, 13] }),
-          interactive: false,
-          zIndexOffset: 1000,
-        }).addTo(map);
+        // The car is drawn facing east. Heading west (the destination is to the left), turn it around.
+        const west = all[all.length - 1][1] < all[0][1];
+        const car = L.divIcon({ html: `<span class="journey-car"><span style="display:block${west ? ";transform:scaleX(-1)" : ""}">${CAR}</span></span>`, className: "", iconSize: [40, 26], iconAnchor: [20, 22] });
+        const boat = L.divIcon({ html: `<span class="journey-boat">${BOAT}</span>`, className: "", iconSize: [36, 32], iconAnchor: [18, 26] });
+        const marker = L.marker(here, { icon: bySea ? boat : car, interactive: false, zIndexOffset: 1000 }).addTo(map);
+        if (bySea) {
+          onLand(done[done.length - 1], stop.signal).then((land) => {
+            if (land && !cancelled) marker.setIcon(car);
+          });
+        }
       }
       map.fitBounds(L.latLngBounds(all), { padding: [28, 28] });
     })();
     return () => {
       cancelled = true;
+      stop.abort();
       map?.remove();
     };
   }, [line, done, arrived, bySea]);
