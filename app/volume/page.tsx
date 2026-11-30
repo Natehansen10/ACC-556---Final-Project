@@ -1,18 +1,29 @@
 import { importMyStravaHistory } from "@/app/actions";
+import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
 import { ActionButton } from "@/components/forms";
 import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, titleClass } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
-import { formatDate, hoursMinutes, miles, yards } from "@/lib/format";
+import {
+  formatDate,
+  formatMonthDay,
+  formatMonthOnly,
+  formatWeekday,
+  hoursMinutes,
+  miles,
+  yards,
+} from "@/lib/format";
 import { getStravaHistoryStart, getVolume, type VolumeRow } from "@/lib/queries";
 import { stravaConfigured } from "@/lib/strava";
 
-// The time ranges, newest first. days = how many days back from today (today included).
+// The time ranges. Each is drawn as "buckets" columns, and "step" is how long one column covers:
+// a week of days, a month of days, 13 or 26 weeks, or 12 months. All count back from today.
+// labelEvery = which columns get a date under them (every one, every 2nd, ...).
 const RANGES = [
-  { key: "7d", label: "Week", title: "Last 7 days", days: 7 },
-  { key: "1m", label: "Month", title: "Last 30 days", days: 30 },
-  { key: "3m", label: "3 mo", title: "Last 3 months", days: 91 },
-  { key: "6m", label: "6 mo", title: "Last 6 months", days: 182 },
-  { key: "1y", label: "Year", title: "Last 12 months", days: 365 },
+  { key: "7d", label: "Week", title: "Last 7 days", per: "day", step: "1 day", buckets: 7, labelEvery: 1 },
+  { key: "1m", label: "Month", title: "Last 30 days", per: "day", step: "1 day", buckets: 30, labelEvery: 6 },
+  { key: "3m", label: "3 mo", title: "Last 13 weeks", per: "week", step: "7 days", buckets: 13, labelEvery: 3 },
+  { key: "6m", label: "6 mo", title: "Last 26 weeks", per: "week", step: "7 days", buckets: 26, labelEvery: 6 },
+  { key: "1y", label: "Year", title: "Last 12 months", per: "month", step: "1 month", buckets: 12, labelEvery: 2 },
 ];
 
 const SPORTS = [
@@ -34,25 +45,28 @@ export default async function VolumePage({
   const range = RANGES.find((r) => r.key === params.range) ?? RANGES[1];
 
   const [rows, myFirstDay] = await Promise.all([
-    getVolume(me.family_id, me.today, range.days),
+    getVolume(me.family_id, me.today, range.step, range.buckets),
     getStravaHistoryStart(me.id),
   ]);
 
-  // Fold the rows (one per person per sport) into one entry per person, me first.
-  const people: { id: string; name: string; sports: VolumeRow[] }[] = [];
+  // Fold the rows (one per person per sport per period) into one entry per person, me first.
+  const people: { id: string; name: string; rows: VolumeRow[] }[] = [];
   for (const r of rows) {
     let p = people.find((x) => x.id === r.member_id);
     if (!p) {
-      p = { id: r.member_id, name: r.full_name, sports: [] };
+      p = { id: r.member_id, name: r.full_name, rows: [] };
       people.push(p);
     }
-    p.sports.push(r);
+    p.rows.push(r);
   }
   people.sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id));
 
   const connected = people.some((p) => p.id === me.id);
-  // Each sport's bars are drawn against the biggest total in the family for that sport.
-  const maxOf = (sport: string) => Math.max(0, ...rows.filter((r) => r.sport === sport).map((r) => r.meters));
+  // One scale per sport, shared by everyone: the family's biggest single period, rounded up.
+  const topOf = (sport: string) =>
+    niceTop(Math.max(0, ...rows.filter((r) => r.sport === sport).map((r) => units(sport, r.meters))));
+  // Only periods with something in them go in the table.
+  const tableRows = rows.filter((r) => r.activities > 0);
   // "Import my past year" is offered until we hold something from before this month.
   const hasHistory = myFirstDay !== null && myFirstDay < me.month;
 
@@ -125,7 +139,8 @@ export default async function VolumePage({
             <div className="mb-4">
               <h2 className={titleClass}>{range.title}</h2>
               <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                Each bar is measured against the biggest total in the family for that sport.
+                Distance per {range.per}. Each sport uses one scale for everyone, so the columns can be
+                compared between people. Point at a column for its numbers.
                 {connected && myFirstDay && ` Your Strava history here starts ${formatDate(myFirstDay)}.`}
               </p>
             </div>
@@ -133,54 +148,53 @@ export default async function VolumePage({
             {people.length === 0 ? (
               <EmptyState
                 title="No one has connected Strava yet"
-                description="Once someone connects Strava, their run, ride, and swim totals show here."
+                description="Once someone connects Strava, their run, ride, and swim distance shows here."
               />
             ) : (
               <>
                 <ul className="flex flex-col divide-y divide-divider">
                   {people.map((p) => (
-                    <li key={p.id} className="py-4 first:pt-0 last:pb-0">
+                    <li key={p.id} className="py-5 first:pt-0 last:pb-0">
                       <h3 className="font-semibold break-words">
                         {p.name}
                         {p.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                       </h3>
-                      <dl className="mt-2 flex flex-col gap-3">
+                      <div className="mt-3 grid gap-x-8 gap-y-6 md:grid-cols-3">
                         {SPORTS.map((s) => {
-                          const r = p.sports.find((x) => x.sport === s.key);
-                          const meters = r?.meters ?? 0;
-                          const n = r?.activities ?? 0;
-                          const max = maxOf(s.key);
+                          const mine = p.rows.filter((r) => r.sport === s.key);
+                          const meters = mine.reduce((sum, r) => sum + r.meters, 0);
+                          const seconds = mine.reduce((sum, r) => sum + r.seconds, 0);
+                          const n = mine.reduce((sum, r) => sum + r.activities, 0);
+                          const top = topOf(s.key);
+                          const columns: VolumeColumn[] = mine.map((r) => ({
+                            key: String(r.bucket_no),
+                            tick: tick(range, r),
+                            period: period(r),
+                            value: units(s.key, r.meters),
+                            valueLabel: distance(s.key, r.meters),
+                            detail:
+                              r.activities === 0
+                                ? `no ${s.noun[1]}`
+                                : `${r.activities} ${s.noun[r.activities === 1 ? 0 : 1]}, ${hoursMinutes(r.seconds)}`,
+                          }));
                           return (
-                            <div key={s.key}>
-                              <div className="flex items-baseline justify-between gap-3">
-                                <dt className="text-sm font-medium">{s.label}</dt>
-                                <dd className="text-sm tabular-nums">
-                                  <span className="font-semibold">{distance(s.key, meters)}</span>
-                                  <span className="text-muted">
-                                    {" "}
-                                    · {n} {s.noun[n === 1 ? 0 : 1]}
-                                    {n > 0 && ` · ${hoursMinutes(r?.seconds ?? 0)}`}
-                                  </span>
-                                </dd>
-                              </div>
-                              {/* Decoration only: the number beside the label says the same thing. */}
-                              <div
-                                aria-hidden
-                                className="mt-1.5 h-2.5 overflow-hidden rounded-full"
-                                style={{ background: "var(--viz-track)" }}
-                              >
-                                <div
-                                  className="h-full rounded-full"
-                                  style={{
-                                    width: `${max > 0 ? (100 * meters) / max : 0}%`,
-                                    background: "var(--viz-1)",
-                                  }}
-                                />
-                              </div>
-                            </div>
+                            <section key={s.key} aria-label={`${p.name}, ${s.label}`}>
+                              <h4 className="text-sm font-medium text-muted">{s.label}</h4>
+                              <p className="text-2xl font-semibold tabular-nums">{distance(s.key, meters)}</p>
+                              <p className="mb-3 text-sm text-muted tabular-nums">
+                                {n} {s.noun[n === 1 ? 0 : 1]}
+                                {n > 0 && ` · ${hoursMinutes(seconds)}`}
+                              </p>
+                              <VolumeColumns
+                                columns={columns}
+                                top={top}
+                                labelEvery={range.labelEvery}
+                                topLabel={`${top.toLocaleString("en-US")} ${s.key === "Swim" ? "yd" : "mi"}`}
+                              />
+                            </section>
                           );
                         })}
-                      </dl>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -188,7 +202,7 @@ export default async function VolumePage({
                 <details className="mt-5 border-t border-divider pt-2">
                   <summary className={summaryClass}>
                     <ChevronIcon />
-                    Show the {rows.length} rows as a table
+                    Show the {tableRows.length} row{tableRows.length === 1 ? "" : "s"} as a table
                   </summary>
                   <div className="-mx-4 mt-2 overflow-x-auto sm:mx-0">
                     <table className="w-full text-sm">
@@ -198,18 +212,23 @@ export default async function VolumePage({
                             Person
                           </th>
                           <th scope="col" className="py-2 pr-4 font-medium">Sport</th>
+                          <th scope="col" className="py-2 pr-4 font-medium">Period</th>
                           <th scope="col" className="py-2 pr-4 text-right font-medium">Activities</th>
                           <th scope="col" className="py-2 pr-4 text-right font-medium">Distance</th>
                           <th scope="col" className="py-2 pr-4 text-right font-medium">Moving time</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {rows.map((r) => (
-                          <tr key={`${r.member_id}-${r.sport}`} className="border-b border-divider last:border-0">
+                        {tableRows.map((r) => (
+                          <tr
+                            key={`${r.member_id}-${r.sport}-${r.bucket_no}`}
+                            className="border-b border-divider last:border-0"
+                          >
                             <td className="sticky left-0 bg-surface py-2 pr-4 pl-4 whitespace-nowrap sm:pl-0">
                               {r.full_name}
                             </td>
                             <td className="py-2 pr-4">{r.sport}</td>
+                            <td className="py-2 pr-4 whitespace-nowrap">{period(r)}</td>
                             <td className="py-2 pr-4 text-right tabular-nums">{r.activities}</td>
                             <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
                               {distance(r.sport, r.meters)}
@@ -225,7 +244,6 @@ export default async function VolumePage({
                 </details>
               </>
             )}
-
           </Card>
         </>
       )}
@@ -236,4 +254,19 @@ export default async function VolumePage({
 // Runs and rides in miles; swims in yards.
 function distance(sport: string, meters: number) {
   return sport === "Swim" ? yards(meters) : miles(meters);
+}
+// The same, as a plain number for the chart's scale.
+function units(sport: string, meters: number) {
+  return sport === "Swim" ? meters / 0.9144 : meters / 1609.344;
+}
+// The label under a column: the weekday, the day a week ends, or the month.
+function tick(range: { per: string; buckets: number }, r: VolumeRow) {
+  if (range.per === "month") return formatMonthOnly(r.last_day);
+  return range.per === "day" && range.buckets === 7 ? formatWeekday(r.last_day) : formatMonthDay(r.last_day);
+}
+// "Nov 9" for one day, "Nov 3 to Nov 9" for a longer period.
+function period(r: VolumeRow) {
+  return r.first_day === r.last_day
+    ? formatMonthDay(r.last_day)
+    : `${formatMonthDay(r.first_day)} to ${formatMonthDay(r.last_day)}`;
 }

@@ -450,3 +450,90 @@ export function WeekdayColumns({ rows }: { rows: Row[] }) {
     </div>
   );
 }
+
+// ------------------------------------------------------------
+// Volume: distance per period for one person and one sport, oldest -> newest.
+// One column per day, week, or month. All of a sport's charts share one scale ("top"), so
+// two people's columns can be compared by eye. Hover, tap, or tab to a column for its numbers.
+// ------------------------------------------------------------
+export type VolumeColumn = {
+  key: string;
+  tick: string; // short label under the column ("Nov 9", "Nov")
+  period: string; // full label for the tooltip ("Nov 3 to Nov 9")
+  value: number; // distance in display units (miles or yards)
+  valueLabel: string; // "12.4 mi"
+  detail: string; // "3 runs, 1h 40m"
+};
+
+export function VolumeColumns({
+  columns,
+  top,
+  topLabel,
+  labelEvery,
+}: {
+  columns: VolumeColumn[];
+  top: number; // the scale's maximum, in the same units as value
+  topLabel: string; // "40 mi"
+  labelEvery: number; // label every Nth column (1 = all), so the labels never touch
+}) {
+  const PLOT = 132;
+  const n = columns.length;
+  // Counted back from the newest column, so "now" is always labeled. Each label ends at its
+  // column's right edge; one too close to the left edge to fit is left out.
+  const labeled = (i: number) => (n - 1 - i) % labelEvery === 0 && (labelEvery === 1 || i >= labelEvery - 1);
+  return (
+    <div>
+      <div className="relative" style={{ height: PLOT + 18 }}>
+        {/* The scale: a line at the top value and the baseline at zero. */}
+        <span className="absolute inset-x-0 h-px" style={{ bottom: PLOT, background: "var(--viz-grid)" }} />
+        <span className="absolute right-0 text-xs text-muted tabular-nums" style={{ bottom: PLOT + 2 }}>
+          {topLabel}
+        </span>
+        <span className="absolute inset-x-0 h-px" style={{ bottom: 0, background: "var(--viz-grid)" }} />
+        <div className="absolute inset-x-0 bottom-0 flex items-end" style={{ height: PLOT }}>
+          {columns.map((c, i) => (
+            <Tip
+              key={c.key}
+              align={edge(i, n)}
+              value={c.valueLabel}
+              detail={`${c.period}: ${c.detail}`}
+              className="flex h-full min-w-0 flex-1 items-end justify-center px-px"
+            >
+              <span
+                className="block w-full max-w-7 rounded-t"
+                style={{
+                  height: c.value > 0 ? Math.max((c.value / top) * PLOT, 2) : 0,
+                  background: "var(--viz-1)",
+                }}
+              />
+            </Tip>
+          ))}
+        </div>
+      </div>
+      <div className="mt-1 flex text-xs text-muted" aria-hidden>
+        {columns.map((c, i) => (
+          <span key={c.key} className="relative h-4 min-w-0 flex-1">
+            {labeled(i) && (
+              <span
+                className={`absolute top-0 whitespace-nowrap ${
+                  labelEvery === 1 ? "left-1/2 -translate-x-1/2" : "right-0"
+                }`}
+              >
+                {c.tick}
+              </span>
+            )}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Round a scale's top up to a clean number: 1, 2, 2.5, 5, or 10 times a power of ten
+// (7.3 -> 10, 42 -> 50, 180 -> 200, 3,400 -> 5,000).
+export function niceTop(value: number): number {
+  if (value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 2.5, 5, 10].find((m) => m * power >= value) ?? 10;
+  return step * power;
+}

@@ -285,9 +285,11 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Plain HTML/CSS bars, no browser JavaScript, in the ochre ramp. Every mark is a 44px focusable target with a charcoal tooltip on hover, tap, and keyboard focus. Under each chart: the rows as a table, one tap away. The app does not show SQL.
 
 ### Volume
-- One card for the chosen range. Each connected person gets three rows (Run, Ride, Swim): the label, the distance in bold with the count and moving time in muted text, and a 10px bar in the chart ochre on its track. Each sport's bars are measured against the family's biggest total for that sport. The bar is decoration (`aria-hidden`); the number carries the value.
+- One card for the chosen range. Each connected person gets three charts side by side on a laptop (stacked on phones): Run, Ride, Swim. Each has the total as a large number, the count and moving time under it, then a column chart of distance over time.
+- Columns: one per day (Week, Month), per week (3 mo, 6 mo), or per month (Year), oldest to newest, in the chart ochre. Each sport uses one scale for the whole family (the top value is labeled), so people can be compared by eye. Only some columns get a date label, so labels never touch.
+- Every column is focusable with the same charcoal tooltip as Trends: the distance, then the period, count, and time.
 - Runs and rides in miles, swims in yards. The rows are one tap away as a table, like Trends.
-- Totals only: never an activity's name, date, or single distance.
+- Totals only: never an activity's name or single distance.
 
 ### Sign-in page (front door)
 - Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
