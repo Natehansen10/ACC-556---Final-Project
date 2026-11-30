@@ -12,7 +12,7 @@ import { sql } from "./db";
 //   4. History (optional): "Import my past year" on the Volume page saves the activities from
 //      before this month, for the distance totals. It never makes check-ins.
 // Only the owner ever sees their activity details (name, date, each distance). The family sees
-// the check-in, and on the Volume page each connected person's run, ride, and swim TOTALS.
+// the check-in, and on the Volume page each connected person's run, ride, swim, and walk TOTALS.
 // (The family agreed to share totals. Strava's API terms are stricter: see README, Strava.)
 
 export { STRAVA_SPORT_TYPES } from "./strava-types";

@@ -20,7 +20,7 @@ import { stravaConfigured } from "@/lib/strava";
 // labelEvery = which columns get a date under them (every one, every 2nd, ...).
 const RANGES = [
   { key: "7d", label: "Week", title: "Last 7 days", per: "day", step: "1 day", buckets: 7, labelEvery: 1 },
-  { key: "1m", label: "Month", title: "Last 30 days", per: "day", step: "1 day", buckets: 30, labelEvery: 6 },
+  { key: "1m", label: "Month", title: "Last 30 days", per: "day", step: "1 day", buckets: 30, labelEvery: 10 },
   { key: "3m", label: "3 mo", title: "Last 13 weeks", per: "week", step: "7 days", buckets: 13, labelEvery: 3 },
   { key: "6m", label: "6 mo", title: "Last 26 weeks", per: "week", step: "7 days", buckets: 26, labelEvery: 6 },
   { key: "1y", label: "Year", title: "Last 12 months", per: "month", step: "1 month", buckets: 12, labelEvery: 2 },
@@ -33,9 +33,10 @@ const SPORTS = [
   { key: "Run", label: "Run", noun: ["run", "runs"] },
   { key: "Ride", label: "Ride", noun: ["ride", "rides"] },
   { key: "Swim", label: "Swim", noun: ["swim", "swims"] },
+  { key: "Walk", label: "Walk", noun: ["walk", "walks"] },
 ] as const;
 
-// Volume: how far each person ran, rode, and swam, added up from their Strava activities.
+// Volume: how far each person ran, rode, swam, and walked, added up from their Strava activities.
 // Only people who connected Strava appear. The page shows totals only: never an activity's
 // name, date, or single distance (those stay private to their owner, on Today).
 export default async function VolumePage({
@@ -76,7 +77,7 @@ export default async function VolumePage({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Volume">
-        Run, ride, and swim distance, added up from Strava. Only people who connected Strava appear.
+        Run, ride, swim, and walk distance, added up from Strava. Only people who connected Strava appear.
       </PageHeader>
 
       <SegmentedNav
@@ -123,7 +124,7 @@ export default async function VolumePage({
                 <div>
                   <h2 className="font-semibold">Add your volume</h2>
                   <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                    Connect Strava and your run, ride, and swim totals show here for the family.
+                    Connect Strava and your run, ride, swim, and walk totals show here for the family.
                     Your activities themselves stay private to you.
                   </p>
                 </div>
@@ -138,6 +139,10 @@ export default async function VolumePage({
             </Card>
           )}
 
+          {/* On a laptop the chart card is wider than the page column: it grows to nearly the full
+              window (32px of margin each side, at most 96rem) and stays centered. left-1/2 plus
+              -translate-x-1/2 is the usual way to center something wider than its parent. */}
+          <div className="lg:relative lg:left-1/2 lg:w-[min(100vw-4rem,96rem)] lg:-translate-x-1/2">
           <Card>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -165,7 +170,7 @@ export default async function VolumePage({
             {people.length === 0 ? (
               <EmptyState
                 title="No one has connected Strava yet"
-                description="Once someone connects Strava, their run, ride, and swim distance shows here."
+                description="Once someone connects Strava, their run, ride, swim, and walk distance shows here."
               />
             ) : (
               <>
@@ -176,7 +181,7 @@ export default async function VolumePage({
                         {p.name}
                         {p.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                       </h3>
-                      <div className="mt-3 grid gap-x-8 gap-y-6 md:grid-cols-3">
+                      <div className="mt-3 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10">
                         {SPORTS.map((s) => {
                           const mine = p.rows.filter((r) => r.sport === s.key);
                           const meters = mine.reduce((sum, r) => sum + r.meters, 0);
@@ -262,6 +267,7 @@ export default async function VolumePage({
               </>
             )}
           </Card>
+          </div>
         </>
       )}
     </div>

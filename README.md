@@ -18,7 +18,7 @@ ranked by completion rate, and award the month's prize to everyone who finished 
 | **Goals** (`/goals`) | Your goals first, then each family member's, with this month's progress. | Add a goal, pause and resume it, end it, or delete it. |
 | **Leaderboard** (`/leaderboard`) | The win condition: everyone ranked by completion rate for a month. | A family admin awards the prize once the month is over. |
 | **Trends** (`/trends`) | Four reports, each as a chart (hover, tap, or tab to a bar for its numbers) with the table of rows behind it: month over month, weekly, streaks, day of week. The month in progress shows "on pace / behind pace". | Pick a report and a person (or everyone). |
-| **Volume** (`/volume`) | Run, ride, and swim distance over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. | "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
+| **Volume** (`/volume`) | Run, ride, swim, and walk distance over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. | "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
 
 Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accounts.
 
@@ -164,7 +164,7 @@ automatically ("Run" goals count Strava runs, "Daily walk" counts walks).
 
 | Rule | Why |
 | --- | --- |
-| Your Strava activities (name, date, each distance and time) are shown only to you. The family sees the check-in, and on Volume your run, ride, and swim totals. | Strava's API terms say a person's Strava data may only be shown to that person. The family agreed to share totals with each other, so Volume shows totals only, and only for people who connected Strava themselves. This is a family decision that goes past Strava's terms; if the app were ever opened beyond the family, Volume would have to become private. |
+| Your Strava activities (name, date, each distance and time) are shown only to you. The family sees the check-in, and on Volume your run, ride, swim, and walk totals. | Strava's API terms say a person's Strava data may only be shown to that person. The family agreed to share totals with each other, so Volume shows totals only, and only for people who connected Strava themselves. This is a family decision that goes past Strava's terms; if the app were ever opened beyond the family, Volume would have to become private. |
 | A family admin sees "Sync everyone" on Volume. It runs the sync and the past-year import for every connected person, using the tokens each person stored when they connected. | So Volume is complete without every person opening the app. It does only what each person's own buttons do. |
 | "Import my past year" (Volume) saves activities from before this month. It never creates check-ins, and linking a goal to Strava only counts this month's activities. | Past months on the Leaderboard must not change after the fact. |
 | `Run` also matches TrailRun and VirtualRun; `Ride` matches VirtualRide, GravelRide, and so on (`sport_type LIKE '%' \|\| goal type`). | Strava has many variants of the same sport. |
