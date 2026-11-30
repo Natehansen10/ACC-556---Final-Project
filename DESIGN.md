@@ -179,6 +179,9 @@ Warm neutrals, one charcoal action ramp, and one olive for success. Token names 
 - **Strava Orange** (#c93b00, text #b33400): darkened from the brand orange so white text passes AA (5.1:1). Only on Strava's own controls. Unchanged.
 - **Error** (red-800 #991b1b on red-50 #fef2f2, 7.6:1): failed actions only. Unchanged.
 
+### Heart
+- **Heart** `--heart` #b05a48, text `--heart-ink` #8a3f30, tint `--heart-100` #f6e8e2. Only for the family pulse line, cheers, and the family journey trail. Never for errors or missed days.
+
 ### Chart palette (Trends only)
 - **Series Ochre** `--viz-1` #9a6417 (4.9:1 on surface), **Track** `--viz-track` #efe0c2 with a `--viz-track-edge` #9a6417 outline, month ramp oldest to newest `--viz-month-1` #b8893f, `--viz-month-2` #9a6417, `--viz-month-3` #6b4510, gridlines `--viz-grid` #e1dcd3, marks and goal ticks `--viz-ink` #1c1b1a. Text never uses series colors.
 
@@ -221,7 +224,7 @@ Flat. Depth comes from surface color steps (oatmeal page, cream card, then a tin
 
 ## Motion
 
-Motion says "that worked" and "you are here". It never decorates, and nothing moves on page load. The allowed list:
+Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" release, pages also open with a short, quiet entrance. The allowed list:
 
 | Motion | Where | Duration | Easing |
 | --- | --- | --- | --- |
@@ -229,6 +232,13 @@ Motion says "that worked" and "you are here". It never decorates, and nothing mo
 | Sliding pill | One pill slides between tabs (TabBar, TopNav) and segments (SegmentedNav). It slides on tap, is placed without animation on first render and on resize, and retargets from wherever it is on rapid taps. | 450ms | `--ease-spring` |
 | Check-in pop | The check mark lands after a tap. | 420ms | `--ease-out-expo` |
 | Color changes | Hover, active tab label, done state. | 150 to 200ms | default |
+| Rise | Cards fade up 8px when a page opens, staggered by 40 to 80ms. | 500ms | `--ease-out-expo` |
+| Pulse draw | The family pulse line is revealed left to right once; a dot lands on each beat after the line passes. The "now" dot has a soft ring that breathes about once a second. | 1400ms, then 420ms per dot | ease in-out, `--ease-spring` |
+| Grow | Progress bars, share bars, and journey bars grow from the left on load. | 700ms | `--ease-out-expo` |
+| Day ring | The ring on "Your goals" fills as you check in. On the tap that finishes the day it turns olive and throws ten small specks, once. | 700ms fill, 900ms burst | `--ease-out-expo` |
+| Cheer pop | The heart fills and pops when you cheer. | 420ms | `--ease-out-expo` |
+| Prize reveal | Full screen. Each place slides up, its bar fills and its percent counts up; the winners' panel lands with confetti. | 600 to 1400ms per step | `--ease-out-expo` |
+| Haptics | A short buzz on check-in, cheer, finishing the day, and each reveal step, on phones that support it (Android). | 8 to 60ms | n/a |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
 - **Durations:** 150 to 450ms for anything a tap causes.
@@ -311,5 +321,5 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - **Don't** add a second filled action color, or put a shadow on anything but a tooltip.
 - **Don't** add a chart, component, icon, or animation library. Icons are inline SVG on a 24px grid, 1.75 stroke.
 - **Don't** nest cards, or use unicode glyphs as icons.
-- **Don't** add motion that isn't on the allowed list in the Motion section.
+- **Don't** add motion that isn't on the allowed list in the Motion section. Every animation is switched off under `prefers-reduced-motion`.
 - **Don't** borrow Oura's logo, photos, product names, or blue.

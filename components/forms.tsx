@@ -4,6 +4,7 @@ import Form from "next/form";
 import { useActionState, useEffect, useRef } from "react";
 import type { ActionState } from "@/app/actions";
 import { STRAVA_SPORT_TYPES, stravaTypeLabel } from "@/lib/strava-types";
+import { buzz } from "./social";
 import {
   Alert,
   CheckIcon,
@@ -75,6 +76,7 @@ export function CheckRow({
         type="submit"
         disabled={pending}
         aria-pressed={shown}
+        onClick={() => buzz(shown ? 8 : 16)}
         className={`group flex min-h-16 w-full items-center gap-3 rounded-xl border-[1.5px] px-3 py-2.5 text-left press-lg ${
           shown
             ? "border-transparent bg-success-100"
@@ -248,6 +250,36 @@ export function ActionButton({
       </button>
       {state && !state.ok && <Alert ok={false}>{state.message}</Alert>}
       {state && state.ok && showSuccess && <Alert ok>{state.message}</Alert>}
+    </form>
+  );
+}
+
+// Volume, family admin: name a shared distance goal for the family.
+export function JourneyForm({ action, today }: { action: FormAction; today: string }) {
+  const [state, formAction, pending] = useActionState(action, null);
+  const ref = useResetOnSuccess(state);
+  return (
+    <form ref={ref} action={formAction} className="grid gap-3 sm:grid-cols-[1fr_8rem_10rem_auto] sm:items-end">
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Where to?</span>
+        <input type="text" name="title" required minLength={2} maxLength={60} placeholder="e.g. Walk to the coast" className={inputClass} />
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Miles</span>
+        <input type="number" name="target_miles" required min={1} max={100000} step={1} inputMode="numeric" placeholder="750" className={inputClass} />
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Counting from</span>
+        <input type="date" name="start_date" required max={today} defaultValue={today} className={inputClass} />
+      </label>
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Start journey"}
+      </button>
+      {state && (
+        <div className="sm:col-span-4">
+          <Alert ok={state.ok}>{state.message}</Alert>
+        </div>
+      )}
     </form>
   );
 }

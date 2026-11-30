@@ -1,0 +1,341 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Tip } from "@/components/charts";
+import { Card, ChevronIcon, HeartIcon, ProgressBar, titleClass } from "@/components/ui";
+import { requireMember } from "@/lib/auth";
+import {
+  formatDate,
+  formatDay,
+  formatMonthDay,
+  formatMonthOnly,
+  formatShortMonth,
+  hoursMinutes,
+  lastDays,
+  miles,
+  pct,
+  yards,
+} from "@/lib/format";
+import {
+  getDayCounts,
+  getFans,
+  getPerson,
+  getRecentCheers,
+  getRecords,
+  getStravaTotals,
+  getTrophies,
+} from "@/lib/people";
+import { getFamilyGoals } from "@/lib/queries";
+import { findReport, runReport } from "@/lib/reports";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WEEKS = 26;
+
+// One person's page: their last 26 weeks, streaks, records, trophies, and cheers.
+// Anyone in the family can open anyone's page. An id from another family is "not found".
+export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
+  const me = await requireMember();
+  const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
+  const person = await getPerson(me.family_id, id);
+  if (!person) notFound();
+
+  const isMe = person.id === me.id;
+  const first = person.full_name.split(" ")[0];
+  // The grid ends on this week's Saturday, so today sits in the last column.
+  const dow = new Date(`${me.today}T00:00:00Z`).getUTCDay();
+  const gridDays = WEEKS * 7 - (6 - dow);
+
+  const [counts, streaks, records, trophies, fans, recent, goals, strava] = await Promise.all([
+    getDayCounts(person.id, me.today, gridDays),
+    runReport(findReport("streaks"), me.family_id, person.id, me.today),
+    getRecords(person.id, me.month),
+    getTrophies(person.id),
+    getFans(person.id),
+    getRecentCheers(person.id),
+    getFamilyGoals(me.family_id, me.month),
+    person.strava_connected ? getStravaTotals(person.id) : Promise.resolve([]),
+  ]);
+
+  const streakRows = streaks.rows.map((r) => ({
+    goal: String(r.goal),
+    current: Number(r.current_streak),
+    longest: Number(r.longest_streak),
+  }));
+  const longest = Math.max(0, ...streakRows.map((s) => s.longest));
+  const current = Math.max(0, ...streakRows.map((s) => s.current));
+  const theirGoals = goals.filter((g) => g.user_id === person.id && g.end_date === null);
+  const [y, mo, d] = me.today.split("-").map(Number);
+  const pace = (100 * (d - 1)) / new Date(Date.UTC(y, mo, 0)).getUTCDate();
+
+  const stats = [
+    { label: "Check-ins", value: person.checkins.toLocaleString("en-US") },
+    { label: current > 0 ? "Day streak now" : "Longest streak", value: String(current > 0 ? current : longest) },
+    { label: person.prizes === 1 ? "Prize" : "Prizes", value: String(person.prizes) },
+    { label: "Cheers", value: String(person.cheers_received) },
+  ];
+
+  const recordList = [
+    longest > 0 && { label: "Longest streak", value: `${longest} day${longest === 1 ? "" : "s"}`, detail: "in a row on one goal" },
+    records.best_week_start && {
+      label: "Biggest week",
+      value: `${records.best_week_checkins} check-ins`,
+      detail: `week of ${formatMonthDay(records.best_week_start)}`,
+    },
+    records.best_month && {
+      label: "Best month",
+      value: pct(records.best_month_pct),
+      detail: formatShortMonth(records.best_month),
+    },
+    records.best_weekday && {
+      label: "Favorite day",
+      value: `${records.best_weekday}s`,
+      detail: `${records.best_weekday_checkins} check-ins`,
+    },
+  ].filter(Boolean) as { label: string; value: string; detail: string }[];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <Link href="/" className="-ml-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-700 hover:text-accent-900">
+          <ChevronIcon className="h-4 w-4 rotate-180" />
+          Family
+        </Link>
+        <div className="mt-1 flex items-center gap-4">
+          <span
+            aria-hidden
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-success-100 font-display text-2xl text-success-700"
+          >
+            {first[0]}
+          </span>
+          <div className="min-w-0">
+            <h1 className="font-display text-[2rem] leading-[1.1] break-words sm:text-[2.25rem]">
+              {person.full_name}
+              {isMe && <span className="ml-2 align-middle text-sm font-medium text-muted">You</span>}
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              {person.first_day ? `Checking in since ${formatDate(person.first_day)}` : "No check-ins yet"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <dl className="rise grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-[20px] border border-divider bg-surface px-4 py-3">
+            <dd className="font-display text-[1.75rem] leading-8 tabular-nums">{s.value}</dd>
+            <dt className="text-sm text-muted">{s.label}</dt>
+          </div>
+        ))}
+      </dl>
+
+      <Card className="rise [animation-delay:80ms]">
+        <h2 className={`${titleClass} mb-1`}>Last {WEEKS} weeks</h2>
+        <p className="mb-4 text-sm text-muted">One square per day. Darker means more check-ins that day.</p>
+        <YearGrid counts={counts} today={me.today} days={gridDays} />
+      </Card>
+
+      {theirGoals.length > 0 && (
+        <Card className="rise [animation-delay:120ms]">
+          <h2 className={`${titleClass} mb-3`}>Goals this month</h2>
+          <ul className="flex flex-col gap-4">
+            {theirGoals.map((g) => {
+              const p = g.month_target ? (100 * g.month_checkins) / g.month_target : null;
+              const s = streakRows.find((r) => r.goal === g.title);
+              return (
+                <li key={g.id} className="flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p className="font-medium break-words">{g.title}</p>
+                    {s && s.current > 1 && (
+                      <p className="text-sm font-medium text-success-700 tabular-nums">{s.current} days in a row</p>
+                    )}
+                  </div>
+                  {g.paused_on ? (
+                    <p className="text-sm text-muted">Paused since {formatDay(g.paused_on)}</p>
+                  ) : g.month_target === null ? (
+                    <p className="text-sm text-muted">Not tracked this month.</p>
+                  ) : (
+                    <>
+                      <ProgressBar value={p} pace={pace} label={`${g.title}, this month`} />
+                      <p className="text-sm text-muted tabular-nums">
+                        {g.month_checkins} of {g.month_target} this month
+                        {s && s.longest > 0 && ` · longest streak ${s.longest}`}
+                      </p>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Card className="rise [animation-delay:160ms]">
+          <h2 className={`${titleClass} mb-3`}>Records</h2>
+          {recordList.length === 0 ? (
+            <p className="text-sm text-muted">Records show up after the first check-ins.</p>
+          ) : (
+            <dl className="flex flex-col divide-y divide-divider">
+              {recordList.map((r) => (
+                <div key={r.label} className="flex items-baseline justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <dt className="text-sm text-muted">{r.label}</dt>
+                  <dd className="text-right">
+                    <span className="font-semibold tabular-nums">{r.value}</span>
+                    <span className="block text-xs text-muted">{r.detail}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Card>
+
+        <Card className="rise [animation-delay:200ms]">
+          <h2 className={`${titleClass} mb-3`}>Trophies</h2>
+          {trophies.length === 0 ? (
+            <p className="text-sm text-muted text-pretty">
+              No prizes yet. Finish a month above 90% to earn one.
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-3">
+              {trophies.map((m) => (
+                <li key={m}>
+                  <Link
+                    href={`/month/${m.slice(0, 7)}`}
+                    className="press flex h-20 w-20 flex-col items-center justify-center rounded-full bg-success-600 text-white outline-4 outline-success-100"
+                  >
+                    <span className="font-display text-lg leading-5">{formatMonthOnly(m)}</span>
+                    <span className="text-xs text-white/80">{m.slice(0, 4)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card className="rise [animation-delay:240ms]">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+          <h2 className={titleClass}>Cheers</h2>
+          <p className="text-sm text-muted tabular-nums">
+            {person.cheers_received} received · {person.cheers_given} given
+          </p>
+        </div>
+        {recent.length === 0 ? (
+          <p className="text-sm text-muted text-pretty">
+            {isMe ? "No cheers yet. They show up here when family cheers your check-ins." : `No cheers yet. Cheer one of ${first}'s check-ins on Today.`}
+          </p>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Biggest fans</h3>
+              <ul className="flex flex-col gap-1.5">
+                {fans.map((f) => (
+                  <li key={f.first_name} className="flex items-center gap-2 text-sm">
+                    <span className="w-20 shrink-0 truncate">{f.first_name}</span>
+                    <span className="h-2 rounded-full bg-heart" style={{ width: `${(f.n / fans[0].n) * 55}%` }} />
+                    <span className="text-muted tabular-nums">{f.n}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Latest</h3>
+              <ul className="flex flex-col gap-1.5 text-sm">
+                {recent.map((c, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <HeartIcon filled className="mt-0.5 h-4 w-4 shrink-0 text-heart" />
+                    <span className="text-pretty">
+                      <span className="font-medium">{c.first_name}</span>{" "}
+                      <span className="text-muted">
+                        cheered {c.title}, {formatMonthDay(c.day)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {strava.length > 0 && (
+        <Card className="rise [animation-delay:280ms]">
+          <h2 className={`${titleClass} mb-1`}>Distance, all time</h2>
+          <p className="mb-3 text-sm text-muted">Totals from Strava.</p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+            {strava.map((s) => (
+              <div key={s.sport}>
+                <dt className="text-sm text-muted">{s.sport === "Walk" ? "Walk and hike" : s.sport}</dt>
+                <dd className="font-display text-xl tabular-nums">
+                  {s.sport === "Pickleball" ? hoursMinutes(s.seconds) : s.sport === "Swim" ? yards(s.meters) : miles(s.meters)}
+                </dd>
+                <dd className="text-xs text-muted tabular-nums">
+                  {s.activities} {s.activities === 1 ? "activity" : "activities"}
+                  {s.climb_m > 0 && ` · ${Math.round(s.climb_m * 3.28084).toLocaleString("en-US")} ft climbed`}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// 26 columns (weeks, oldest on the left), 7 rows (Sunday on top). Olive = check-ins that day.
+function YearGrid({ counts, today, days }: { counts: { day: string; n: number }[]; today: string; days: number }) {
+  const byDay = new Map(counts.map((c) => [c.day, c.n]));
+  const list = lastDays(today, days);
+  // Pad the front so the first column starts on a Sunday, and the back to finish the week.
+  const firstDow = new Date(`${list[0]}T00:00:00Z`).getUTCDay();
+  const cells: (string | null)[] = [...Array(firstDow).fill(null), ...list];
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks = cells.length / 7;
+  const total = counts.reduce((a, c) => a + c.n, 0);
+  const active = counts.length;
+
+  // A month label over the first column where that month starts.
+  const labels = Array.from({ length: weeks }, (_, w) => {
+    const day = cells.slice(w * 7, w * 7 + 7).find((c) => c && c.slice(8) === "01");
+    return day ? formatMonthOnly(day) : "";
+  });
+
+  return (
+    <div className="max-w-[38rem]">
+      <div className="grid gap-[3px] text-xs text-muted" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }} aria-hidden>
+        {labels.map((l, i) => (
+          <span key={i} className="h-4 overflow-visible whitespace-nowrap">
+            {l}
+          </span>
+        ))}
+      </div>
+      <div
+        className="mt-1 grid grid-flow-col gap-[3px]"
+        style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)" }}
+        role="img"
+        aria-label={`${total} check-ins on ${active} days in the last ${WEEKS} weeks`}
+      >
+        {cells.map((day, i) => {
+          if (!day) return <span key={i} className="aspect-square" />;
+          const n = byDay.get(day) ?? 0;
+          const cls =
+            n === 0 ? "bg-accent-200/70" : n === 1 ? "bg-success-500/55" : n === 2 ? "bg-success-600" : "bg-success-700";
+          return (
+            <Tip
+              key={day}
+              value={n === 0 ? "No check-ins" : `${n} check-in${n === 1 ? "" : "s"}`}
+              detail={formatDay(day)}
+              align={i < cells.length / 3 ? "left" : i > (2 * cells.length) / 3 ? "right" : "center"}
+              className={`aspect-square !rounded-[3px] sm:!rounded-[5px] ${cls} ${day === today ? "ring-2 ring-accent-700 ring-offset-1 ring-offset-surface" : ""}`}
+            >
+              <span className="sr-only">{formatDay(day)}</span>
+            </Tip>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-sm text-muted tabular-nums">
+        {total} check-ins on {active} days
+      </p>
+    </div>
+  );
+}

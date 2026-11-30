@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createGoal, deleteGoal, endGoal, pauseGoal, resumeGoal, setGoalStrava } from "@/app/actions";
 import { ActionButton, GoalForm, StravaTypeForm } from "@/components/forms";
 import {
@@ -73,7 +74,11 @@ export default async function GoalsPage() {
                 const theirs = goals.filter((g) => g.user_id === m.id);
                 return (
                   <li key={m.id} className="p-4 sm:p-5">
-                    <h3 className="mb-3 font-semibold break-words">{m.full_name}</h3>
+                    <h3 className="mb-3 font-semibold break-words">
+                      <Link href={`/people/${m.id}`} className="hover:underline">
+                        {m.full_name}
+                      </Link>
+                    </h3>
                     {theirs.length === 0 ? (
                       <p className="text-sm text-muted">No goals yet.</p>
                     ) : (
