@@ -25,17 +25,11 @@ export default function LoginPage() {
             Use the email and password from your family account.
           </p>
           <LoginForm action={signIn} />
-          <p className="mt-4 border-t border-divider pt-4 text-sm text-muted text-pretty">
-            There&apos;s no sign-up: the family admin makes each account. Ask Nate if you need one.
-          </p>
         </Card>
       </div>
 
       <div className="mt-3 lg:col-start-1 lg:row-start-2 lg:mt-0">
         <ExampleBoard />
-        <p className="mt-4 max-w-[60ch] text-sm text-muted text-pretty">
-          Each month, the best completion rate wins the family prize. Ties share it.
-        </p>
       </div>
     </div>
   );
@@ -66,12 +60,7 @@ function ExampleBoard() {
   return (
     <div aria-hidden className="select-none">
       <Card>
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <p className={titleClass}>This week</p>
-          <p className="rounded-full bg-accent-200 px-2 py-0.5 text-xs font-medium text-muted">
-            Example
-          </p>
-        </div>
+        <p className={`${titleClass} mb-3`}>This week</p>
         <div className={`${COLS} pb-1.5`}>
           <span />
           {WEEKDAYS.map((day, i) => (

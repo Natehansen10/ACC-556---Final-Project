@@ -275,7 +275,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Report and month pickers. A pill track (#ece4d6) with pill segments; the active one is cream with a hairline border and `aria-current`. Links, so every view is a shareable URL. One cream pill slides to the active segment the moment it is tapped.
 
 ### Chips and badges
-- Fully rounded. Olive tint with dark olive text for "All done today" and "Prize winner". The prize winner's place badge is solid olive with a white number; first place before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Example") are stone-200 with ink or muted text.
+- Fully rounded. Olive tint with dark olive text for "All done today" and "Prize winner". The prize winner's place badge is solid olive with a white number; first place before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Paused") are stone-200 with ink or muted text.
 
 ### Disclosure
 - Every `<details>` uses the same 44px summary with a chevron that turns when open.
@@ -288,7 +288,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 
 ### Sign-in page (front door)
 - Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
-- The example board reuses the day-dot marks, is `aria-hidden`, carries an "Example" tag, and uses generic goal names only. No real names, stats, or quotes.
+- The example board reuses the day-dot marks, is `aria-hidden` and uses generic goal names only. No real names, stats, or quotes.
 - Signed out, the header shows the brand mark (an olive circle with a white check: the app icon without its charcoal tile) beside "Family Health Tracker".
 
 ### Icons and link card
