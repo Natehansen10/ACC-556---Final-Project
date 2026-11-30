@@ -154,7 +154,9 @@ export default async function LeaderboardPage({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-                          <span className="break-words">{r.full_name}</span>
+                          <Link href={`/people/${r.id}`} className="break-words hover:underline">
+                            {r.full_name}
+                          </Link>
                           {r.won && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2 py-0.5 text-xs font-semibold text-success-700">
                               <CheckIcon className="h-3.5 w-3.5" />

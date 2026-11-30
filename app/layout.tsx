@@ -67,7 +67,13 @@ async function Header() {
             <div className="flex shrink-0 items-center gap-2">
               <TopNav />
               <form action={signOut} className="flex items-center sm:ml-2 sm:border-l sm:border-divider sm:pl-3">
-                <span className="hidden text-sm text-muted md:inline">{me.full_name}</span>
+                <Link
+                  href={`/people/${me.id}`}
+                  aria-label="Your page"
+                  className="press flex h-9 w-9 items-center justify-center rounded-full bg-success-100 text-sm font-semibold text-success-700 hover:bg-success-500/25"
+                >
+                  {me.full_name[0]}
+                </Link>
                 <button
                   type="submit"
                   className="ml-1 flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-muted press hover:bg-accent-100 hover:text-foreground"
