@@ -16,8 +16,11 @@ export function buzz(pattern: number | number[] = 12) {
   }
 }
 
-// Cheer someone's check-in: one tap, tap again to take it back. The heart fills the moment
-// you tap (before the server answers) and lands with a small pop.
+// Cheer someone's check-in: one tap on the heart, tap again to take it back. The heart fills
+// the moment you tap (before the server answers), pops, and throws a burst of small hearts.
+// The number beside it is how many people have cheered; their names are in the tooltip.
+const BURST = [-70, -35, 0, 35, 70, -105, 105, 180];
+
 export function CheerButton({
   action,
   cheered,
@@ -26,8 +29,8 @@ export function CheerButton({
 }: {
   action: ButtonAction; // cheer or uncheer, already bound to the check-in
   cheered: boolean;
-  label: string; // "Cheer" or "Cheer Tue"
-  names: string[]; // everyone who cheered it so far (first names)
+  label: string; // for screen readers: "Cheer Katie"
+  names: string[]; // everyone who cheered it so far (first names, "You" for yourself)
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const shown = pending ? !cheered : cheered;
@@ -35,30 +38,42 @@ export function CheerButton({
   // While the tap is in flight, show the list as it will be: with or without "You".
   const others = names.filter((n) => n !== "You");
   const list = shown ? ["You", ...others] : others;
+  const who = list.length > 0 ? `${formatNames(list)} cheered` : "";
 
   return (
-    <form action={formAction} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <form action={formAction} className="flex shrink-0 flex-col items-end">
       <button
         type="submit"
         disabled={pending}
         aria-pressed={shown}
+        aria-label={shown ? `Cheered. ${who}. Tap to take it back.` : who ? `${label}. ${who}.` : label}
+        title={who || label}
         onClick={() => buzz(shown ? 8 : [10, 40, 14])}
-        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium press ${
+        className={`relative inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border px-2.5 text-sm font-semibold tabular-nums press ${
           shown
             ? "border-transparent bg-heart-100 text-heart-ink"
             : "border-divider bg-surface text-accent-700 hover:border-heart/50 hover:text-heart-ink"
         }`}
       >
-        <HeartIcon filled={shown} className={`h-4 w-4 ${touched && shown ? "check-pop" : ""}`} />
-        {shown ? "Cheered" : label}
+        {/* The burst: small hearts fly out, once, right after you cheer. */}
+        {touched && shown && (
+          <span aria-hidden className="burst pointer-events-none absolute top-1/2 left-[1.1rem]">
+            {BURST.map((a, i) => (
+              <span
+                key={a}
+                className="absolute -mt-1.5 -ml-1.5 text-heart"
+                style={{ "--a": `${a}deg`, "--d": `${26 + (i % 3) * 8}px`, animationDelay: `${(i % 3) * 40}ms` } as React.CSSProperties}
+              >
+                <HeartIcon filled className="h-3 w-3" />
+              </span>
+            ))}
+          </span>
+        )}
+        <HeartIcon filled={shown} className={`h-5 w-5 ${touched && shown ? "heart-pop" : ""}`} />
+        {list.length > 0 && <span>{list.length}</span>}
       </button>
-      {list.length > 0 && (
-        <span className="text-sm text-muted text-pretty">
-          {formatNames(list)} cheered
-        </span>
-      )}
       {state && !state.ok && (
-        <div className="basis-full">
+        <div className="mt-1">
           <Alert ok={false}>{state.message}</Alert>
         </div>
       )}

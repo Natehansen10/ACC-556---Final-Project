@@ -618,3 +618,21 @@ export async function getFamilyPace(familyId: string, today: string): Promise<Fa
   `;
   return row ?? { meters_per_day: 0, climb_m_per_day: 0, days: 1 };
 }
+
+// ------------------------------------------------------------
+// Goals page: which days of the month each goal was checked in (the row of squares)
+// ------------------------------------------------------------
+export type GoalDay = { goal_id: string; day: string };
+
+export async function getGoalDays(familyId: string, month: string): Promise<GoalDay[]> {
+  await connection();
+  return sql<GoalDay[]>`
+    SELECT c.goal_id, c.checkin_date::text AS day
+    FROM public.checkins c
+    JOIN public.goals g    ON g.id = c.goal_id
+    JOIN public.profiles p ON p.id = g.user_id
+    WHERE p.family_id = ${familyId}
+      AND c.checkin_date >= ${month}::date
+      AND c.checkin_date <  (${month}::date + INTERVAL '1 month')::date
+  `;
+}

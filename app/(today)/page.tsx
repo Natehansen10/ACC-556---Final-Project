@@ -15,6 +15,7 @@ import { CheerButton, ThanksButton } from "@/components/social";
 import { RouteSketch } from "@/components/together";
 import {
   Alert,
+  Avatar,
   Card,
   CheckIcon,
   ChevronIcon,
@@ -127,12 +128,15 @@ export default async function TodayPage({
           <div className="rise mb-4 flex items-start gap-3 rounded-xl bg-heart-100 px-3 py-2.5">
             <HeartIcon filled className="check-pop mt-1 h-5 w-5 shrink-0 text-heart" />
             <ul className="min-w-0 flex-1 text-sm text-heart-ink">
-              {newCheers.map((c) => (
+              {newCheers.slice(0, 3).map((c) => (
                 <li key={c.checkin_id} className="py-0.5 text-pretty">
                   <span className="font-semibold">{formatNames(c.from_names)}</span> cheered your{" "}
                   {c.title} <span className="whitespace-nowrap">({c.day === me.today ? "today" : formatDay(c.day)})</span>
                 </li>
               ))}
+              {newCheers.length > 3 && (
+                <li className="py-0.5 font-medium">and cheers on {newCheers.length - 3} more of your check-ins</li>
+              )}
             </ul>
             <ThanksButton action={thankCheers} />
           </div>
@@ -166,70 +170,76 @@ export default async function TodayPage({
           <h2 id="family-heading" className={titleClass}>
             Family
           </h2>
-          <Card className="rise overflow-hidden !p-0 [animation-delay:160ms]">
-            <ul className="divide-y divide-divider">
-              {others.map((m) => {
-                const goals = goalsOf(m.id);
-                const active = goals.filter((g) => dayOf(g, me.today)?.counts);
-                const done = active.filter((g) => dayOf(g, me.today)?.done).length;
-                return (
-                  <li key={m.id} className="p-4 sm:p-5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <h3 className="min-w-0 font-semibold break-words">
-                        <Link href={`/people/${m.id}`} className="-my-2 inline-flex min-h-11 items-center gap-1 hover:underline">
-                          {m.full_name}
-                          <ChevronIcon className="h-3.5 w-3.5 text-muted" />
-                        </Link>
-                      </h3>
-                      {active.length > 0 ? (
-                        <p
-                          className={`text-sm tabular-nums ${
-                            done === active.length ? "font-medium text-success-700" : "text-muted"
-                          }`}
-                        >
-                          {done === active.length ? "All done today" : `${done} of ${active.length} done today`}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-muted">No goals yet</p>
-                      )}
-                    </div>
-                    {goals.length > 0 && (
-                      <ul className="mt-3 flex flex-col gap-3">
-                        {goals.map((g) => {
-                          const latest = latestDone(g, days);
-                          return (
-                            <li key={g.goal_id} className="flex flex-col gap-1.5">
-                              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                                <div className="min-w-0">
-                                  <p className="font-medium text-pretty break-words">{g.title}</p>
-                                  <p className="text-sm text-muted tabular-nums">{weekLine(g, days)}</p>
-                                  {dayOf(g, me.today)?.note && (
-                                    <p className="mt-1 text-sm text-foreground/85 text-pretty">
-                                      &ldquo;{dayOf(g, me.today)?.note}&rdquo;
-                                    </p>
-                                  )}
-                                </div>
-                                <DayDots goal={g} days={days} today={me.today} />
-                              </div>
+          {/* One tile per person: their circle fills as they check in today, their week is the
+              row of dots, and the heart cheers their latest check-in. Pictures first, few words. */}
+          <ul className="rise grid gap-3 sm:grid-cols-2 [animation-delay:160ms]">
+            {others.map((m) => {
+              const goals = goalsOf(m.id);
+              const active = goals.filter((g) => dayOf(g, me.today)?.counts);
+              const done = active.filter((g) => dayOf(g, me.today)?.done).length;
+              const allDoneToday = active.length > 0 && done === active.length;
+              return (
+                <li key={m.id} className="rounded-[24px] border border-divider bg-surface p-3.5">
+                  <Link href={`/people/${m.id}`} className="group -m-1 flex items-center gap-3 rounded-2xl p-1">
+                    <Avatar
+                      id={m.id}
+                      name={m.full_name}
+                      size={48}
+                      ring={active.length > 0 ? done / active.length : 0}
+                      done={allDoneToday}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold group-hover:underline">{m.full_name}</span>
+                      <span className={`block text-sm tabular-nums ${allDoneToday ? "font-medium text-success-700" : "text-muted"}`}>
+                        {active.length === 0 ? "No goals yet" : allDoneToday ? "Done today" : `${done} of ${active.length} today`}
+                      </span>
+                    </span>
+                    <ChevronIcon className="h-4 w-4 shrink-0 text-muted" />
+                  </Link>
+                  {goals.length > 0 && (
+                    <ul className="mt-3 flex flex-col gap-3 border-t border-divider pt-3">
+                      {goals.map((g) => {
+                        const latest = latestDone(g, days);
+                        const note = dayOf(g, me.today)?.note;
+                        const week = g.days.filter((d) => days.includes(d.day) && d.done).length;
+                        return (
+                          <li key={g.goal_id} className="flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="min-w-0 truncate text-sm font-medium" title={g.title}>
+                                {g.title}
+                              </p>
+                              <p
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                                  week >= g.frequency_per_week ? "bg-success-100 text-success-700" : "bg-accent-100 text-muted"
+                                }`}
+                                title={`${week} of ${g.frequency_per_week} this week`}
+                              >
+                                <span className="sr-only">This week: </span>
+                                {week}/{g.frequency_per_week}
+                              </p>
+                            </div>
+                            <div className="flex items-end justify-between gap-2">
+                              <DayDots goal={g} days={days} today={me.today} compact />
                               {latest?.checkin_id && (
                                 <CheerButton
                                   key={latest.checkin_id}
                                   action={(latest.cheered_by_me ? uncheer : cheer).bind(null, latest.checkin_id)}
                                   cheered={latest.cheered_by_me}
-                                  label={latest.day === me.today ? "Cheer" : `Cheer ${formatWeekday(latest.day)}`}
+                                  label={latest.day === me.today ? `Cheer ${m.full_name.split(" ")[0]}` : `Cheer ${m.full_name.split(" ")[0]}'s ${formatWeekday(latest.day)}`}
                                   names={cheerNames(latest, me.full_name)}
                                 />
                               )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
+                            </div>
+                            {note && <p className="text-sm text-foreground/85 text-pretty">&ldquo;{note}&rdquo;</p>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
       </div>
@@ -314,9 +324,10 @@ function MyGoal({
 
 // This week (Sunday to Saturday) for one goal. Done = olive check. Missed = a faint dot.
 // Today, not done yet = an open charcoal ring. Later this week = a light dashed ring. Not running = blank.
-function DayDots({ goal, days, today }: { goal: Goal; days: string[]; today: string }) {
+// compact = the family tiles: narrower columns and one-letter day labels, so seven fit beside the heart.
+function DayDots({ goal, days, today, compact = false }: { goal: Goal; days: string[]; today: string; compact?: boolean }) {
   return (
-    <ol className="flex shrink-0 gap-1 select-none" aria-label={`${goal.title}, this week`}>
+    <ol className={`flex shrink-0 select-none ${compact ? "gap-0.5" : "gap-1"}`} aria-label={`${goal.title}, this week`}>
       {days.map((day) => {
         const cell = goal.days.find((d) => d.day === day);
         const isToday = day === today;
@@ -330,12 +341,12 @@ function DayDots({ goal, days, today }: { goal: Goal; days: string[]; today: str
               ? "not done yet"
               : "missed";
         return (
-          <li key={day} className="flex w-9 flex-col items-center gap-1">
+          <li key={day} className={`flex flex-col items-center gap-1 ${compact ? "w-7" : "w-9"}`}>
             <span
               aria-hidden
               className={`text-xs ${isToday ? "font-semibold text-foreground" : "text-muted"}`}
             >
-              {isToday ? "Today" : formatWeekday(day)}
+              {compact ? formatWeekday(day)[0] : isToday ? "Today" : formatWeekday(day)}
             </span>
             <span className="flex h-6 w-6 items-center justify-center" aria-hidden>
               {status === "done" ? (
