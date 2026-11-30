@@ -12,6 +12,15 @@ Ranked by what matters most. Effort is a rough guess for one focused session eac
 | **Write-up** | Required. Reuse the README's "How it fits together" and "The rules" sections. | 1 to 2 hours | None |
 | **Delete merged branches on GitHub** | Housekeeping. `feat/ui-polish`, `feat/week-sun-sat`, `feat/trends-week-sunday`, `feat/trends-weekday-sunday`, `feat/link-card`, `docs/video-script`. | 2 min | None |
 
+## Done on Nov 30, 2026 (the "level up" release)
+
+Cheers, the family pulse on Today, a page per person, the family journey and Together totals on Volume
+(plus elevation, heart rate, and route sketches from Strava), the day ring and motion pass, and the
+monthly page with the prize reveal. Database: `sql/11_level_up.sql`.
+
+Still open from that list: **Ask the family's data** (type a question, Claude writes the SQL). It needs
+an Anthropic API key in Vercel and a read-only database role, so it is its own piece of work.
+
 ## 2. Phase 5: most useful for the family
 
 | What | Why | Effort | Database impact |

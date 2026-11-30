@@ -14,11 +14,13 @@ ranked by completion rate, and award the month's prize to everyone who finished 
 
 | Screen | What it shows | What you do there |
 | --- | --- | --- |
-| **Today** (`/`) | Your goals first, then every family member's week, Sunday to Saturday: check = done, faint dot = missed. | Tap one of your goals when it's done (tap again to undo). "Mark yesterday done" and "Add a note" sit under each goal. |
+| **Today** (`/`) | The family pulse (a heartbeat line with one beat per check-in today, at the time it happened), your goals with a day ring, then every family member's week, Sunday to Saturday: check = done, faint dot = missed. | Tap one of your goals when it's done (tap again to undo). "Mark yesterday done" and "Add a note" sit under each goal. Tap **Cheer** on a family member's check-in; new cheers for you show at the top of your card until you tap Thanks. |
 | **Goals** (`/goals`) | Your goals first, then each family member's, with this month's progress. | Add a goal, pause and resume it, end it, or delete it. |
-| **Leaderboard** (`/leaderboard`) | The win condition: everyone ranked by completion rate for a month. | A family admin awards the prize once the month is over. |
+| **Leaderboard** (`/leaderboard`) | The win condition: everyone ranked by completion rate for a month. | A family admin awards the prize once the month is over. A link opens that month's page. |
+| **Monthly page** (`/month/2026-11`) | One month on one spread: the family's numbers, the winners, everyone's days, the month's awards (longest streak, most cheered, biggest fan, most miles, busiest day), and notes people wrote. | Once the month is over, **Play the reveal** counts the places up from last to first on a full screen, then shows the winners. |
+| **Person page** (`/people/<id>`) | One person: their last 26 weeks as a grid of days, this month's goals, records, trophies (prizes won), cheers received, and Strava totals. | Tap any name on Today, Goals, or the Leaderboard. Your own is the circle with your initial in the header. |
 | **Trends** (`/trends`) | Four reports, each as a chart (hover, tap, or tab to a bar for its numbers) with the table of rows behind it: month over month, weekly, streaks, day of week. The month in progress shows "on pace / behind pace". | Pick a report and a person (or everyone). |
-| **Volume** (`/volume`) | Run, ride, swim, and walk (hikes included) distance, plus pickleball time, over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. | "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
+| **Volume** (`/volume`) | Run, ride, swim, and walk (hikes included) distance, plus pickleball time, over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. On top: the **family journey** (a shared distance goal drawn as a trail, everyone's miles added together) and **Together** (the family's combined miles, time, and feet climbed, with each person's share). | A family admin names the journey and its miles. "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
 
 Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accounts.
 
@@ -33,11 +35,17 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/05_verify.sql` | Eight integrity checks. |
 | `sql/07_strava.sql` | **Run once.** Adds Strava: `strava_connections`, `strava_activities`, and two columns. Deletes nothing. |
 | `sql/08_pause.sql` | **Run once.** Adds pausing: the `goal_pauses` table, and paused days come out of the view's target. Deletes nothing. Run it **before** deploying this version: the app reads the new table. |
+| `sql/11_level_up.sql` | **Run once.** Adds `cheers`, `family_journeys`, and four columns on `strava_activities` (elevation, start time, heart rate, route). Deletes nothing. Run it **before** deploying this version. |
+| `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
 | `lib/auth.ts` | Who is logged in → their profile → their family, in one SQL lookup. |
 | `lib/queries.ts` | Every read the app makes, as plain SQL. |
 | `lib/reports.ts` | The four Trends reports: each is one SQL string, run exactly as written. |
+| `lib/people.ts`, `lib/month.ts` | The reads for a person's page and for the monthly page. |
+| `components/pulse.tsx` | The family pulse: one SVG path drawn on the server from today's check-in times. |
+| `components/reveal.tsx` | The prize reveal (full screen, runs in the browser). |
+| `components/together.tsx` | The family journey trail, the Together card, and the route sketch. |
 | `components/charts.tsx` | The Trends charts: plain HTML/CSS bars drawn from each report's rows, no chart library and no browser JavaScript. |
 | `lib/strava.ts` | Strava: tokens, sync, and the auto check-in SQL. `app/strava/connect` and `app/strava/callback` handle the Strava sign-in. |
 | `app/actions.ts` | Every write: sign in/out, check in/undo, add/pause/resume/end/delete a goal, award a prize. |
@@ -72,6 +80,8 @@ running and calculates `ROUND(frequency × days_in_month / 7)`.
 | A goal starts on the 1st of the month it's created in and counts the full month, every month it runs. | One formula, easy to check by hand; the start date matches the target. |
 | Pausing a goal keeps its check-ins. Paused days come out of the month's target (`goal_pauses` holds each pause's dates). | A break doesn't hurt your rate, and past months never change. |
 | Ending a goal is permanent and keeps its history. Deleting removes the goal and its check-ins. | Three clear choices: take a break, stop, or erase. |
+| You can cheer someone else's check-in once (`cheers` primary key = check-in + sender), never your own. Undoing a check-in removes its cheers. | A cheer belongs to a check-in, so it can't outlive it. |
+| The family journey's progress is never stored. It is the sum of connected people's run, ride, walk, and hike distance since its start date. | One source of truth: the activities. |
 | Only a family `admin` can award the prize, once the month is over. Everyone above 90% wins. | One rule everyone can reach, so the board motivates without one person always winning. `RANK()` still gives tied members the same place on the board. |
 
 ## One-time setup
@@ -175,6 +185,7 @@ automatically ("Run" goals count Strava runs, "Daily walk" counts walks).
 
 **Setup**
 
+0. Each person's route sketch, elevation, heart rate, and start time are shown only to them (Today, Strava list). After running `sql/11_level_up.sql`, tap **Sync everyone** on Volume once so older activities get those details.
 1. Supabase SQL Editor: run `sql/07_strava.sql` once. Do this **before** deploying this version:
    the app reads the new columns.
 2. strava.com/settings/api: create an API application.
