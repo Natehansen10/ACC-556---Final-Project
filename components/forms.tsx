@@ -254,6 +254,36 @@ export function ActionButton({
   );
 }
 
+// Volume, family admin: name a shared distance goal for the family.
+export function JourneyForm({ action, today }: { action: FormAction; today: string }) {
+  const [state, formAction, pending] = useActionState(action, null);
+  const ref = useResetOnSuccess(state);
+  return (
+    <form ref={ref} action={formAction} className="grid gap-3 sm:grid-cols-[1fr_8rem_10rem_auto] sm:items-end">
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Where to?</span>
+        <input type="text" name="title" required minLength={2} maxLength={60} placeholder="e.g. Walk to the coast" className={inputClass} />
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Miles</span>
+        <input type="number" name="target_miles" required min={1} max={100000} step={1} inputMode="numeric" placeholder="750" className={inputClass} />
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Counting from</span>
+        <input type="date" name="start_date" required max={today} defaultValue={today} className={inputClass} />
+      </label>
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Start journey"}
+      </button>
+      {state && (
+        <div className="sm:col-span-4">
+          <Alert ok={state.ok}>{state.message}</Alert>
+        </div>
+      )}
+    </form>
+  );
+}
+
 // The "Counts from Strava" choices. "" = manual check-ins only.
 function StravaTypeOptions({ defaultValue, id }: { defaultValue: string; id?: string }) {
   return (

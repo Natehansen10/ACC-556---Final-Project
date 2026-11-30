@@ -1,6 +1,7 @@
-import { importMyStravaHistory, syncEveryoneStrava } from "@/app/actions";
+import { importMyStravaHistory, setJourney, syncEveryoneStrava } from "@/app/actions";
+import { JourneyCard, TogetherCard } from "@/components/together";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
-import { ActionButton } from "@/components/forms";
+import { ActionButton, JourneyForm } from "@/components/forms";
 import {
   Card,
   ChevronIcon,
@@ -20,7 +21,7 @@ import {
   miles,
   yards,
 } from "@/lib/format";
-import { getStravaHistoryStart, getVolume, type VolumeRow } from "@/lib/queries";
+import { getJourney, getStravaHistoryStart, getVolume, type VolumeRow } from "@/lib/queries";
 import { stravaConfigured } from "@/lib/strava";
 
 // The time ranges. Each is drawn as "buckets" columns, and "step" is how long one column covers:
@@ -86,9 +87,10 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const range = RANGES.find((r) => r.key === params.range) ?? RANGES[1];
 
-  const [rows, myFirstDay] = await Promise.all([
+  const [rows, myFirstDay, trip] = await Promise.all([
     getVolume(me.family_id, me.today, range.step, range.buckets),
     getStravaHistoryStart(me.id),
+    getJourney(me.family_id),
   ]);
 
   // Fold the rows (one per person per sport per period) into one entry per person, me first.
@@ -176,6 +178,36 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
               </div>
             </Card>
           )}
+
+          {/* The family's joint progress: the shared journey, then everyone's miles added up. */}
+          {trip ? (
+            <JourneyCard journey={trip.journey} shares={trip.shares} startLabel={formatDate(trip.journey.start_date)}>
+              {me.role === "admin" && (
+                <details className="mt-3 border-t border-divider pt-2">
+                  <summary className={summaryClass}>
+                    <ChevronIcon />
+                    Start a new journey
+                  </summary>
+                  <div className="mt-2">
+                    <JourneyForm action={setJourney} today={me.today} />
+                  </div>
+                </details>
+              )}
+            </JourneyCard>
+          ) : (
+            me.role === "admin" &&
+            people.length > 0 && (
+              <Card>
+                <h2 className={titleClass}>Pick a family journey</h2>
+                <p className="mt-1 mb-3 max-w-[60ch] text-sm text-muted text-pretty">
+                  Choose somewhere to go together and how many miles away it is. Everyone&apos;s run, ride, and
+                  walk miles from Strava move the family along the trail.
+                </p>
+                <JourneyForm action={setJourney} today={me.today} />
+              </Card>
+            )
+          )}
+          <TogetherCard rows={rows} title={range.title} />
 
           {/* On a laptop the chart card is wider than the page column: it grows to nearly the full
               window (32px of margin each side, at most 96rem) and stays centered. left-1/2 plus

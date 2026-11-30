@@ -490,6 +490,36 @@ export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionStat
   }
 }
 
+// Volume page, family admin only: start a family journey (a shared distance goal).
+// A new journey replaces the current one on the page; old ones stay in the table.
+export async function setJourney(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return { ok: false, message: "Only a family admin can set the journey." };
+  const title = text(formData, "title");
+  const target = Number(text(formData, "target_miles"));
+  const start = text(formData, "start_date");
+  if (title.length < 2 || title.length > 60) {
+    return { ok: false, message: "Give the journey a name (2 to 60 characters)." };
+  }
+  if (!Number.isInteger(target) || target < 1 || target > 100000) {
+    return { ok: false, message: "Miles must be a whole number from 1 to 100,000." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start > me.today) {
+    return { ok: false, message: "Pick a start date that is today or earlier." };
+  }
+  try {
+    await sql`
+      INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
+      VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
+    `;
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: `Journey set: ${title}.` };
+}
+
 export async function disconnectStrava(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;

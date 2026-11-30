@@ -12,6 +12,7 @@ import { DayRing } from "@/components/feel";
 import { ActionButton, CheckRow, NoteCheckinForm } from "@/components/forms";
 import { Pulse } from "@/components/pulse";
 import { CheerButton, ThanksButton } from "@/components/social";
+import { RouteSketch } from "@/components/together";
 import {
   Alert,
   Card,
@@ -451,15 +452,21 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
         ) : (
           <ul className="flex flex-col divide-y divide-divider text-sm">
             {activities.map((a) => (
-              <li key={a.id} className="flex flex-col gap-0.5 py-2 first:pt-0">
-                <span className="font-medium text-pretty break-words">{a.name}</span>
-                <span className="text-muted tabular-nums">
-                  {formatDay(a.activity_date)} · {stravaTypeLabel(a.sport_type)}
-                  {a.distance_km > 0 && ` · ${a.distance_km} km`} · {a.minutes} min
-                </span>
-                <span className={`text-sm ${a.counted_for ? "text-success-700" : "text-muted"}`}>
-                  {a.counted_for ? `Counted for ${a.counted_for}` : "Not linked to a goal"}
-                </span>
+              <li key={a.id} className="flex items-center gap-3 py-2 first:pt-0">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-medium text-pretty break-words">{a.name}</span>
+                  <span className="text-muted tabular-nums">
+                    {formatDay(a.activity_date)}
+                    {a.started && `, ${a.started}`} · {stravaTypeLabel(a.sport_type)}
+                    {a.distance_km > 0 && ` · ${(a.distance_km / 1.609344).toFixed(1)} mi`} · {a.minutes} min
+                    {a.climb_m !== null && a.climb_m >= 10 && ` · ${Math.round(a.climb_m * 3.28084).toLocaleString("en-US")} ft up`}
+                    {a.heartrate !== null && ` · ${a.heartrate} bpm`}
+                  </span>
+                  <span className={`text-sm ${a.counted_for ? "text-success-700" : "text-muted"}`}>
+                    {a.counted_for ? `Counted for ${a.counted_for}` : "Not linked to a goal"}
+                  </span>
+                </div>
+                {a.route && <RouteSketch route={a.route} />}
               </li>
             ))}
           </ul>

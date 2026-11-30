@@ -319,6 +319,10 @@ export type MyStravaActivity = {
   activity_date: string;
   distance_km: number;
   minutes: number;
+  climb_m: number | null;
+  heartrate: number | null;
+  started: string | null; // "6:30 AM"
+  route: string | null; // encoded route line
   counted_for: string | null; // goal title, when it became a check-in
 };
 
@@ -331,6 +335,10 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
            a.activity_date::text,
            ROUND(a.distance_m / 1000.0, 1)::float8 AS distance_km,
            ROUND(a.moving_time_s / 60.0)::int      AS minutes,
+           a.elevation_gain_m::float8              AS climb_m,
+           ROUND(a.average_heartrate)::int         AS heartrate,
+           to_char(a.start_time, 'FMHH12:MI AM')   AS started,
+           a.summary_polyline                      AS route,
            g.title AS counted_for
     FROM public.strava_activities a
     LEFT JOIN public.checkins c ON c.strava_activity_id = a.id
@@ -366,6 +374,7 @@ export type VolumeRow = {
   activities: number;
   meters: number;
   seconds: number;
+  climb_m: number; // meters climbed (0 when Strava sent no elevation)
 };
 
 export async function getVolume(
@@ -390,7 +399,8 @@ export async function getVolume(
            b.last_day::text,
            COUNT(a.id)::int                          AS activities,
            COALESCE(SUM(a.distance_m), 0)::float8    AS meters,
-           COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds
+           COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds,
+           COALESCE(SUM(a.elevation_gain_m), 0)::float8 AS climb_m
     FROM public.profiles p
     JOIN public.strava_connections sc ON sc.profile_id = p.id
     CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3), ('Walk', 4), ('Pickleball', 5))
@@ -484,4 +494,44 @@ export async function getPulse(
             + EXTRACT(MINUTE FROM now() AT TIME ZONE ${timezone}))::int AS minute
   `;
   return { beats, nowMinute: now.minute };
+}
+
+// ------------------------------------------------------------
+// The family journey: one shared distance goal, everyone's miles added together
+// ------------------------------------------------------------
+// The newest family_journeys row is the current journey. Progress is never stored: it is the
+// SUM of every connected person's Strava distance since start_date. Swims are left out (a mile
+// in the pool is not a mile on the road), and pickleball has no real distance.
+// LEFT JOIN keeps a connected person with no activities yet, as 0.
+export type Journey = { id: string; title: string; target_miles: number; start_date: string };
+export type JourneyShare = { member_id: string; full_name: string; meters: number };
+
+export async function getJourney(
+  familyId: string,
+): Promise<{ journey: Journey; shares: JourneyShare[] } | null> {
+  await connection();
+  const [journey] = await sql<Journey[]>`
+    SELECT id, title, target_miles, start_date::text
+    FROM public.family_journeys
+    WHERE family_id = ${familyId}
+    ORDER BY created_at DESC
+    LIMIT 1
+  `;
+  if (!journey) return null;
+  const shares = await sql<JourneyShare[]>`
+    SELECT p.id AS member_id,
+           p.full_name,
+           COALESCE(SUM(a.distance_m), 0)::float8 AS meters
+    FROM public.profiles p
+    JOIN public.strava_connections sc ON sc.profile_id = p.id
+    LEFT JOIN public.strava_activities a
+           ON a.profile_id = p.id
+          AND a.activity_date >= ${journey.start_date}::date
+          AND (a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+               OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike')
+    WHERE p.family_id = ${familyId}
+    GROUP BY p.id, p.full_name
+    ORDER BY meters DESC, p.full_name
+  `;
+  return { journey, shares };
 }

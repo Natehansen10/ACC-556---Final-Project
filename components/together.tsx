@@ -1,0 +1,263 @@
+import type { ReactNode } from "react";
+import type { Journey, JourneyShare, VolumeRow } from "@/lib/queries";
+import { hoursMinutes } from "@/lib/format";
+import { Tip } from "./charts";
+import { Card, titleClass } from "./ui";
+
+// The family's joint numbers on the Volume page: everyone's Strava distance added together,
+// who brought how much, and the shared journey. Drawn on the server, no chart library.
+
+const METERS_PER_MILE = 1609.344;
+const FEET_PER_METER = 3.28084;
+const EVEREST_FT = 29032;
+// One shade per person, darkest for the biggest share (the chart ochre ramp, extended).
+const SHADES = ["#6b4510", "#9a6417", "#b8893f", "#cda766", "#dcc08f", "#e8d5b0", "#efe0c2", "#f4ead6"];
+
+const mi = (meters: number) => meters / METERS_PER_MILE;
+const fmtMiles = (m: number) => m.toLocaleString("en-US", { maximumFractionDigits: m < 100 ? 1 : 0 });
+const firstName = (name: string) => name.split(" ")[0];
+
+// "Together": the chosen range, all connected people, run + ride + walk and hike.
+export function TogetherCard({ rows, title }: { rows: VolumeRow[]; title: string }) {
+  const road = rows.filter((r) => r.sport === "Run" || r.sport === "Ride" || r.sport === "Walk");
+  const meters = road.reduce((a, r) => a + r.meters, 0);
+  const seconds = rows.reduce((a, r) => a + r.seconds, 0);
+  const activities = rows.reduce((a, r) => a + r.activities, 0);
+  const climbFt = rows.reduce((a, r) => a + r.climb_m, 0) * FEET_PER_METER;
+  const everests = climbFt / EVEREST_FT;
+
+  const people = [...new Set(road.map((r) => r.member_id))]
+    .map((id) => {
+      const mine = road.filter((r) => r.member_id === id);
+      return { id, name: mine[0].full_name, meters: mine.reduce((a, r) => a + r.meters, 0) };
+    })
+    .filter((p) => p.meters > 0)
+    .sort((a, b) => b.meters - a.meters);
+
+  if (activities === 0) return null;
+
+  return (
+    <Card className="rise">
+      <h2 className={titleClass}>Together</h2>
+      <p className="mt-1 text-sm text-muted">{title}, everyone added up.</p>
+
+      <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
+        <p>
+          <span className="font-display text-[2.75rem] leading-none tabular-nums sm:text-[3.25rem]">{fmtMiles(mi(meters))}</span>
+          <span className="ml-1.5 text-sm text-muted">miles on foot and bike</span>
+        </p>
+        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <Stat label="activities" value={activities.toLocaleString("en-US")} />
+          <Stat label="moving" value={hoursMinutes(seconds)} />
+          {climbFt >= 100 && (
+            <Stat
+              label={everests >= 0.1 ? `ft climbed, ${everests.toFixed(1)}× Everest` : "ft climbed"}
+              value={Math.round(climbFt).toLocaleString("en-US")}
+            />
+          )}
+        </dl>
+      </div>
+
+      {people.length > 0 && (
+        <>
+          <div className="mt-5 flex h-4 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Each person's share of the miles">
+            {people.map((p, i) => (
+              <span
+                key={p.id}
+                className="grow-x h-full first:rounded-l-full last:rounded-r-full"
+                style={{ width: `${(100 * p.meters) / meters}%`, background: SHADES[Math.min(i, SHADES.length - 1)], animationDelay: `${i * 60}ms` }}
+              />
+            ))}
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+            {people.map((p, i) => (
+              <li key={p.id} className="flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className="h-2.5 w-2.5 rounded-full outline-1 outline-[var(--viz-track-edge)]/30"
+                  style={{ background: SHADES[Math.min(i, SHADES.length - 1)] }}
+                />
+                <span className="font-medium">{firstName(p.name)}</span>
+                <span className="text-muted tabular-nums">
+                  {fmtMiles(mi(p.meters))} mi · {Math.round((100 * p.meters) / meters)}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dd className="font-semibold tabular-nums">{value}</dd>
+      <dt className="text-muted">{label}</dt>
+    </div>
+  );
+}
+
+// The trail: a winding line from start to finish. The solid part is how far the family has
+// come; the marker sits at the front of it. Points are worked out here so the marker can be
+// placed exactly at "progress" along the line's length.
+const TW = 600;
+const TH = 120;
+const TRAIL: [number, number][] = Array.from({ length: 121 }, (_, i) => {
+  const t = i / 120;
+  return [24 + t * (TW - 48), TH / 2 + Math.sin(t * Math.PI * 3) * 34 * (1 - 0.25 * t)];
+});
+const SEG = TRAIL.slice(1).map(([x, y], i) => Math.hypot(x - TRAIL[i][0], y - TRAIL[i][1]));
+const TRAIL_LEN = SEG.reduce((a, b) => a + b, 0);
+
+// The point a fraction f (0..1) of the way along the trail, and the points up to it.
+function along(f: number) {
+  let left = Math.min(Math.max(f, 0), 1) * TRAIL_LEN;
+  const done: [number, number][] = [TRAIL[0]];
+  for (let i = 0; i < SEG.length; i++) {
+    if (left >= SEG[i]) {
+      left -= SEG[i];
+      done.push(TRAIL[i + 1]);
+    } else {
+      const k = left / SEG[i];
+      done.push([
+        TRAIL[i][0] + (TRAIL[i + 1][0] - TRAIL[i][0]) * k,
+        TRAIL[i][1] + (TRAIL[i + 1][1] - TRAIL[i][1]) * k,
+      ]);
+      break;
+    }
+  }
+  return done;
+}
+const pts = (p: [number, number][]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+
+export function JourneyCard({
+  journey,
+  shares,
+  startLabel,
+  children,
+}: {
+  journey: Journey;
+  shares: JourneyShare[];
+  startLabel: string;
+  children?: ReactNode; // the admin's "change the journey" control
+}) {
+  const miles = mi(shares.reduce((a, s) => a + s.meters, 0));
+  const f = Math.min(miles / journey.target_miles, 1);
+  const arrived = miles >= journey.target_miles;
+  const done = along(f);
+  const [mx, my] = done[done.length - 1];
+  const top = Math.max(...shares.map((s) => s.meters), 1);
+
+  return (
+    <Card className="rise [animation-delay:80ms]">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className={titleClass}>{journey.title}</h2>
+        <p className={`text-sm tabular-nums ${arrived ? "font-semibold text-success-700" : "text-muted"}`}>
+          {arrived ? "We made it" : `${Math.round(f * 100)}% of the way`}
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-muted tabular-nums">
+        <span className="font-semibold text-foreground">{fmtMiles(miles)}</span> of{" "}
+        {journey.target_miles.toLocaleString("en-US")} miles, together, since {startLabel}.
+        {!arrived && ` ${fmtMiles(journey.target_miles - miles)} to go.`}
+      </p>
+
+      <div className="relative mt-3">
+        <svg viewBox={`0 0 ${TW} ${TH}`} className="w-full" role="img" aria-label={`${Math.round(f * 100)}% of the way`}>
+          <polyline points={pts(TRAIL)} fill="none" stroke="var(--upcoming)" strokeWidth={3} strokeDasharray="1 9" strokeLinecap="round" />
+          {/* Quarter marks along the way. */}
+          {[0.25, 0.5, 0.75].map((q) => {
+            const p = along(q);
+            const [x, y] = p[p.length - 1];
+            return <circle key={q} cx={x} cy={y} r={4} fill="var(--surface)" stroke={q <= f ? "var(--heart)" : "var(--upcoming)"} strokeWidth={2} />;
+          })}
+          <polyline points={pts(done)} fill="none" stroke="var(--heart)" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx={TRAIL[0][0]} cy={TRAIL[0][1]} r={5} fill="var(--heart)" />
+          {/* The finish: a flag. */}
+          <g transform={`translate(${TRAIL[120][0]}, ${TRAIL[120][1]})`}>
+            <line x1={0} y1={4} x2={0} y2={-22} stroke={arrived ? "var(--color-success-600)" : "var(--foreground)"} strokeWidth={2} strokeLinecap="round" />
+            <path d="M0 -22 L16 -17 L0 -11 Z" fill={arrived ? "var(--color-success-600)" : "var(--foreground)"} />
+          </g>
+          {!arrived && (
+            <g>
+              <circle cx={mx} cy={my} r={11} fill="var(--heart)" opacity={0.18} />
+              <circle cx={mx} cy={my} r={6.5} fill="var(--heart)" stroke="var(--surface)" strokeWidth={2.5} />
+            </g>
+          )}
+        </svg>
+      </div>
+
+      {shares.some((s) => s.meters > 0) && (
+        <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+          {shares.map((s) => (
+            <li key={s.member_id} className="flex items-center gap-2">
+              <span className="w-20 shrink-0 truncate font-medium">{firstName(s.full_name)}</span>
+              <Tip
+                value={`${fmtMiles(mi(s.meters))} mi`}
+                detail={`${Math.round((100 * mi(s.meters)) / Math.max(miles, 0.01))}% of the family's miles`}
+                align="left"
+                className="flex h-6 flex-1 items-center"
+              >
+                <span className="grow-x block h-2 rounded-full bg-heart" style={{ width: `${Math.max((100 * s.meters) / top, s.meters > 0 ? 2 : 0)}%` }} />
+              </Tip>
+              <span className="w-16 shrink-0 text-right text-muted tabular-nums">{fmtMiles(mi(s.meters))} mi</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {children}
+    </Card>
+  );
+}
+
+// A Strava route as a small line drawing. Strava sends the route "encoded" (Google's polyline
+// format: each point is the difference from the one before, packed into text). decode() unpacks
+// it into latitude/longitude pairs; the sketch scales them to fit a small box. No map behind it.
+function decode(encoded: string): [number, number][] {
+  const out: [number, number][] = [];
+  let i = 0;
+  let lat = 0;
+  let lng = 0;
+  while (i < encoded.length) {
+    for (const which of [0, 1]) {
+      let shift = 0;
+      let result = 0;
+      let byte: number;
+      do {
+        byte = encoded.charCodeAt(i++) - 63;
+        result |= (byte & 0x1f) << shift;
+        shift += 5;
+      } while (byte >= 0x20 && i < encoded.length);
+      const delta = result & 1 ? ~(result >> 1) : result >> 1;
+      if (which === 0) lat += delta;
+      else lng += delta;
+    }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
+
+export function RouteSketch({ route, className = "h-12 w-16" }: { route: string; className?: string }) {
+  const points = decode(route);
+  if (points.length < 2) return null;
+  const lats = points.map((p) => p[0]);
+  const lngs = points.map((p) => p[1]);
+  const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  // A degree of longitude is narrower than a degree of latitude away from the equator.
+  const kx = Math.cos((midLat * Math.PI) / 180);
+  const w = (Math.max(...lngs) - Math.min(...lngs)) * kx || 1e-6;
+  const h = Math.max(...lats) - Math.min(...lats) || 1e-6;
+  const scale = Math.min(56 / w, 40 / h);
+  const ox = (64 - w * scale) / 2;
+  const oy = (48 - h * scale) / 2;
+  const line = points
+    .map(([la, ln]) => `${(ox + (ln - Math.min(...lngs)) * kx * scale).toFixed(1)},${(oy + (Math.max(...lats) - la) * scale).toFixed(1)}`)
+    .join(" ");
+  return (
+    <svg viewBox="0 0 64 48" className={`shrink-0 ${className}`} aria-hidden>
+      <polyline points={line} fill="none" stroke="var(--strava)" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
