@@ -3,22 +3,32 @@ import { pct } from "@/lib/format";
 import type { LeaderboardRow } from "@/lib/queries";
 import { CheckIcon } from "./ui";
 
-// The podium: the top three places of the month on a lit stage, like a medal ceremony.
-// Second place stands on the left, first in the middle, third on the right. The blocks rise,
-// then each person steps up (third, second, then first). The full ranking is still listed below.
+// The podium: everyone in the month's ranking on a lit stage, like a medal ceremony.
+// First place stands in the middle on the tallest block. Second is on their left, third on their
+// right, then fourth and fifth, each a step lower. Everyone from sixth place down shares the
+// same low step. The blocks rise, then people step up from the lowest place to the highest.
 //
-// A block's height comes from the PLACE, not the position: two people tied for first both
-// stand on a first-place block.
+// A block's height comes from the PLACE, not the position: two people tied for first both stand
+// on a first-place block. The full ranking, with bars and goals, is still listed below.
 
-const MEDAL = {
-  1: { name: "Gold", ring: "#d9b23c", block: "h-32 sm:h-40", delay: 900 },
-  2: { name: "Silver", ring: "#b9bcc2", block: "h-24 sm:h-28", delay: 600 },
-  3: { name: "Bronze", ring: "#c0814a", block: "h-16 sm:h-20", delay: 300 },
-} as const;
+const RING = { 1: "#d9b23c", 2: "#a9adb4", 3: "#c0814a" } as const; // gold, silver, bronze
+const OTHER_RING = "#cfc9bf";
+// Block heights in px by place (1 to 5), then one shared height for sixth and lower.
+const HEIGHTS = { wide: [168, 132, 104, 80, 60, 40], phone: [112, 88, 68, 52, 40, 28] };
 
 const SPARKS = [
-  [8, 14], [17, 34], [29, 9], [41, 22], [58, 12], [70, 30], [83, 10], [92, 26], [50, 5], [24, 48], [77, 46],
+  [6, 16], [15, 38], [27, 10], [39, 24], [57, 13], [69, 33], [82, 11], [93, 28], [49, 6], [22, 52], [78, 50],
 ];
+
+const level = (r: LeaderboardRow) => Math.min(r.place ?? 6, 6); // 1..5, and 6 = "sixth or lower"
+
+// Center-out: first in the middle, then alternating left and right. For eight people the
+// stage reads 8 6 4 2 1 3 5 7.
+function centerOut<T>(rows: T[]): T[] {
+  const out: T[] = [];
+  rows.forEach((r, i) => (i % 2 === 0 ? out.push(r) : out.unshift(r)));
+  return out;
+}
 
 export function Podium({
   rows, // ranked people, first place first
@@ -29,20 +39,30 @@ export function Podium({
   prizePct: number;
   inProgress: boolean;
 }) {
-  const top = rows.slice(0, 3);
-  if (top.length === 0) return null;
-  // Stage order: second, first, third. With fewer than three people, just stand them in order.
-  const stage = top.length === 3 ? [top[1], top[0], top[2]] : top;
+  if (rows.length === 0) return null;
+  const steps = rows.length; // for the stagger: the lowest place steps up first
+  const stand = (r: LeaderboardRow, size: "wide" | "phone") => (
+    <Stand
+      key={r.id}
+      row={r}
+      size={size}
+      prizePct={prizePct}
+      delay={300 + (steps - 1 - rows.indexOf(r)) * 140}
+    />
+  );
+  // Phones: five across at most. The top five get the staggered row; the rest stand in a second row.
+  const phoneTop = centerOut(rows.slice(0, 5));
+  const phoneRest = rows.slice(5);
 
   return (
     <div
-      className="relative isolate overflow-hidden rounded-xl bg-accent-900 px-3 pt-8 text-white sm:px-8 sm:pt-10"
+      className="relative isolate overflow-hidden rounded-xl border border-divider bg-track px-2 pt-7 sm:px-6 sm:pt-10"
       role="group"
       aria-label={inProgress ? "The podium so far this month" : "The podium"}
     >
-      {/* Stage lights: three soft beams from the top, and a few sparks in the dark. */}
+      {/* Stage lights: soft beams from the top, and a few sparks. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        {[18, 50, 82].map((x, i) => (
+        {[14, 38, 62, 86].map((x, i) => (
           <span
             key={x}
             className="spotlight absolute top-0 h-full w-1/2 -translate-x-1/2"
@@ -52,78 +72,104 @@ export function Podium({
         {SPARKS.map(([x, y], i) => (
           <span
             key={i}
-            className="twinkle absolute h-1 w-1 rounded-full bg-white"
-            style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 290}ms` }}
+            className="twinkle absolute h-1.5 w-1.5 rounded-full"
+            style={{ left: `${x}%`, top: `${y}%`, background: i % 3 === 0 ? "#d9b23c" : i % 3 === 1 ? "#b05a48" : "#fffdf8", animationDelay: `${i * 290}ms` }}
           />
         ))}
       </div>
 
-      <ol className="mx-auto flex max-w-2xl items-end justify-center gap-2 sm:gap-4">
-        {stage.map((r) => {
-          const place = Math.min(r.place ?? 3, 3) as 1 | 2 | 3;
-          const m = MEDAL[place];
-          const above = r.pct !== null && r.pct > prizePct;
-          const first = r.full_name.split(" ")[0];
-          return (
-            <li key={r.id} className="flex min-w-0 flex-1 flex-col items-center">
-              <Link
-                href={`/people/${r.id}`}
-                className="podium-step group flex w-full flex-col items-center rounded-xl pb-2 outline-offset-4"
-                style={{ animationDelay: `${m.delay}ms` }}
-              >
-                {place === 1 && <Crown />}
-                <span
-                  className={`flex items-center justify-center rounded-full bg-surface font-display text-foreground press ${
-                    place === 1 ? "h-20 w-20 text-3xl sm:h-24 sm:w-24 sm:text-4xl" : "h-14 w-14 text-xl sm:h-16 sm:w-16 sm:text-2xl"
-                  }`}
-                  style={{ boxShadow: `0 0 0 4px ${m.ring}, 0 0 28px 2px ${m.ring}66` }}
-                >
-                  {first[0]}
-                </span>
-                <span className="mt-2.5 max-w-full truncate px-1 font-semibold group-hover:underline sm:text-lg">{first}</span>
-                <span className="font-display text-lg tabular-nums sm:text-xl" style={{ color: m.ring }}>
-                  {pct(r.pct)}
-                </span>
-                <span className="text-xs text-white/70 tabular-nums">
-                  {r.checkins} of {r.target}
-                </span>
-                {(r.won || above) && (
-                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-success-600 px-2 py-0.5 text-xs font-semibold whitespace-nowrap">
-                    <CheckIcon className="h-3 w-3" />
-                    {r.won ? (
-                      <>
-                        {/* Three chips side by side are tight on a phone: use the short word there. */}
-                        <span className="sm:hidden">Winner</span>
-                        <span className="hidden sm:inline">Prize winner</span>
-                      </>
-                    ) : (
-                      `Above ${prizePct}%`
-                    )}
-                  </span>
-                )}
-              </Link>
-              <div
-                className={`podium-block flex w-full items-start justify-center rounded-t-xl pt-2 sm:pt-3 ${m.block}`}
-                style={{ background: `linear-gradient(180deg, #fffdf8 0%, #e6dfd3 100%)`, borderTop: `4px solid ${m.ring}` }}
-              >
-                <span className="font-display text-4xl leading-none text-accent-800 sm:text-5xl">
-                  <span className="sr-only">
-                    {m.name}, place{" "}
-                  </span>
-                  {r.place}
-                </span>
-              </div>
-            </li>
-          );
-        })}
+      {/* Laptops and tablets: everyone in one row. */}
+      <ol className="mx-auto hidden max-w-6xl items-end justify-center gap-2 sm:flex lg:gap-3">
+        {centerOut(rows).map((r) => stand(r, "wide"))}
       </ol>
+
+      {/* Phones: the top five, then everyone else on the shared low step. */}
+      <div className="sm:hidden">
+        <ol className="flex items-end justify-center gap-1">{phoneTop.map((r) => stand(r, "phone"))}</ol>
+        {phoneRest.length > 0 && (
+          <ol className="mt-5 flex flex-wrap items-end justify-center gap-1 border-t border-divider pt-5">
+            {phoneRest.map((r) => stand(r, "phone"))}
+          </ol>
+        )}
+      </div>
     </div>
   );
 }
 
-function Crown() {
+function Stand({
+  row: r,
+  size,
+  prizePct,
+  delay,
+}: {
+  row: LeaderboardRow;
+  size: "wide" | "phone";
+  prizePct: number;
+  delay: number;
+}) {
+  const lv = level(r);
+  const ring = lv <= 3 ? RING[lv as 1 | 2 | 3] : OTHER_RING;
+  const above = r.pct !== null && r.pct > prizePct;
+  const first = r.full_name.split(" ")[0];
+  const wide = size === "wide";
+  const avatar = wide
+    ? lv === 1
+      ? "h-20 w-20 text-3xl lg:h-24 lg:w-24 lg:text-4xl"
+      : lv <= 3
+        ? "h-14 w-14 text-xl lg:h-16 lg:w-16 lg:text-2xl"
+        : "h-12 w-12 text-lg"
+    : lv === 1
+      ? "h-14 w-14 text-xl"
+      : "h-11 w-11 text-base";
+
   return (
-    <svg viewBox="0 0 40 24" className="crown mb-1.5 h-6 w-10" aria-hidden>
+    <li className={`flex min-w-0 flex-col items-center ${wide ? "flex-1" : "w-[19%]"}`} style={wide ? { maxWidth: "9.5rem" } : undefined}>
+      <Link
+        href={`/people/${r.id}`}
+        className="podium-step group flex w-full flex-col items-center rounded-xl pb-2 outline-offset-4"
+        style={{ animationDelay: `${delay}ms` }}
+      >
+        {lv === 1 && <Crown small={!wide} />}
+        <span
+          className={`press flex items-center justify-center rounded-full bg-surface font-display text-foreground ${avatar}`}
+          style={{ boxShadow: `0 0 0 ${lv <= 3 ? 4 : 3}px ${ring}${lv <= 3 ? `, 0 0 24px 2px ${ring}88` : ""}` }}
+        >
+          {first[0]}
+        </span>
+        <span className={`mt-2 max-w-full truncate px-0.5 font-semibold group-hover:underline ${wide ? "lg:text-lg" : "text-sm"}`}>{first}</span>
+        <span className={`font-display tabular-nums ${wide ? "text-lg" : "text-sm"}`}>{pct(r.pct)}</span>
+        {wide && (
+          <span className="text-xs text-muted tabular-nums">
+            {r.checkins} of {r.target}
+          </span>
+        )}
+        {(r.won || above) && (
+          <span
+            className="mt-1 inline-flex items-center gap-1 rounded-full bg-success-600 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-white"
+            title={r.won ? "Prize winner" : `Above ${prizePct}%`}
+          >
+            <CheckIcon className="h-3 w-3" />
+            <span className="sr-only">{r.won ? "Prize winner" : `Above ${prizePct}%`}</span>
+            {wide && <span aria-hidden className="hidden lg:inline">{r.won ? "Winner" : `${prizePct}%+`}</span>}
+          </span>
+        )}
+      </Link>
+      <div
+        className="podium-block flex w-full items-start justify-center rounded-t-lg border-x border-divider bg-surface pt-1.5 sm:rounded-t-xl sm:pt-2"
+        style={{ height: HEIGHTS[size][lv - 1], borderTop: `4px solid ${ring}` }}
+      >
+        <span className={`font-display leading-none text-accent-800 ${wide ? (lv <= 3 ? "text-4xl lg:text-5xl" : "text-2xl") : lv <= 3 ? "text-2xl" : "text-base"}`}>
+          <span className="sr-only">Place </span>
+          {r.place}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+function Crown({ small }: { small: boolean }) {
+  return (
+    <svg viewBox="0 0 40 24" className={`crown mb-1.5 ${small ? "h-4 w-7" : "h-6 w-10"}`} aria-hidden>
       <path d="M4 20 L2 6 L12 13 L20 2 L28 13 L38 6 L36 20 Z" fill="#d9b23c" stroke="#b8922a" strokeWidth="1.2" strokeLinejoin="round" />
       <circle cx="2" cy="6" r="2" fill="#d9b23c" />
       <circle cx="20" cy="2" r="2" fill="#d9b23c" />

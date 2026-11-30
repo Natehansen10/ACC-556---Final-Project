@@ -390,7 +390,7 @@ summary::-webkit-details-marker {
 }
 .spotlight {
   transform-origin: top center;
-  background: linear-gradient(180deg, rgb(255 253 248 / 0.22) 0%, rgb(255 253 248 / 0.05) 55%, transparent 90%);
+  background: linear-gradient(180deg, rgb(255 253 248 / 0.95) 0%, rgb(255 253 248 / 0.45) 55%, transparent 92%);
   clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
   animation: spotlight 7s ease-in-out infinite;
 }
@@ -405,7 +405,7 @@ summary::-webkit-details-marker {
   }
 }
 .crown {
-  animation: crown 600ms var(--ease-spring) 1500ms both;
+  animation: crown 600ms var(--ease-spring) 1900ms both;
 }
 
 /* The prize reveal: each line slides up into place, its bar fills, and the winners get confetti. */
