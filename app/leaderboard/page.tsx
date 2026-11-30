@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { awardPrize } from "@/app/actions";
 import { ActionButton } from "@/components/forms";
+import { Podium } from "@/components/podium";
 import {
   Card,
   CheckIcon,
@@ -141,6 +142,12 @@ export default async function LeaderboardPage({
             }
           />
         ) : (
+          <>
+          {/* key: switching months sends the next three up onto a fresh podium. */}
+          <div className="mb-6">
+            <Podium key={month} rows={ranked} prizePct={PRIZE_PCT} inProgress={inProgress} />
+          </div>
+          <h3 className="mb-3 font-semibold">Everyone</h3>
           <ol className="flex flex-col divide-y divide-divider">
             {ranked.map((r) => {
               const goals = breakdown.filter((b) => b.user_id === r.id);
@@ -203,6 +210,7 @@ export default async function LeaderboardPage({
               );
             })}
           </ol>
+          </>
         )}
 
         {unranked.length > 0 && ranked.length > 0 && (

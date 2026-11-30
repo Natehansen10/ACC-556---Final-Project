@@ -239,6 +239,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Cheer pop | The heart fills and pops when you cheer. | 420ms | `--ease-out-expo` |
 | Prize reveal | Full screen. Each place slides up, its bar fills and its percent counts up; the winners' panel lands with confetti. | 600 to 1400ms per step | `--ease-out-expo` |
 | Journey pictures | Each traveller (bear, runner, cougar, airplane, boat, rocket) moves along its path to where the family is, once, when the page or range changes. The runner keeps lapping and the airplane keeps circling. Animals bob, the flame flickers, stars twinkle, the map's car bounces and its boat rocks. Reduced motion jumps each picture to its last frame. | 2.8 to 3.4s travel | ease in-out |
+| Podium | On the Leaderboard the three blocks rise from the floor, then third, second, and first step up in turn and the crown lands on first. Stage lights sway slowly. Medal colors (gold #d9b23c, silver #b9bcc2, bronze #c0814a) are used only here. | 700ms each, staggered 300ms | `--ease-out-expo` |
 | Haptics | A short buzz on check-in, cheer, finishing the day, and each reveal step, on phones that support it (Android). | 8 to 60ms | n/a |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
