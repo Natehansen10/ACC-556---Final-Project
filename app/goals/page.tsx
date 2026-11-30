@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { createGoal, deleteGoal, endGoal, pauseGoal, resumeGoal, setGoalStrava } from "@/app/actions";
-import { ActionButton, GoalForm, StravaTypeForm } from "@/components/forms";
+import { createGoal, deleteGoal, endGoal, pauseGoal, renameGoal, resumeGoal, setGoalStrava } from "@/app/actions";
+import { ActionButton, GoalForm, RenameGoalForm, StravaTypeForm } from "@/components/forms";
 import {
   Card,
   ChevronIcon,
@@ -54,8 +54,8 @@ export default async function GoalsPage() {
             <div>
               <h3 className={titleClass}>Add a goal</h3>
               <p className="mt-1 text-sm text-muted text-pretty">
-                It counts from the 1st of this month. Times per week can&apos;t be changed later: to change
-                it, end the goal and add a new one.
+                It counts from the 1st of this month. You can rename it later. Times per week can&apos;t be changed: to
+                change it, end the goal and add a new one.
               </p>
             </div>
             <GoalForm action={createGoal} showStrava={strava.connected} />
@@ -162,6 +162,7 @@ function GoalList({
                   Change this goal
                 </summary>
                 <div className="mt-1 flex flex-col gap-4 rounded-xl bg-background p-3">
+                  <RenameGoalForm action={renameGoal.bind(null, g.id)} title={g.title} goalId={g.id} />
                   {stravaConnected && !ended && !paused && (
                     <StravaTypeForm action={setGoalStrava.bind(null, g.id)} value={g.strava_sport_type} goalId={g.id} />
                   )}

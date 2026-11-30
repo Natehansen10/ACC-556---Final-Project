@@ -268,6 +268,46 @@ function StravaTypeOptions({ defaultValue, id }: { defaultValue: string; id?: st
   );
 }
 
+// Rename one of your goals (Goals page). The field starts with the current name.
+export function RenameGoalForm({
+  action,
+  title,
+  goalId,
+}: {
+  action: FormAction;
+  title: string;
+  goalId: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, null);
+  return (
+    <form action={formAction} className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+      <label htmlFor={`rename-${goalId}`} className="text-sm text-muted">
+        Name
+      </label>
+      {/* key: after a save the page sends the new name, and the field picks it up. */}
+      <input
+        key={title}
+        id={`rename-${goalId}`}
+        type="text"
+        name="title"
+        required
+        minLength={2}
+        maxLength={80}
+        defaultValue={title}
+        className={inputClass}
+      />
+      <button type="submit" disabled={pending} className={secondaryButtonClass}>
+        {pending ? "Saving…" : "Rename"}
+      </button>
+      {state && (
+        <p role={state.ok ? "status" : "alert"} className={`text-sm sm:col-span-3 ${state.ok ? "text-success-700" : "text-red-800"}`}>
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
 // Change which Strava activities count for one of your goals (Goals page).
 export function StravaTypeForm({
   action,

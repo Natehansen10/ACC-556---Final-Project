@@ -15,7 +15,7 @@ ranked by completion rate, and award the month's prize to everyone who finished 
 | Screen | What it shows | What you do there |
 | --- | --- | --- |
 | **Today** (`/`) | The family pulse (a heartbeat line with one beat per check-in today, at the time it happened), your goals with a day ring, then every family member's week, Sunday to Saturday: check = done, faint dot = missed. | Tap one of your goals when it's done (tap again to undo). "Mark yesterday done" and "Add a note" sit under each goal. Tap **Cheer** on a family member's check-in; new cheers for you show at the top of your card until you tap Thanks. |
-| **Goals** (`/goals`) | Your goals first, then each family member's, with this month's progress. | Add a goal, pause and resume it, end it, or delete it. |
+| **Goals** (`/goals`) | Your goals first, then each family member's, with this month's progress. | Add a goal, rename it, pause and resume it, end it, or delete it. |
 | **Leaderboard** (`/leaderboard`) | The win condition: everyone ranked by completion rate for a month. | A family admin awards the prize once the month is over. A link opens that month's page. |
 | **Monthly page** (`/month/2026-11`) | One month on one spread: the family's numbers, the winners, everyone's days, the month's awards (longest streak, most cheered, biggest fan, most miles, busiest day), and notes people wrote. | Once the month is over, **Play the reveal** counts the places up from last to first on a full screen, then shows the winners. |
 | **Person page** (`/people/<id>`) | One person: their last 26 weeks as a grid of days, this month's goals, records, trophies (prizes won), cheers received, and Strava totals. | Tap any name on Today, Goals, or the Leaderboard. Your own is the circle with your initial in the header. |
@@ -79,7 +79,7 @@ running and calculates `ROUND(frequency × days_in_month / 7)`.
 | One family per person (`profiles.family_id` is one foreign key). You only ever see your own family. | Privacy, and a simple model. |
 | Check-ins are for today or yesterday only, your own goals only. | Past months stop changing, so an awarded prize matches the board. |
 | One check-in per goal per day (`UNIQUE (goal_id, checkin_date)`). | No double counting. |
-| A goal's times-per-week can't be edited. To change it, end the goal and add a new one. | Old months keep the frequency they had, with no snapshot table. |
+| A goal can be renamed any time (check-ins point at its id, not its name). Its times-per-week can't be edited. To change it, end the goal and add a new one. | Old months keep the frequency they had, with no snapshot table. |
 | A goal starts on the 1st of the month it's created in and counts the full month, every month it runs. | One formula, easy to check by hand; the start date matches the target. |
 | Pausing a goal keeps its check-ins. Paused days come out of the month's target (`goal_pauses` holds each pause's dates). | A break doesn't hurt your rate, and past months never change. |
 | Ending a goal is permanent and keeps its history. Deleting removes the goal and its check-ins. | Three clear choices: take a break, stop, or erase. |
