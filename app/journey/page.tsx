@@ -53,6 +53,8 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
             {journeys.length === 0 && !isAdmin && (
               <EmptyState title="No journeys yet" description="A family admin can pick somewhere for the family to travel to together." />
             )}
+            {/* Two maps across on a laptop. */}
+            <div className="grid gap-4 lg:grid-cols-2">
             {journeys.map((j) => (
               <JourneyCard key={j.id} journey={j} shares={j.shares} startLabel={formatDate(j.start_date)}>
                 {isAdmin && (
@@ -68,6 +70,7 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
                 )}
               </JourneyCard>
             ))}
+            </div>
             {isAdmin && (
               <Card>
                 <details open={journeys.length === 0}>

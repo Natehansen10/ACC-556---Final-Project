@@ -7,7 +7,7 @@ import { Card, CheckIcon, titleClass } from "@/components/ui";
 // Desktop (lg+): intro and example board on the left, the sign-in card on the right.
 export default function LoginPage() {
   return (
-    <div className="grid gap-5 sm:py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto] lg:min-h-[calc(100dvh-12rem)] lg:content-center lg:gap-x-14 lg:gap-y-8 lg:py-6">
+    <div className="mx-auto grid max-w-4xl gap-5 sm:py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto] lg:min-h-[calc(100dvh-12rem)] lg:content-center lg:gap-x-14 lg:gap-y-8 lg:py-6">
       <div className="lg:col-start-1 lg:row-start-1">
         <h1 className="font-display text-[2.25rem] leading-[1.08] text-balance sm:text-[2.75rem] lg:text-[3.25rem]">
           Small daily habits, done together.

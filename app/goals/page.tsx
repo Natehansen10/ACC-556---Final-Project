@@ -37,6 +37,8 @@ export default async function GoalsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Goals">Your progress for {formatMonth(me.month)}.</PageHeader>
 
+      {/* On a laptop: your goals on the left, the family on the right. Stacked on phones. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
       <Card>
         <h2 className={`${titleClass} mb-3`}>Your goals</h2>
         {myGoals.length === 0 ? (
@@ -91,6 +93,7 @@ export default async function GoalsPage() {
           </Card>
         </section>
       )}
+      </div>
 
       <p className="text-sm text-muted text-pretty">
         Monthly target = times per week × days in the month ÷ 7, rounded. Paused days are left out. The dark mark on each bar
