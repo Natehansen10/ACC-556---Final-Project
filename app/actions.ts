@@ -10,6 +10,7 @@ import {
   STRAVA_SPORT_TYPES,
   disconnectStrava as forgetStrava,
   importStravaHistory,
+  syncFamilyStrava,
   matchGoalToStrava,
   syncStrava,
 } from "@/lib/strava";
@@ -389,6 +390,30 @@ export async function importMyStravaHistory(_prev: ActionState): Promise<ActionS
   } catch (err) {
     console.error(err);
     return { ok: false, message: "Couldn't reach Strava. Try again in a minute." };
+  }
+}
+
+// Volume page, family admin only: sync and import the past year for everyone who connected Strava.
+export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return { ok: false, message: "Only a family admin can sync everyone." };
+  try {
+    const r = await syncFamilyStrava(me.family_id);
+    refresh();
+    if (r.people === 0) return { ok: false, message: "No one has connected Strava yet." };
+    const done = r.people - r.failed.length;
+    const added = `${r.imported} new ${r.imported === 1 ? "activity" : "activities"}`;
+    if (r.failed.length > 0) {
+      return {
+        ok: false,
+        message: `Synced ${done} of ${r.people} people (${added}). Couldn't reach Strava for ${formatNames(r.failed)}. They may need to connect again.`,
+      };
+    }
+    return { ok: true, message: `Synced ${done} ${done === 1 ? "person" : "people"}: ${added}.` };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, message: "Couldn't sync. Try again in a minute." };
   }
 }
 

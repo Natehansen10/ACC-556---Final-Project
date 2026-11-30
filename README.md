@@ -165,6 +165,7 @@ automatically ("Run" goals count Strava runs, "Daily walk" counts walks).
 | Rule | Why |
 | --- | --- |
 | Your Strava activities (name, date, each distance and time) are shown only to you. The family sees the check-in, and on Volume your run, ride, and swim totals. | Strava's API terms say a person's Strava data may only be shown to that person. The family agreed to share totals with each other, so Volume shows totals only, and only for people who connected Strava themselves. This is a family decision that goes past Strava's terms; if the app were ever opened beyond the family, Volume would have to become private. |
+| A family admin sees "Sync everyone" on Volume. It runs the sync and the past-year import for every connected person, using the tokens each person stored when they connected. | So Volume is complete without every person opening the app. It does only what each person's own buttons do. |
 | "Import my past year" (Volume) saves activities from before this month. It never creates check-ins, and linking a goal to Strava only counts this month's activities. | Past months on the Leaderboard must not change after the fact. |
 | `Run` also matches TrailRun and VirtualRun; `Ride` matches VirtualRide, GravelRide, and so on (`sport_type LIKE '%' \|\| goal type`). | Strava has many variants of the same sport. |
 | One activity checks in one goal, once (`UNIQUE strava_activity_id`). One check-in per goal per day still holds. | No double counting. |

@@ -244,6 +244,51 @@ export async function importStravaHistory(me: CurrentMember): Promise<number | n
   return imported;
 }
 
+// Admin only (the action checks the role): do steps 2 to 4 for every connected person in the
+// family, so the Volume page is complete without each person opening the app themselves.
+// It is exactly what each person's own "Sync now" and "Import my past year" would do, using
+// the tokens they stored when they connected. One person failing (say they revoked access on
+// strava.com) doesn't stop the others; their name comes back in "failed".
+export type FamilySyncResult = { people: number; imported: number; failed: string[] };
+
+export async function syncFamilyStrava(familyId: string): Promise<FamilySyncResult> {
+  // Each connected person, with "today" and "this month" in their own time zone
+  // (the same columns getCurrentMember returns for the logged-in person).
+  const members = await sql<CurrentMember[]>`
+    SELECT p.id,
+           p.full_name,
+           p.role,
+           p.family_id,
+           f.name AS family_name,
+           p.timezone,
+           (now() AT TIME ZONE p.timezone)::date::text                    AS today,
+           ((now() AT TIME ZONE p.timezone)::date - 1)::text              AS yesterday,
+           date_trunc('month', now() AT TIME ZONE p.timezone)::date::text AS month
+    FROM public.profiles p
+    JOIN public.families f            ON f.id = p.family_id
+    JOIN public.strava_connections sc ON sc.profile_id = p.id
+    WHERE p.family_id = ${familyId}
+    ORDER BY p.full_name
+  `;
+  // All at once, not one after another, so seven people take a few seconds, not thirty.
+  const results = await Promise.allSettled(
+    members.map(async (m) => {
+      const synced = await syncStrava(m, true);
+      const history = await importStravaHistory(m);
+      return (synced?.imported ?? 0) + (history ?? 0);
+    }),
+  );
+  const out: FamilySyncResult = { people: members.length, imported: 0, failed: [] };
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") out.imported += r.value;
+    else {
+      console.error(`Strava sync failed for ${members[i].full_name}:`, r.reason);
+      out.failed.push(members[i].full_name);
+    }
+  });
+  return out;
+}
+
 // When a goal is linked to Strava (or created already linked), check it in for this month's
 // activities that were imported earlier and haven't counted for anything yet.
 // Same matching rules as the sync; NOT EXISTS skips activities that already made a check-in.

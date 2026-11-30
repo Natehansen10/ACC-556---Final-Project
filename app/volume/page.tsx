@@ -1,4 +1,4 @@
-import { importMyStravaHistory } from "@/app/actions";
+import { importMyStravaHistory, syncEveryoneStrava } from "@/app/actions";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
 import { ActionButton } from "@/components/forms";
 import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, titleClass } from "@/components/ui";
@@ -25,6 +25,9 @@ const RANGES = [
   { key: "6m", label: "6 mo", title: "Last 26 weeks", per: "week", step: "7 days", buckets: 26, labelEvery: 6 },
   { key: "1y", label: "Year", title: "Last 12 months", per: "month", step: "1 month", buckets: 12, labelEvery: 2 },
 ];
+
+// "Sync everyone" talks to Strava once per connected person, so give it up to a minute.
+export const maxDuration = 60;
 
 const SPORTS = [
   { key: "Run", label: "Run", noun: ["run", "runs"] },
@@ -136,13 +139,27 @@ export default async function VolumePage({
           )}
 
           <Card>
-            <div className="mb-4">
-              <h2 className={titleClass}>{range.title}</h2>
-              <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                Distance per {range.per}. Each sport uses one scale for everyone, so the columns can be
-                compared between people. Point at a column for its numbers.
-                {connected && myFirstDay && ` Your Strava history here starts ${formatDate(myFirstDay)}.`}
-              </p>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h2 className={titleClass}>{range.title}</h2>
+                <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
+                  Distance per {range.per}. Each sport uses one scale for everyone, so the columns can be
+                  compared between people. Point at a column for its numbers.
+                  {connected && myFirstDay && ` Your Strava history here starts ${formatDate(myFirstDay)}.`}
+                </p>
+              </div>
+              {/* Family admin only: pull this month and the past year for everyone who connected. */}
+              {me.role === "admin" && people.length > 0 && (
+                <div className="shrink-0 sm:max-w-xs">
+                  <ActionButton
+                    action={syncEveryoneStrava}
+                    label="Sync everyone"
+                    pendingLabel="Syncing everyone…"
+                    showSuccess
+                    align="start"
+                  />
+                </div>
+              )}
             </div>
 
             {people.length === 0 ? (
