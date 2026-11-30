@@ -555,6 +555,28 @@ export async function setJourney(_prev: ActionState, formData: FormData): Promis
   return { ok: true, message: `Journey set: ${title}.` };
 }
 
+// Volume page, family admin only: stop tracking the journey.
+// The page shows one journey at a time (the newest), so this removes every journey the family
+// has. Otherwise deleting the newest would bring an older one back. Nobody's Strava activities
+// or check-ins are touched: a journey is only a name, a distance, and a start date.
+export async function deleteJourney(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return { ok: false, message: "Only a family admin can delete the journey." };
+  try {
+    const rows = await sql`
+      DELETE FROM public.family_journeys
+      WHERE family_id = ${me.family_id}
+      RETURNING id
+    `;
+    if (rows.length === 0) return { ok: false, message: "There is no journey to delete." };
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Journey deleted." };
+}
+
 export async function disconnectStrava(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;

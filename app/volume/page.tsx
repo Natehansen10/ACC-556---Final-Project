@@ -1,4 +1,4 @@
-import { importMyStravaHistory, setJourney, syncEveryoneStrava } from "@/app/actions";
+import { deleteJourney, importMyStravaHistory, setJourney, syncEveryoneStrava } from "@/app/actions";
 import { JourneyCard, TogetherCard } from "@/components/together";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
 import { ActionButton } from "@/components/forms";
@@ -187,10 +187,26 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                 <details className="mt-3 border-t border-divider pt-2">
                   <summary className={summaryClass}>
                     <ChevronIcon />
-                    Start a new journey
+                    Change or delete this journey
                   </summary>
-                  <div className="mt-2">
-                    <JourneyPicker action={setJourney} today={me.today} />
+                  <div className="mt-2 flex flex-col gap-4">
+                    <div>
+                      <h3 className="mb-2 font-semibold">Start a new journey</h3>
+                      <JourneyPicker action={setJourney} today={me.today} />
+                    </div>
+                    <div className="flex flex-col gap-2 border-t border-divider pt-4 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="max-w-[60ch] text-sm text-muted text-pretty">
+                        Deleting stops tracking this journey and takes it off this page. Everyone&apos;s Strava
+                        activities and check-ins stay. You can pick a new journey any time.
+                      </p>
+                      <ActionButton
+                        action={deleteJourney}
+                        label="Delete journey"
+                        pendingLabel="Deleting…"
+                        align="start"
+                        confirm={`Delete "${trip.journey.title}"? The family stops tracking it. No activities or check-ins are removed.`}
+                      />
+                    </div>
                   </div>
                 </details>
               )}
