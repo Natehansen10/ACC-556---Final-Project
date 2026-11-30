@@ -330,7 +330,7 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
 }
 
 // ------------------------------------------------------------
-// Volume: run, ride, and swim totals from Strava
+// Volume: run, ride, swim, and walk totals from Strava
 // ------------------------------------------------------------
 // One row per connected person, per sport, per time bucket (a day, a week, or a month).
 // Only TOTALS leave this query: no activity names or single distances.
@@ -346,7 +346,7 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
 export type VolumeRow = {
   member_id: string;
   full_name: string;
-  sport: "Run" | "Ride" | "Swim";
+  sport: "Run" | "Ride" | "Swim" | "Walk";
   bucket_no: number; // 1 = the newest bucket
   first_day: string;
   last_day: string;
@@ -380,7 +380,7 @@ export async function getVolume(
            COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds
     FROM public.profiles p
     JOIN public.strava_connections sc ON sc.profile_id = p.id
-    CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3)) AS s(sport, sort_order)
+    CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3), ('Walk', 4)) AS s(sport, sort_order)
     CROSS JOIN buckets b
     LEFT JOIN public.strava_activities a
            ON a.profile_id = p.id
