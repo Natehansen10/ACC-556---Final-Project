@@ -4,12 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SlidingPill } from "./sliding-pill";
 
-// The four pages. A client component only because it reads the URL to mark the current tab.
+// The five pages. A client component only because it reads the URL to mark the current tab.
 const TABS = [
   { href: "/", label: "Today", icon: TodayIcon },
   { href: "/goals", label: "Goals", icon: GoalsIcon },
-  { href: "/leaderboard", label: "Leaderboard", icon: LeaderboardIcon },
+  // "short" is the phone tab bar's label: five tabs leave no room for the full word.
+  { href: "/leaderboard", label: "Leaderboard", short: "Leaders", icon: LeaderboardIcon },
   { href: "/trends", label: "Trends", icon: TrendsIcon },
+  { href: "/volume", label: "Volume", icon: VolumeIcon },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -56,7 +58,7 @@ export function TopNav() {
 
 // Phone: a tab bar fixed to the bottom of the screen, where thumbs reach.
 // The current page is a charcoal pill with white icon and label. There is one pill for the
-// whole bar: it is a quarter of the bar wide and slides to tab 1, 2, 3, or 4 with a transform.
+// whole bar: it is one tab wide (a fifth of the bar) and slides to the current tab with a transform.
 // The tabs are equal widths, so no measuring is needed and it is in the right place on first paint.
 export function TabBar() {
   const pathname = usePathname();
@@ -72,14 +74,14 @@ export function TabBar() {
         <div className="relative isolate">
           <span
             aria-hidden
-            className={`pill-slide pointer-events-none absolute inset-y-0 left-0 -z-10 flex w-1/4 items-center px-1 ${
+            className={`pill-slide pointer-events-none absolute inset-y-0 left-0 -z-10 flex w-1/5 items-center px-1 ${
               index < 0 ? "opacity-0" : ""
             }`}
             style={{ transform: `translateX(${Math.max(index, 0) * 100}%)` }}
           >
             <span className="h-12 w-full rounded-full bg-accent-800" />
           </span>
-          <ul className="grid h-16 grid-cols-4">
+          <ul className="grid h-16 grid-cols-5">
             {TABS.map((t) => {
               const active = isActive(pathname, t.href);
               const Icon = t.icon;
@@ -96,7 +98,7 @@ export function TabBar() {
                       }`}
                     >
                       <Icon />
-                      {t.label}
+                      {t.short ?? t.label}
                     </span>
                   </Link>
                 </li>
@@ -150,6 +152,16 @@ function LeaderboardIcon() {
       <path d="M6 20v-6h4v6" />
       <path d="M10 20V8h4v12" />
       <path d="M14 20v-9h4v9" />
+    </Svg>
+  );
+}
+// A route between two points.
+function VolumeIcon() {
+  return (
+    <Svg>
+      <circle cx="6" cy="18.5" r="1.75" />
+      <circle cx="18" cy="5.5" r="1.75" />
+      <path d="M7.75 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h7.25" />
     </Svg>
   );
 }

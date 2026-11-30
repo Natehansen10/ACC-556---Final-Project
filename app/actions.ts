@@ -9,6 +9,7 @@ import { memberProgress } from "@/lib/queries";
 import {
   STRAVA_SPORT_TYPES,
   disconnectStrava as forgetStrava,
+  importStravaHistory,
   matchGoalToStrava,
   syncStrava,
 } from "@/lib/strava";
@@ -363,6 +364,27 @@ export async function syncStravaNow(_prev: ActionState): Promise<ActionState> {
         result.imported === 0
           ? "Up to date."
           : `${result.imported} new ${result.imported === 1 ? "activity" : "activities"}, ${result.checkedIn} check-in${result.checkedIn === 1 ? "" : "s"}.`,
+    };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, message: "Couldn't reach Strava. Try again in a minute." };
+  }
+}
+
+// Volume page: save the past year of your own Strava activities (totals only are shown).
+export async function importMyStravaHistory(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  try {
+    const imported = await importStravaHistory(me);
+    refresh();
+    if (imported === null) return { ok: false, message: "Strava isn't connected." };
+    return {
+      ok: true,
+      message:
+        imported === 0
+          ? "Your past year is already here."
+          : `Imported ${imported} ${imported === 1 ? "activity" : "activities"} from the past year.`,
     };
   } catch (err) {
     console.error(err);
