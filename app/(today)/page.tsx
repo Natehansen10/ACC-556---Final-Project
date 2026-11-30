@@ -1,22 +1,36 @@
 import Link from "next/link";
-import { disconnectStrava, logCheckin, syncStravaNow, undoCheckin } from "@/app/actions";
+import {
+  cheer,
+  disconnectStrava,
+  logCheckin,
+  syncStravaNow,
+  thankCheers,
+  uncheer,
+  undoCheckin,
+} from "@/app/actions";
+import { DayRing } from "@/components/feel";
 import { ActionButton, CheckRow, NoteCheckinForm } from "@/components/forms";
+import { Pulse } from "@/components/pulse";
+import { CheerButton, ThanksButton } from "@/components/social";
 import {
   Alert,
   Card,
   CheckIcon,
   ChevronIcon,
   EmptyState,
+  HeartIcon,
   PageHeader,
   buttonClass,
   summaryClass,
   titleClass,
 } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
-import { formatDay, formatWeekday, weekDays } from "@/lib/format";
+import { formatDay, formatNames, formatWeekday, weekDays } from "@/lib/format";
 import {
   getFamilyMembers,
   getMyStravaActivities,
+  getNewCheers,
+  getPulse,
   getStravaStatus,
   getTodayBoard,
   type TodayCell,
@@ -50,9 +64,11 @@ export default async function TodayPage({
   await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
   const notice = STRAVA_NOTICES[(await searchParams).strava ?? ""];
 
-  const [members, cells] = await Promise.all([
+  const [members, cells, pulse, newCheers] = await Promise.all([
     getFamilyMembers(me.family_id),
-    getTodayBoard(me.family_id, me.today),
+    getTodayBoard(me.family_id, me.today, me.id),
+    getPulse(me.family_id, me.today, me.timezone),
+    getNewCheers(me.id),
   ]);
   // This week, Sunday to Saturday. The board query returns the last 7 days, which always
   // covers Sunday through today; later days this week are drawn as empty slots.
@@ -65,27 +81,59 @@ export default async function TodayPage({
   const allDone = myActive.length > 0 && myDone === myActive.length;
   const others = members.filter((m) => m.id !== me.id);
 
+  // For the Pulse: who has a goal running today, who has checked in, and whether everyone is done.
+  const todayCells = cells.filter((c) => c.day === me.today && c.counts);
+  const withGoals = new Set(todayCells.map((c) => c.member_id));
+  const checkedIn = new Set(todayCells.filter((c) => c.done).map((c) => c.member_id));
+  const everyoneDone = todayCells.length > 0 && todayCells.every((c) => c.done);
+
+  const hour = Math.floor(pulse.nowMinute / 60);
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Today">{formatDay(me.today)}</PageHeader>
+      <PageHeader title="Today">
+        {greeting}, {me.full_name.split(" ")[0]}. {formatDay(me.today)}
+      </PageHeader>
 
       {notice && <Alert ok={notice.ok}>{notice.text}</Alert>}
 
-      <Card>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h2 className={titleClass}>Your goals</h2>
-          {myActive.length > 0 &&
-            (allDone ? (
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-success-100 px-2.5 py-1 text-sm font-semibold text-success-700">
-                <CheckIcon className="h-4 w-4" />
-                All done today
+      <Pulse
+        beats={pulse.beats}
+        nowMinute={pulse.nowMinute}
+        meId={me.id}
+        peopleWithGoals={withGoals.size}
+        peopleCheckedIn={checkedIn.size}
+        everyoneDone={everyoneDone}
+      />
+
+      <Card className="rise [animation-delay:80ms]">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className={titleClass}>Your goals</h2>
+            {myActive.length > 0 && (
+              <p className={`text-sm tabular-nums ${allDone ? "font-medium text-success-700" : "text-muted"}`}>
+                {allDone ? "All done today" : `${myDone} of ${myActive.length} done today`}
               </p>
-            ) : (
-              <p className="text-sm text-muted tabular-nums">
-                {myDone} of {myActive.length} done today
-              </p>
-            ))}
+            )}
+          </div>
+          {myActive.length > 0 && <DayRing done={myDone} total={myActive.length} />}
         </div>
+
+        {newCheers.length > 0 && (
+          <div className="rise mb-4 flex items-start gap-3 rounded-xl bg-heart-100 px-3 py-2.5">
+            <HeartIcon filled className="check-pop mt-1 h-5 w-5 shrink-0 text-heart" />
+            <ul className="min-w-0 flex-1 text-sm text-heart-ink">
+              {newCheers.map((c) => (
+                <li key={c.checkin_id} className="py-0.5 text-pretty">
+                  <span className="font-semibold">{formatNames(c.from_names)}</span> cheered your{" "}
+                  {c.title} <span className="whitespace-nowrap">({c.day === me.today ? "today" : formatDay(c.day)})</span>
+                </li>
+              ))}
+            </ul>
+            <ThanksButton action={thankCheers} />
+          </div>
+        )}
 
         {myGoals.length === 0 ? (
           <EmptyState
@@ -115,7 +163,7 @@ export default async function TodayPage({
           <h2 id="family-heading" className={titleClass}>
             Family
           </h2>
-          <Card className="overflow-hidden !p-0">
+          <Card className="rise overflow-hidden !p-0 [animation-delay:160ms]">
             <ul className="divide-y divide-divider">
               {others.map((m) => {
                 const goals = goalsOf(m.id);
@@ -124,7 +172,12 @@ export default async function TodayPage({
                 return (
                   <li key={m.id} className="p-4 sm:p-5">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <h3 className="min-w-0 font-semibold break-words">{m.full_name}</h3>
+                      <h3 className="min-w-0 font-semibold break-words">
+                        <Link href={`/people/${m.id}`} className="-my-2 inline-flex min-h-11 items-center gap-1 hover:underline">
+                          {m.full_name}
+                          <ChevronIcon className="h-3.5 w-3.5 text-muted" />
+                        </Link>
+                      </h3>
                       {active.length > 0 ? (
                         <p
                           className={`text-sm tabular-nums ${
@@ -139,20 +192,34 @@ export default async function TodayPage({
                     </div>
                     {goals.length > 0 && (
                       <ul className="mt-3 flex flex-col gap-3">
-                        {goals.map((g) => (
-                          <li key={g.goal_id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                            <div className="min-w-0">
-                              <p className="font-medium text-pretty break-words">{g.title}</p>
-                              <p className="text-sm text-muted tabular-nums">{weekLine(g, days)}</p>
-                              {dayOf(g, me.today)?.note && (
-                                <p className="mt-1 text-sm text-foreground/85 text-pretty">
-                                  &ldquo;{dayOf(g, me.today)?.note}&rdquo;
-                                </p>
+                        {goals.map((g) => {
+                          const latest = latestDone(g, days);
+                          return (
+                            <li key={g.goal_id} className="flex flex-col gap-1.5">
+                              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                                <div className="min-w-0">
+                                  <p className="font-medium text-pretty break-words">{g.title}</p>
+                                  <p className="text-sm text-muted tabular-nums">{weekLine(g, days)}</p>
+                                  {dayOf(g, me.today)?.note && (
+                                    <p className="mt-1 text-sm text-foreground/85 text-pretty">
+                                      &ldquo;{dayOf(g, me.today)?.note}&rdquo;
+                                    </p>
+                                  )}
+                                </div>
+                                <DayDots goal={g} days={days} today={me.today} />
+                              </div>
+                              {latest?.checkin_id && (
+                                <CheerButton
+                                  key={latest.checkin_id}
+                                  action={(latest.cheered_by_me ? uncheer : cheer).bind(null, latest.checkin_id)}
+                                  cheered={latest.cheered_by_me}
+                                  label={latest.day === me.today ? "Cheer" : `Cheer ${formatWeekday(latest.day)}`}
+                                  names={cheerNames(latest, me.full_name)}
+                                />
                               )}
-                            </div>
-                            <DayDots goal={g} days={days} today={me.today} />
-                          </li>
-                        ))}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </li>
@@ -206,6 +273,12 @@ function MyGoal({
       />
       {t.done && t.note && (
         <p className="px-1 text-sm text-foreground/85 text-pretty">&ldquo;{t.note}&rdquo;</p>
+      )}
+      {t.done && t.cheered_by.length > 0 && (
+        <p className="flex items-center gap-1.5 px-1 text-sm text-heart-ink">
+          <HeartIcon filled className="h-4 w-4 shrink-0 text-heart" />
+          {formatNames(t.cheered_by)} cheered this
+        </p>
       )}
       <div className="flex flex-wrap items-end gap-x-4 gap-y-1 px-1">
         <DayDots goal={g} days={days} today={today} />
@@ -297,6 +370,24 @@ function countLine(g: Goal, days: string[]) {
 // "4× a week · 3 of 4 this week"
 function weekLine(g: Goal, days: string[]) {
   return `${freqLabel(g.frequency_per_week)} · ${countLine(g, days)}`;
+}
+
+// The newest check-in this week (today's if there is one): the one a Cheer applies to.
+function latestDone(g: Goal, days: string[]) {
+  return [...g.days].reverse().find((d) => days.includes(d.day) && d.done);
+}
+
+// Who cheered a check-in, with the logged-in person shown as "You" (the button handles that name).
+function cheerNames(cell: TodayCell, myName: string) {
+  const mine = myName.split(" ")[0];
+  let swapped = false;
+  return cell.cheered_by.map((n) => {
+    if (cell.cheered_by_me && !swapped && n === mine) {
+      swapped = true;
+      return "You";
+    }
+    return n;
+  });
 }
 
 function dayOf(g: Goal, day: string) {

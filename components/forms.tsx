@@ -4,6 +4,7 @@ import Form from "next/form";
 import { useActionState, useEffect, useRef } from "react";
 import type { ActionState } from "@/app/actions";
 import { STRAVA_SPORT_TYPES, stravaTypeLabel } from "@/lib/strava-types";
+import { buzz } from "./social";
 import {
   Alert,
   CheckIcon,
@@ -75,6 +76,7 @@ export function CheckRow({
         type="submit"
         disabled={pending}
         aria-pressed={shown}
+        onClick={() => buzz(shown ? 8 : 16)}
         className={`group flex min-h-16 w-full items-center gap-3 rounded-xl border-[1.5px] px-3 py-2.5 text-left press-lg ${
           shown
             ? "border-transparent bg-success-100"

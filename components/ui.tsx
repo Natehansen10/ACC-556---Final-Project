@@ -111,7 +111,7 @@ export function ProgressBar({
         aria-valuenow={Math.round(width)}
       >
         <div
-          className={`h-full rounded-full ${done ? "bg-success-600" : "bg-accent-700"}`}
+          className={`grow-x h-full rounded-full ${done ? "bg-success-600" : "bg-accent-700"}`}
           style={{ width: `${width}%` }}
         />
       </div>
@@ -139,6 +139,24 @@ export function CheckIcon({ className = "h-4 w-4" }: { className?: string }) {
       aria-hidden
     >
       <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+    </svg>
+  );
+}
+
+// The cheer mark. Outline until you cheer, then filled.
+export function HeartIcon({ className = "h-4 w-4", filled = false }: { className?: string; filled?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M10 16.5s-6-3.6-6-8.1A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6 2.1c0 4.5-6 8.1-6 8.1z" />
     </svg>
   );
 }

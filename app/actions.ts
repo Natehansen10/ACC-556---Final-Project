@@ -148,6 +148,79 @@ export async function undoCheckin(
 }
 
 // ------------------------------------------------------------
+// Cheers (Today page). You cheer someone else's check-in, once.
+// ------------------------------------------------------------
+// The INSERT ... SELECT only finds the check-in when it belongs to someone ELSE in YOUR family,
+// so a made-up id, your own check-in, or another family's check-in inserts nothing.
+// ON CONFLICT DO NOTHING: tapping twice is harmless (the primary key allows one cheer each).
+export async function cheer(checkinId: string, _prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (!UUID_RE.test(checkinId)) return { ok: false, message: "Check-in not found." };
+  try {
+    const rows = await sql`
+      INSERT INTO public.cheers (checkin_id, from_user_id)
+      SELECT c.id, ${me.id}
+      FROM public.checkins c
+      JOIN public.goals g    ON g.id = c.goal_id
+      JOIN public.profiles p ON p.id = g.user_id
+      WHERE c.id = ${checkinId}
+        AND p.family_id = ${me.family_id}
+        AND g.user_id <> ${me.id}
+      ON CONFLICT DO NOTHING
+      RETURNING checkin_id
+    `;
+    if (rows.length === 0) {
+      // Either already cheered (fine) or not cheerable. Tell the two apart.
+      const [mine] = await sql`
+        SELECT 1 FROM public.cheers WHERE checkin_id = ${checkinId} AND from_user_id = ${me.id}
+      `;
+      if (!mine) return { ok: false, message: "That check-in was undone." };
+    }
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Cheered." };
+}
+
+export async function uncheer(checkinId: string, _prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (!UUID_RE.test(checkinId)) return { ok: false, message: "Check-in not found." };
+  try {
+    await sql`
+      DELETE FROM public.cheers WHERE checkin_id = ${checkinId} AND from_user_id = ${me.id}
+    `;
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Cheer removed." };
+}
+
+// "Thanks": marks every cheer on your own check-ins as seen, so the banner goes away.
+export async function thankCheers(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  try {
+    await sql`
+      UPDATE public.cheers ch
+      SET seen_at = now()
+      FROM public.checkins c
+      JOIN public.goals g ON g.id = c.goal_id
+      WHERE c.id = ch.checkin_id
+        AND g.user_id = ${me.id}
+        AND ch.seen_at IS NULL
+    `;
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Seen." };
+}
+
+// ------------------------------------------------------------
 // Goals (Goals page). Only your own.
 // ------------------------------------------------------------
 export async function createGoal(_prev: ActionState, formData: FormData): Promise<ActionState> {

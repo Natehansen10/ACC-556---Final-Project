@@ -191,12 +191,17 @@ export type TodayCell = {
   counts: boolean; // false = before the goal started, after it ended, or while it was paused
   done: boolean;
   note: string | null;
+  checkin_id: string | null; // the check-in's id, when done
+  cheered_by: string[]; // first names of everyone who cheered it, oldest first
+  cheered_by_me: boolean;
 };
 
 // generate_series makes one row per day (6 days ago through today).
 // CROSS JOIN pairs every goal with every day; LEFT JOIN checkins marks the
 // days that have a check-in. No check-in row = not done that day.
-export async function getTodayBoard(familyId: string, today: string): Promise<TodayCell[]> {
+// Cheers ride along: for each check-in, who cheered it (a small subquery per cell) and
+// whether the logged-in person is one of them.
+export async function getTodayBoard(familyId: string, today: string, meId: string): Promise<TodayCell[]> {
   await connection();
   return sql<TodayCell[]>`
     SELECT g.user_id AS member_id,
@@ -211,7 +216,14 @@ export async function getTodayBoard(familyId: string, today: string): Promise<To
                               AND gp.paused_on <= d.day::date
                               AND (gp.resumed_on IS NULL OR gp.resumed_on > d.day::date))) AS counts,
            (c.id IS NOT NULL) AS done,
-           c.note
+           c.note,
+           c.id AS checkin_id,
+           COALESCE((SELECT array_agg(split_part(cp.full_name, ' ', 1) ORDER BY ch.created_at)
+                     FROM public.cheers ch
+                     JOIN public.profiles cp ON cp.id = ch.from_user_id
+                     WHERE ch.checkin_id = c.id), '{}') AS cheered_by,
+           EXISTS (SELECT 1 FROM public.cheers ch
+                   WHERE ch.checkin_id = c.id AND ch.from_user_id = ${meId}) AS cheered_by_me
     FROM public.goals g
     JOIN public.profiles p ON p.id = g.user_id
     CROSS JOIN generate_series((${today}::date - 6)::timestamp,
@@ -403,4 +415,73 @@ export async function getStravaHistoryStart(memberId: string): Promise<string | 
     WHERE profile_id = ${memberId}
   `;
   return row?.first_day ?? null;
+}
+
+// ------------------------------------------------------------
+// Cheers: the ones you haven't seen yet (Today page, top of your card)
+// ------------------------------------------------------------
+// One row per check-in of yours that has new cheers, with everyone who sent one.
+// seen_at IS NULL = you haven't tapped "Thanks" yet.
+export type NewCheer = { checkin_id: string; title: string; day: string; from_names: string[] };
+
+export async function getNewCheers(memberId: string): Promise<NewCheer[]> {
+  await connection();
+  return sql<NewCheer[]>`
+    SELECT c.id AS checkin_id,
+           g.title,
+           c.checkin_date::text AS day,
+           array_agg(split_part(p.full_name, ' ', 1) ORDER BY ch.created_at) AS from_names
+    FROM public.cheers ch
+    JOIN public.checkins c ON c.id = ch.checkin_id
+    JOIN public.goals g    ON g.id = c.goal_id
+    JOIN public.profiles p ON p.id = ch.from_user_id
+    WHERE g.user_id = ${memberId}
+      AND ch.seen_at IS NULL
+    GROUP BY c.id, g.title, c.checkin_date
+    ORDER BY c.checkin_date DESC, MAX(ch.created_at) DESC
+  `;
+}
+
+// ------------------------------------------------------------
+// The Pulse: today's check-ins across the family, in the order they happened
+// ------------------------------------------------------------
+// checkins.created_at is the moment the check-in was saved. AT TIME ZONE turns it into the
+// viewer's clock time; "minute" is minutes after midnight (0 to 1439), which is where the
+// beat is drawn on the line. A check-in saved on another calendar day (Strava can fill in a
+// day late) is drawn at the very start or end of today.
+export type PulseBeat = {
+  member_id: string;
+  first_name: string;
+  title: string;
+  minute: number;
+  at: string; // "7:42 AM"
+};
+
+export async function getPulse(
+  familyId: string,
+  today: string,
+  timezone: string,
+): Promise<{ beats: PulseBeat[]; nowMinute: number }> {
+  await connection();
+  const beats = await sql<PulseBeat[]>`
+    SELECT g.user_id AS member_id,
+           split_part(p.full_name, ' ', 1) AS first_name,
+           g.title,
+           (CASE WHEN (c.created_at AT TIME ZONE ${timezone})::date < ${today}::date THEN 0
+                 WHEN (c.created_at AT TIME ZONE ${timezone})::date > ${today}::date THEN 1439
+                 ELSE EXTRACT(HOUR FROM c.created_at AT TIME ZONE ${timezone}) * 60
+                      + EXTRACT(MINUTE FROM c.created_at AT TIME ZONE ${timezone}) END)::int AS minute,
+           to_char(c.created_at AT TIME ZONE ${timezone}, 'FMHH12:MI AM') AS at
+    FROM public.checkins c
+    JOIN public.goals g    ON g.id = c.goal_id
+    JOIN public.profiles p ON p.id = g.user_id
+    WHERE p.family_id = ${familyId}
+      AND c.checkin_date = ${today}::date
+    ORDER BY minute, c.created_at
+  `;
+  const [now] = await sql<{ minute: number }[]>`
+    SELECT (EXTRACT(HOUR FROM now() AT TIME ZONE ${timezone}) * 60
+            + EXTRACT(MINUTE FROM now() AT TIME ZONE ${timezone}))::int AS minute
+  `;
+  return { beats, nowMinute: now.minute };
 }
