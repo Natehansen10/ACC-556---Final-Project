@@ -4,6 +4,7 @@ import { ActionButton } from "@/components/forms";
 import {
   Card,
   CheckIcon,
+  ChevronIcon,
   EmptyState,
   PageHeader,
   ProgressBar,
@@ -99,6 +100,13 @@ export default async function LeaderboardPage({
                     ? `In progress: day ${d} of ${daysInMonth}. The dark mark on each bar is where an on-track rate would be after yesterday.`
                     : "The prize is awarded after the month ends."}
             </p>
+            <Link
+              href={`/month/${month.slice(0, 7)}${prize.awarded_at ? "?reveal=1" : ""}`}
+              className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-700 hover:text-accent-900"
+            >
+              {prize.awarded_at ? "Play the reveal" : `Open the ${formatMonth(month).split(" ")[0]} page`}
+              <ChevronIcon className="h-4 w-4" />
+            </Link>
           </div>
           {!prize.awarded_at &&
             prize.month_has_ended &&

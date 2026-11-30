@@ -255,7 +255,33 @@ summary::-webkit-details-marker {
   animation: ring-glow 800ms var(--ease-out-expo) both;
 }
 
+/* The prize reveal: each line slides up into place, its bar fills, and the winners get confetti. */
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+.reveal-in {
+  animation: reveal-in 600ms var(--ease-out-expo) both;
+}
+.reveal-bar {
+  transform-origin: left;
+  animation: grow-x 900ms var(--ease-out-expo) both;
+}
+.confetti > span {
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  animation: burst 1400ms var(--ease-out-expo) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reveal-in,
+  .reveal-bar,
+  .confetti > span,
   .check-pop,
   .rise,
   .pulse-draw,
@@ -268,6 +294,7 @@ summary::-webkit-details-marker {
   }
   .pulse-ping,
   .burst,
+  .confetti,
   .ring-glow {
     display: none;
   }

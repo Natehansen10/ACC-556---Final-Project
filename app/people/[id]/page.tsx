@@ -200,7 +200,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               {trophies.map((m) => (
                 <li key={m}>
                   <Link
-                    href={`/month/${m}`}
+                    href={`/month/${m.slice(0, 7)}`}
                     className="press flex h-20 w-20 flex-col items-center justify-center rounded-full bg-success-600 text-white outline-4 outline-success-100"
                   >
                     <span className="font-display text-lg leading-5">{formatMonthOnly(m)}</span>
