@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { Journey, JourneyShare, VolumeRow } from "@/lib/queries";
 import { hoursMinutes } from "@/lib/format";
+import { decodePolyline, partOfLine, type LatLng } from "@/lib/geo";
+import { JourneyMap } from "./journey-map";
 import { Tip } from "./charts";
 import { Card, titleClass } from "./ui";
 
@@ -149,6 +151,12 @@ export function JourneyCard({
   const done = along(f);
   const [mx, my] = done[done.length - 1];
   const top = Math.max(...shares.map((s) => s.meters), 1);
+  // Picked on the map: draw the real road (or a straight line when no road was saved).
+  let mapLine: LatLng[] | null = null;
+  if (journey.start_lat !== null && journey.start_lng !== null && journey.end_lat !== null && journey.end_lng !== null) {
+    const road = journey.route_polyline ? decodePolyline(journey.route_polyline) : [];
+    mapLine = road.length >= 2 ? road : [[journey.start_lat, journey.start_lng], [journey.end_lat, journey.end_lng]];
+  }
 
   return (
     <Card className="rise [animation-delay:80ms]">
@@ -164,6 +172,11 @@ export function JourneyCard({
         {!arrived && ` ${fmtMiles(journey.target_miles - miles)} to go.`}
       </p>
 
+      {mapLine ? (
+        <div className="mt-3">
+          <JourneyMap line={mapLine} done={partOfLine(mapLine, f)} arrived={arrived} />
+        </div>
+      ) : (
       <div className="relative mt-3">
         <svg viewBox={`0 0 ${TW} ${TH}`} className="w-full" role="img" aria-label={`${Math.round(f * 100)}% of the way`}>
           <polyline points={pts(TRAIL)} fill="none" stroke="var(--upcoming)" strokeWidth={3} strokeDasharray="1 9" strokeLinecap="round" />
@@ -188,6 +201,7 @@ export function JourneyCard({
           )}
         </svg>
       </div>
+      )}
 
       {shares.some((s) => s.meters > 0) && (
         <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
@@ -212,35 +226,10 @@ export function JourneyCard({
   );
 }
 
-// A Strava route as a small line drawing. Strava sends the route "encoded" (Google's polyline
-// format: each point is the difference from the one before, packed into text). decode() unpacks
-// it into latitude/longitude pairs; the sketch scales them to fit a small box. No map behind it.
-function decode(encoded: string): [number, number][] {
-  const out: [number, number][] = [];
-  let i = 0;
-  let lat = 0;
-  let lng = 0;
-  while (i < encoded.length) {
-    for (const which of [0, 1]) {
-      let shift = 0;
-      let result = 0;
-      let byte: number;
-      do {
-        byte = encoded.charCodeAt(i++) - 63;
-        result |= (byte & 0x1f) << shift;
-        shift += 5;
-      } while (byte >= 0x20 && i < encoded.length);
-      const delta = result & 1 ? ~(result >> 1) : result >> 1;
-      if (which === 0) lat += delta;
-      else lng += delta;
-    }
-    out.push([lat / 1e5, lng / 1e5]);
-  }
-  return out;
-}
-
+// A Strava route as a small line drawing: the route's points (lib/geo.ts unpacks them) scaled
+// to fit a small box. No map behind it.
 export function RouteSketch({ route, className = "h-12 w-16" }: { route: string; className?: string }) {
-  const points = decode(route);
+  const points = decodePolyline(route);
   if (points.length < 2) return null;
   const lats = points.map((p) => p[0]);
   const lngs = points.map((p) => p[1]);

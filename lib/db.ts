@@ -31,6 +31,7 @@ if (process.env.NODE_ENV !== "production") globalForDb.sql = sql;
 // Postgres error codes the app turns into friendly messages.
 export const PG_UNIQUE_VIOLATION = "23505";
 export const PG_CHECK_VIOLATION = "23514";
+export const PG_UNDEFINED_COLUMN = "42703"; // the query names a column the table doesn't have yet
 
 export function pgErrorCode(err: unknown): string | undefined {
   return typeof err === "object" && err !== null && "code" in err

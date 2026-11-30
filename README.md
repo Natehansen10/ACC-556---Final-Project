@@ -20,7 +20,7 @@ ranked by completion rate, and award the month's prize to everyone who finished 
 | **Monthly page** (`/month/2026-11`) | One month on one spread: the family's numbers, the winners, everyone's days, the month's awards (longest streak, most cheered, biggest fan, most miles, busiest day), and notes people wrote. | Once the month is over, **Play the reveal** counts the places up from last to first on a full screen, then shows the winners. |
 | **Person page** (`/people/<id>`) | One person: their last 26 weeks as a grid of days, this month's goals, records, trophies (prizes won), cheers received, and Strava totals. | Tap any name on Today, Goals, or the Leaderboard. Your own is the circle with your initial in the header. |
 | **Trends** (`/trends`) | Four reports, each as a chart (hover, tap, or tab to a bar for its numbers) with the table of rows behind it: month over month, weekly, streaks, day of week. The month in progress shows "on pace / behind pace". | Pick a report and a person (or everyone). |
-| **Volume** (`/volume`) | Run, ride, swim, and walk (hikes included) distance, plus pickleball time, over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. On top: the **family journey** (a shared distance goal drawn as a trail, everyone's miles added together) and **Together** (the family's combined miles, time, and feet climbed, with each person's share). | A family admin names the journey and its miles. "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
+| **Volume** (`/volume`) | Run, ride, swim, and walk (hikes included) distance, plus pickleball time, over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. On top: the **family journey** (a shared distance goal drawn as a trail, everyone's miles added together) and **Together** (the family's combined miles, time, and feet climbed, with each person's share). | A family admin picks the journey on a map: tap or search a start and a destination, and the road miles are filled in. "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
 
 Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accounts.
 
@@ -36,6 +36,8 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/07_strava.sql` | **Run once.** Adds Strava: `strava_connections`, `strava_activities`, and two columns. Deletes nothing. |
 | `sql/08_pause.sql` | **Run once.** Adds pausing: the `goal_pauses` table, and paused days come out of the view's target. Deletes nothing. Run it **before** deploying this version: the app reads the new table. |
 | `sql/11_level_up.sql` | **Run once.** Adds `cheers`, `family_journeys`, and four columns on `strava_activities` (elevation, start time, heart rate, route). Deletes nothing. Run it **before** deploying this version. |
+| `sql/13_journey_map.sql` | **Run once.** Adds the journey's start, end, and road to `family_journeys`, so Volume can draw it on a map. The app works before and after it runs. |
+| `sql/14_strava_any.sql` | Optional. Sets every running goal of everyone who connected Strava to "Any activity from Strava", then checks in this month's activities that hadn't counted yet. Has a preview step. |
 | `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
@@ -45,7 +47,8 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `lib/people.ts`, `lib/month.ts` | The reads for a person's page and for the monthly page. |
 | `components/pulse.tsx` | The family pulse: one SVG path drawn on the server from today's check-in times. |
 | `components/reveal.tsx` | The prize reveal (full screen, runs in the browser). |
-| `components/together.tsx` | The family journey trail, the Together card, and the route sketch. |
+| `components/together.tsx` | The family journey card, the Together card, and the route sketch. |
+| `components/journey-map.tsx` | The journey map and its picker (Leaflet with OpenStreetMap). The browser calls three free public services: OpenStreetMap tiles, Nominatim place search, and the OSRM demo router for road miles (straight-line distance if it doesn't answer). |
 | `components/charts.tsx` | The Trends charts: plain HTML/CSS bars drawn from each report's rows, no chart library and no browser JavaScript. |
 | `lib/strava.ts` | Strava: tokens, sync, and the auto check-in SQL. `app/strava/connect` and `app/strava/callback` handle the Strava sign-in. |
 | `app/actions.ts` | Every write: sign in/out, check in/undo, add/pause/resume/end/delete a goal, award a prize. |

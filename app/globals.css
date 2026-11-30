@@ -216,6 +216,37 @@ summary::-webkit-details-marker {
   animation: beat-in 420ms var(--ease-spring) both;
 }
 
+/* The family's marker on the journey map: a soft ring that breathes, like the Pulse's "now" dot. */
+.journey-here {
+  position: relative;
+  display: block;
+}
+.journey-here::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--heart);
+  animation: pulse-ping 1600ms var(--ease-out-expo) infinite;
+}
+.journey-here > span {
+  position: relative;
+}
+/* The map pictures are toned down and warmed so they sit on the oatmeal page. */
+.leaflet-tile-pane {
+  filter: saturate(0.55) sepia(0.22) brightness(1.03);
+}
+/* Leaflet's own controls, in the app's type and shapes. */
+.leaflet-container {
+  font-family: var(--font-sans);
+}
+.leaflet-bar {
+  border: 1px solid var(--divider) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
 /* Progress bars grow from the left when the page opens. */
 @keyframes grow-x {
   from {
@@ -291,6 +322,9 @@ summary::-webkit-details-marker {
   .burst > span,
   .ring-glow {
     animation: none;
+  }
+  .journey-here::before {
+    display: none;
   }
   .pulse-ping,
   .burst,
