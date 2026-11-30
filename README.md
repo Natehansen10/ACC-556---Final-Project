@@ -37,6 +37,7 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/08_pause.sql` | **Run once.** Adds pausing: the `goal_pauses` table, and paused days come out of the view's target. Deletes nothing. Run it **before** deploying this version: the app reads the new table. |
 | `sql/11_level_up.sql` | **Run once.** Adds `cheers`, `family_journeys`, and four columns on `strava_activities` (elevation, start time, heart rate, route). Deletes nothing. Run it **before** deploying this version. |
 | `sql/13_journey_map.sql` | **Run once.** Adds the journey's start, end, and road to `family_journeys`, so Volume can draw it on a map. The app works before and after it runs. |
+| `sql/14_strava_any.sql` | Optional. Sets every running goal of everyone who connected Strava to "Any activity from Strava", then checks in this month's activities that hadn't counted yet. Has a preview step. |
 | `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
