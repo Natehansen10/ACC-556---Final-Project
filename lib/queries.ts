@@ -332,42 +332,63 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
 // ------------------------------------------------------------
 // Volume: run, ride, and swim totals from Strava
 // ------------------------------------------------------------
-// One row per connected person per sport, for the last N days (today included).
-// Only TOTALS leave this query: no activity names, dates, or single distances.
+// One row per connected person, per sport, per time bucket (a day, a week, or a month).
+// Only TOTALS leave this query: no activity names or single distances.
+//   buckets                  = the last N periods, counted back from today. Bucket 1 ends today,
+//                              bucket 2 ends where bucket 1 starts, and so on. "step" is the
+//                              length of one bucket: '1 day', '7 days', or '1 month'.
 //   JOIN strava_connections  = only people who connected Strava appear.
-//   CROSS JOIN the 3 sports  = every connected person gets a Run, Ride, and Swim row,
-//                              even with nothing in the range (LEFT JOIN keeps it as 0).
+//   CROSS JOIN sports and buckets = every connected person gets every sport and every bucket,
+//                              even with nothing in it (LEFT JOIN keeps it as 0), so the
+//                              chart has a column for the weeks they rested too.
 //   LIKE '%' || sport        = 'Run' also counts TrailRun and VirtualRun, 'Ride' counts
 //                              VirtualRide and GravelRide (the same rule goals use).
 export type VolumeRow = {
   member_id: string;
   full_name: string;
   sport: "Run" | "Ride" | "Swim";
+  bucket_no: number; // 1 = the newest bucket
+  first_day: string;
+  last_day: string;
   activities: number;
   meters: number;
   seconds: number;
 };
 
-export async function getVolume(familyId: string, today: string, days: number): Promise<VolumeRow[]> {
+export async function getVolume(
+  familyId: string,
+  today: string,
+  step: string,
+  buckets: number,
+): Promise<VolumeRow[]> {
   await connection();
   return sql<VolumeRow[]>`
+    WITH buckets AS (
+        SELECT k AS bucket_no,
+               ((${today}::date + 1) - k * ${step}::interval)::date           AS first_day,
+               ((${today}::date + 1) - (k - 1) * ${step}::interval)::date - 1 AS last_day
+        FROM generate_series(1, ${buckets}::int) AS k
+    )
     SELECT p.id AS member_id,
            p.full_name,
            s.sport,
+           b.bucket_no,
+           b.first_day::text,
+           b.last_day::text,
            COUNT(a.id)::int                          AS activities,
            COALESCE(SUM(a.distance_m), 0)::float8    AS meters,
            COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds
     FROM public.profiles p
     JOIN public.strava_connections sc ON sc.profile_id = p.id
     CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3)) AS s(sport, sort_order)
+    CROSS JOIN buckets b
     LEFT JOIN public.strava_activities a
            ON a.profile_id = p.id
           AND a.sport_type LIKE '%' || s.sport
-          AND a.activity_date >  ${today}::date - ${days}::int
-          AND a.activity_date <= ${today}::date
+          AND a.activity_date BETWEEN b.first_day AND b.last_day
     WHERE p.family_id = ${familyId}
-    GROUP BY p.id, p.full_name, s.sport, s.sort_order
-    ORDER BY p.full_name, s.sort_order
+    GROUP BY p.id, p.full_name, s.sport, s.sort_order, b.bucket_no, b.first_day, b.last_day
+    ORDER BY p.full_name, s.sort_order, b.bucket_no DESC   -- oldest bucket first, for the chart
   `;
 }
 

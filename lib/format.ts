@@ -99,3 +99,13 @@ export function hoursMinutes(seconds: number): string {
   const m = Math.round((seconds % 3600) / 60);
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
+
+// "Nov 9" and "Nov": short labels for chart axes.
+const monthDayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const monthOnlyFmt = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+export function formatMonthDay(date: string): string {
+  return monthDayFmt.format(utc(date));
+}
+export function formatMonthOnly(date: string): string {
+  return monthOnlyFmt.format(utc(date));
+}
