@@ -1,8 +1,7 @@
-import { deleteJourney, importMyStravaHistory, setJourney, syncEveryoneStrava } from "@/app/actions";
-import { JourneyCard, TogetherCard } from "@/components/together";
+import { importMyStravaHistory, syncEveryoneStrava } from "@/app/actions";
+import { TogetherCard } from "@/components/together";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
 import { ActionButton } from "@/components/forms";
-import { JourneyPicker } from "@/components/journey-map";
 import {
   Card,
   ChevronIcon,
@@ -22,7 +21,7 @@ import {
   miles,
   yards,
 } from "@/lib/format";
-import { getJourney, getStravaHistoryStart, getVolume, type VolumeRow } from "@/lib/queries";
+import { getStravaHistoryStart, getVolume, type VolumeRow } from "@/lib/queries";
 import { stravaConfigured } from "@/lib/strava";
 
 // The time ranges. Each is drawn as "buckets" columns, and "step" is how long one column covers:
@@ -88,10 +87,9 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const range = RANGES.find((r) => r.key === params.range) ?? RANGES[1];
 
-  const [rows, myFirstDay, trip] = await Promise.all([
+  const [rows, myFirstDay] = await Promise.all([
     getVolume(me.family_id, me.today, range.step, range.buckets),
     getStravaHistoryStart(me.id),
-    getJourney(me.family_id),
   ]);
 
   // Fold the rows (one per person per sport per period) into one entry per person, me first.
@@ -180,50 +178,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
             </Card>
           )}
 
-          {/* The family's joint progress: the shared journey, then everyone's miles added up. */}
-          {trip ? (
-            <JourneyCard journey={trip.journey} shares={trip.shares} startLabel={formatDate(trip.journey.start_date)}>
-              {me.role === "admin" && (
-                <details className="mt-3 border-t border-divider pt-2">
-                  <summary className={summaryClass}>
-                    <ChevronIcon />
-                    Change or delete this journey
-                  </summary>
-                  <div className="mt-2 flex flex-col gap-4">
-                    <div>
-                      <h3 className="mb-2 font-semibold">Start a new journey</h3>
-                      <JourneyPicker action={setJourney} today={me.today} />
-                    </div>
-                    <div className="flex flex-col gap-2 border-t border-divider pt-4 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="max-w-[60ch] text-sm text-muted text-pretty">
-                        Deleting stops tracking this journey and takes it off this page. Everyone&apos;s Strava
-                        activities and check-ins stay. You can pick a new journey any time.
-                      </p>
-                      <ActionButton
-                        action={deleteJourney}
-                        label="Delete journey"
-                        pendingLabel="Deleting…"
-                        align="start"
-                        confirm={`Delete "${trip.journey.title}"? The family stops tracking it. No activities or check-ins are removed.`}
-                      />
-                    </div>
-                  </div>
-                </details>
-              )}
-            </JourneyCard>
-          ) : (
-            me.role === "admin" &&
-            people.length > 0 && (
-              <Card>
-                <h2 className={titleClass}>Pick a family journey</h2>
-                <p className="mt-1 mb-3 max-w-[60ch] text-sm text-muted text-pretty">
-                  Choose where you start and where you&apos;re going. The map works out the miles. Everyone&apos;s
-                  run, ride, and walk miles from Strava then move the family along the road.
-                </p>
-                <JourneyPicker action={setJourney} today={me.today} />
-              </Card>
-            )
-          )}
+          {/* Everyone's miles added up. The family's journeys have their own page (/journey). */}
           <TogetherCard rows={rows} title={range.title} />
 
           {/* On a laptop the chart card is wider than the page column: it grows to nearly the full

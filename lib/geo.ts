@@ -59,3 +59,43 @@ export function partOfLine(line: LatLng[], f: number): LatLng[] {
   }
   return done;
 }
+
+// The shortest path over the globe between two points (a "great circle"), as a list of points.
+// This is the line for a journey with no road: across an ocean, or to a pole.
+// Longitudes are kept continuous (they may run past -180 or 180) so a line that crosses the
+// Pacific is drawn across it, not the long way around the map.
+export function greatCircle(a: LatLng, b: LatLng, steps = 96): LatLng[] {
+  const toXyz = ([lat, lng]: LatLng) => {
+    const la = rad(lat);
+    const ln = rad(lng);
+    return [Math.cos(la) * Math.cos(ln), Math.cos(la) * Math.sin(ln), Math.sin(la)];
+  };
+  const p = toXyz(a);
+  const q = toXyz(b);
+  const angle = Math.acos(Math.min(1, Math.max(-1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])));
+  if (angle < 1e-9) return [a, b];
+  const out: LatLng[] = [];
+  let prevLng = a[1];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const k1 = Math.sin((1 - t) * angle) / Math.sin(angle);
+    const k2 = Math.sin(t * angle) / Math.sin(angle);
+    const x = k1 * p[0] + k2 * q[0];
+    const y = k1 * p[1] + k2 * q[1];
+    const z = k1 * p[2] + k2 * q[2];
+    const lat = (Math.atan2(z, Math.hypot(x, y)) * 180) / Math.PI;
+    let lng = (Math.atan2(y, x) * 180) / Math.PI;
+    // At a pole every longitude is the same place: keep the one we were on.
+    if (Math.abs(lat) > 89.999) lng = prevLng;
+    while (lng - prevLng > 180) lng -= 360;
+    while (lng - prevLng < -180) lng += 360;
+    prevLng = lng;
+    out.push([lat, lng]);
+  }
+  return out;
+}
+
+// Web maps (Mercator) can't draw the poles: they stop near 85 degrees. Clamp for drawing only.
+export function drawable(line: LatLng[]): LatLng[] {
+  return line.map(([lat, lng]) => [Math.max(-84.5, Math.min(84.5, lat)), lng]);
+}

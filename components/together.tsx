@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { Journey, JourneyShare, VolumeRow } from "@/lib/queries";
 import { hoursMinutes } from "@/lib/format";
-import { decodePolyline, partOfLine, type LatLng } from "@/lib/geo";
+import { decodePolyline, greatCircle, partOfLine, type LatLng } from "@/lib/geo";
 import { JourneyMap } from "./journey-map";
 import { Tip } from "./charts";
 import { Card, titleClass } from "./ui";
 
-// The family's joint numbers on the Volume page: everyone's Strava distance added together,
-// who brought how much, and the shared journey. Drawn on the server, no chart library.
+// The family's joint numbers: everyone's Strava distance added together and who brought how
+// much (Volume page), and a journey card (Journey page). Drawn on the server, no chart library.
 
 const METERS_PER_MILE = 1609.344;
 const FEET_PER_METER = 3.28084;
@@ -151,17 +151,19 @@ export function JourneyCard({
   const done = along(f);
   const [mx, my] = done[done.length - 1];
   const top = Math.max(...shares.map((s) => s.meters), 1);
-  // Picked on the map: draw the real road (or a straight line when no road was saved).
+  // Picked on the map: draw the real road. With no road saved (across an ocean, to a pole),
+  // the journey is the shortest line over the globe, and the marker is a boat.
   let mapLine: LatLng[] | null = null;
+  let bySea = false;
   if (journey.start_lat !== null && journey.start_lng !== null && journey.end_lat !== null && journey.end_lng !== null) {
     const road = journey.route_polyline ? decodePolyline(journey.route_polyline) : [];
-    mapLine = road.length >= 2 ? road : [[journey.start_lat, journey.start_lng], [journey.end_lat, journey.end_lng]];
+    bySea = road.length < 2;
+    mapLine = bySea ? greatCircle([journey.start_lat, journey.start_lng], [journey.end_lat, journey.end_lng]) : road;
   }
-
   return (
-    <Card className="rise [animation-delay:80ms]">
+    <Card className="rise">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className={titleClass}>{journey.title}</h2>
+        <h3 className={titleClass}>{journey.title}</h3>
         <p className={`text-sm tabular-nums ${arrived ? "font-semibold text-success-700" : "text-muted"}`}>
           {arrived ? "We made it" : `${Math.round(f * 100)}% of the way`}
         </p>
@@ -174,7 +176,7 @@ export function JourneyCard({
 
       {mapLine ? (
         <div className="mt-3">
-          <JourneyMap line={mapLine} done={partOfLine(mapLine, f)} arrived={arrived} />
+          <JourneyMap line={mapLine} done={partOfLine(mapLine, f)} arrived={arrived} bySea={bySea} />
         </div>
       ) : (
       <div className="relative mt-3">

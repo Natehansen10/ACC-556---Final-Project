@@ -519,8 +519,8 @@ export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionStat
   }
 }
 
-// Volume page, family admin only: start a family journey (a shared distance goal).
-// A new journey replaces the current one on the page; old ones stay in the table.
+// Journey page, family admin only: add a family journey (a shared distance goal).
+// The family can track several at once (up to 8); each counts miles from its own start date.
 export async function setJourney(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
@@ -537,6 +537,10 @@ export async function setJourney(_prev: ActionState, formData: FormData): Promis
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start > me.today) {
     return { ok: false, message: "Pick a start date that is today or earlier." };
   }
+  const [{ n }] = await sql<{ n: number }[]>`
+    SELECT COUNT(*)::int AS n FROM public.family_journeys WHERE family_id = ${me.family_id}
+  `;
+  if (n >= 8) return { ok: false, message: "That's 8 journeys already. Delete one to add another." };
 
   // From the map (optional): where it starts and ends, and the road between them.
   // All four coordinates or none; anything off the globe is ignored rather than saved.
@@ -584,21 +588,21 @@ export async function setJourney(_prev: ActionState, formData: FormData): Promis
   return { ok: true, message: `Journey set: ${title}.` };
 }
 
-// Volume page, family admin only: stop tracking the journey.
-// The page shows one journey at a time (the newest), so this removes every journey the family
-// has. Otherwise deleting the newest would bring an older one back. Nobody's Strava activities
-// or check-ins are touched: a journey is only a name, a distance, and a start date.
-export async function deleteJourney(_prev: ActionState): Promise<ActionState> {
+// Journey page, family admin only: stop tracking one journey.
+// Nobody's Strava activities or check-ins are touched: a journey is only a name, a distance,
+// a start date, and its route. The family_id check means an id from another family deletes nothing.
+export async function deleteJourney(journeyId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
-  if (me.role !== "admin") return { ok: false, message: "Only a family admin can delete the journey." };
+  if (me.role !== "admin") return { ok: false, message: "Only a family admin can delete a journey." };
+  if (!UUID_RE.test(journeyId)) return { ok: false, message: "Journey not found." };
   try {
     const rows = await sql`
       DELETE FROM public.family_journeys
-      WHERE family_id = ${me.family_id}
+      WHERE id = ${journeyId} AND family_id = ${me.family_id}
       RETURNING id
     `;
-    if (rows.length === 0) return { ok: false, message: "There is no journey to delete." };
+    if (rows.length === 0) return { ok: false, message: "That journey was already deleted." };
   } catch (err) {
     return fail(err);
   }

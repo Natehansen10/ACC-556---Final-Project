@@ -516,50 +516,72 @@ export type Journey = {
   route_polyline: string | null;
 };
 export type JourneyShare = { member_id: string; full_name: string; meters: number };
+export type JourneyWithShares = Journey & { shares: JourneyShare[] };
 
-export async function getJourney(
-  familyId: string,
-): Promise<{ journey: Journey; shares: JourneyShare[] } | null> {
+// Every journey the family is tracking, oldest first, each with what every connected person
+// has added since that journey's own start date. Every mile counts toward every journey.
+//   CROSS JOIN journeys x connected people = one row per (journey, person), even with no
+//   activities yet (LEFT JOIN keeps it as 0).
+const JOURNEY_COLUMNS_WITH_MAP = `j.start_lat::float8, j.start_lng::float8, j.end_lat::float8, j.end_lng::float8, j.route_polyline`;
+const JOURNEY_COLUMNS_NO_MAP = `NULL::float8 AS start_lat, NULL::float8 AS start_lng, NULL::float8 AS end_lat, NULL::float8 AS end_lng, NULL::text AS route_polyline`;
+
+export async function getJourneys(familyId: string): Promise<JourneyWithShares[]> {
   await connection();
-  let journey: Journey | undefined;
-  try {
-    [journey] = await sql<Journey[]>`
-      SELECT id, title, target_miles, start_date::text,
-             start_lat::float8, start_lng::float8, end_lat::float8, end_lng::float8, route_polyline
-      FROM public.family_journeys
-      WHERE family_id = ${familyId}
-      ORDER BY created_at DESC
-      LIMIT 1
+  const read = (mapColumns: string) =>
+    sql<Journey[]>`
+      SELECT j.id, j.title, j.target_miles, j.start_date::text, ${sql.unsafe(mapColumns)}
+      FROM public.family_journeys j
+      WHERE j.family_id = ${familyId}
+      ORDER BY j.created_at
     `;
+  let journeys: Journey[];
+  try {
+    journeys = await read(JOURNEY_COLUMNS_WITH_MAP);
   } catch (err) {
     // The map columns don't exist until sql/13_journey_map.sql has been run. Until then,
-    // read the journey without them, so the page works either way.
+    // read the journeys without them, so the page works either way.
     if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN) throw err;
-    [journey] = await sql<Journey[]>`
-      SELECT id, title, target_miles, start_date::text,
-             NULL::float8 AS start_lat, NULL::float8 AS start_lng,
-             NULL::float8 AS end_lat, NULL::float8 AS end_lng, NULL::text AS route_polyline
-      FROM public.family_journeys
-      WHERE family_id = ${familyId}
-      ORDER BY created_at DESC
-      LIMIT 1
-    `;
+    journeys = await read(JOURNEY_COLUMNS_NO_MAP);
   }
-  if (!journey) return null;
-  const shares = await sql<JourneyShare[]>`
-    SELECT p.id AS member_id,
+  if (journeys.length === 0) return [];
+  const shares = await sql<(JourneyShare & { journey_id: string })[]>`
+    SELECT j.id AS journey_id,
+           p.id AS member_id,
            p.full_name,
            COALESCE(SUM(a.distance_m), 0)::float8 AS meters
-    FROM public.profiles p
+    FROM public.family_journeys j
+    CROSS JOIN public.profiles p
     JOIN public.strava_connections sc ON sc.profile_id = p.id
     LEFT JOIN public.strava_activities a
            ON a.profile_id = p.id
-          AND a.activity_date >= ${journey.start_date}::date
+          AND a.activity_date >= j.start_date
           AND (a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
                OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike')
-    WHERE p.family_id = ${familyId}
-    GROUP BY p.id, p.full_name
+    WHERE j.family_id = ${familyId}
+      AND p.family_id = ${familyId}
+    GROUP BY j.id, p.id, p.full_name
     ORDER BY meters DESC, p.full_name
   `;
-  return { journey, shares };
+  return journeys.map((j) => ({ ...j, shares: shares.filter((s) => s.journey_id === j.id) }));
+}
+
+// The Journey page's "how far we've come" numbers: the family's Strava distance (run, ride,
+// walk, and hike) and feet climbed (every activity), since a date. since = NULL means all time
+// (everything imported: the past-year import goes back 12 months).
+export type FamilyDistance = { meters: number; climb_m: number; activities: number; first_day: string | null };
+
+export async function getFamilyDistance(familyId: string, since: string | null): Promise<FamilyDistance> {
+  await connection();
+  const [row] = await sql<FamilyDistance[]>`
+    SELECT COALESCE(SUM(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+                                               OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike'), 0)::float8 AS meters,
+           COALESCE(SUM(a.elevation_gain_m), 0)::float8 AS climb_m,
+           COUNT(a.id)::int AS activities,
+           MIN(a.activity_date)::text AS first_day
+    FROM public.strava_activities a
+    JOIN public.profiles p ON p.id = a.profile_id
+    WHERE p.family_id = ${familyId}
+      AND (${since}::date IS NULL OR a.activity_date >= ${since}::date)
+  `;
+  return row;
 }
