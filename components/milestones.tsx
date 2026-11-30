@@ -18,7 +18,7 @@ const int = (n: number) => Math.round(n).toLocaleString("en-US");
 const times = (n: number) => (n >= 10 ? int(n) : n >= 1 ? n.toFixed(1) : n.toFixed(2));
 
 // Moves its children from the start of `path` to `to` (0..1) of the way along it, once.
-// loop = keep circling instead (the runner on the track).
+// loop = keep circling instead (the runner on the track, the airplane around the world).
 function Travel({
   path,
   to = 1,
@@ -276,7 +276,8 @@ export function Milestones({ meters, climbMeters }: { meters: number; climbMeter
           </g>
           <circle cx="160" cy="92" r="56" fill="none" stroke="#1c1b1a" strokeWidth="1.5" opacity="0.25" />
           <path d="M 280 100 A 120 40 0 0 1 40 100" fill="none" stroke="#6b665e" strokeWidth="1.5" strokeDasharray="2 6" strokeLinecap="round" />
-          <Travel path={ORBIT} to={around % 1 === 0 && around > 0 ? 1 : around % 1} rotate seconds={3.2}>
+          {/* The airplane never lands: it keeps circling. The number below is the real progress. */}
+          <Travel path={ORBIT} loop rotate seconds={9}>
             <Plane />
           </Travel>
         </Tile>
