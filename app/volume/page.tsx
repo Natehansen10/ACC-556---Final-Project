@@ -117,19 +117,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Volume">
-        Run, ride, swim, and walk distance, plus pickleball time, added up from Strava. Only people who connected Strava appear.
-      </PageHeader>
-
-      <SegmentedNav
-        label="Time range"
-        columns={RANGES.length}
-        items={RANGES.map((r) => ({
-          href: `/volume?range=${r.key}`,
-          label: r.label,
-          active: r.key === range.key,
-        }))}
-      />
+      <PageHeader title="Volume" />
 
       {!stravaConfigured() ? (
         <EmptyState
@@ -138,48 +126,6 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
         />
       ) : (
         <>
-          {connected ? (
-            !hasHistory && (
-              <Card>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h2 className="font-semibold">Add your past year</h2>
-                    <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                      So far the app only has your Strava activities from this month. Import the past year to
-                      fill in the longer ranges. It doesn&apos;t change any check-ins.
-                    </p>
-                  </div>
-                  <ActionButton
-                    action={importMyStravaHistory}
-                    label="Import my past year"
-                    pendingLabel="Importing…"
-                    variant="primary"
-                    align="start"
-                  />
-                </div>
-              </Card>
-            )
-          ) : (
-            <Card>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="font-semibold">Add your volume</h2>
-                  <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                    Connect Strava and your run, ride, swim, and walk totals show here for the family. Your
-                    activities themselves stay private to you.
-                  </p>
-                </div>
-                {/* A plain link, not a form: the route redirects to strava.com. */}
-                <a
-                  href="/strava/connect"
-                  className="press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-strava px-4 text-sm font-semibold text-white hover:bg-strava-ink"
-                >
-                  Connect with Strava
-                </a>
-              </div>
-            </Card>
-          )}
-
           {/* The family's joint progress: the shared journey, then everyone's miles added up. */}
           {trip ? (
             <JourneyCard journey={trip.journey} shares={trip.shares} startLabel={formatDate(trip.journey.start_date)}>
@@ -225,6 +171,63 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
             )
           )}
           <TogetherCard rows={rows} title={range.title} />
+
+          {/* The range switcher sits under the family cards and right above the charts it drives. */}
+          <p className="text-sm text-muted text-pretty">
+            Run, ride, swim, and walk distance, plus pickleball time, added up from Strava. Only people who
+            connected Strava appear.
+          </p>
+          <SegmentedNav
+            label="Time range"
+            columns={RANGES.length}
+            items={RANGES.map((r) => ({
+              href: `/volume?range=${r.key}`,
+              label: r.label,
+              active: r.key === range.key,
+            }))}
+          />
+
+          {connected ? (
+            !hasHistory && (
+              <Card>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="font-semibold">Add your past year</h2>
+                    <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
+                      So far the app only has your Strava activities from this month. Import the past year to
+                      fill in the longer ranges. It doesn&apos;t change any check-ins.
+                    </p>
+                  </div>
+                  <ActionButton
+                    action={importMyStravaHistory}
+                    label="Import my past year"
+                    pendingLabel="Importing…"
+                    variant="primary"
+                    align="start"
+                  />
+                </div>
+              </Card>
+            )
+          ) : (
+            <Card>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-semibold">Add your volume</h2>
+                  <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
+                    Connect Strava and your run, ride, swim, and walk totals show here for the family. Your
+                    activities themselves stay private to you.
+                  </p>
+                </div>
+                {/* A plain link, not a form: the route redirects to strava.com. */}
+                <a
+                  href="/strava/connect"
+                  className="press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-strava px-4 text-sm font-semibold text-white hover:bg-strava-ink"
+                >
+                  Connect with Strava
+                </a>
+              </div>
+            </Card>
+          )}
 
           {/* On a laptop the chart card is wider than the page column: it grows to nearly the full
               window (32px of margin each side, at most 96rem) and stays centered. left-1/2 plus
