@@ -1,7 +1,15 @@
 import { importMyStravaHistory, syncEveryoneStrava } from "@/app/actions";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
 import { ActionButton } from "@/components/forms";
-import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, titleClass } from "@/components/ui";
+import {
+  Card,
+  ChevronIcon,
+  EmptyState,
+  PageHeader,
+  SegmentedNav,
+  summaryClass,
+  titleClass,
+} from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import {
   formatDate,
@@ -20,10 +28,42 @@ import { stravaConfigured } from "@/lib/strava";
 // labelEvery = which columns get a date under them (every one, every 2nd, ...).
 const RANGES = [
   { key: "7d", label: "Week", title: "Last 7 days", per: "day", step: "1 day", buckets: 7, labelEvery: 1 },
-  { key: "1m", label: "Month", title: "Last 30 days", per: "day", step: "1 day", buckets: 30, labelEvery: 10 },
-  { key: "3m", label: "3 mo", title: "Last 13 weeks", per: "week", step: "7 days", buckets: 13, labelEvery: 3 },
-  { key: "6m", label: "6 mo", title: "Last 26 weeks", per: "week", step: "7 days", buckets: 26, labelEvery: 6 },
-  { key: "1y", label: "Year", title: "Last 12 months", per: "month", step: "1 month", buckets: 12, labelEvery: 2 },
+  {
+    key: "1m",
+    label: "Month",
+    title: "Last 30 days",
+    per: "day",
+    step: "1 day",
+    buckets: 30,
+    labelEvery: 10,
+  },
+  {
+    key: "3m",
+    label: "3 mo",
+    title: "Last 13 weeks",
+    per: "week",
+    step: "7 days",
+    buckets: 13,
+    labelEvery: 3,
+  },
+  {
+    key: "6m",
+    label: "6 mo",
+    title: "Last 26 weeks",
+    per: "week",
+    step: "7 days",
+    buckets: 26,
+    labelEvery: 6,
+  },
+  {
+    key: "1y",
+    label: "Year",
+    title: "Last 12 months",
+    per: "month",
+    step: "1 month",
+    buckets: 12,
+    labelEvery: 2,
+  },
 ];
 
 // "Sync everyone" talks to Strava once per connected person, so give it up to a minute.
@@ -39,11 +79,7 @@ const SPORTS = [
 // Volume: how far each person ran, rode, swam, and walked, added up from their Strava activities.
 // Only people who connected Strava appear. The page shows totals only: never an activity's
 // name, date, or single distance (those stay private to their owner, on Today).
-export default async function VolumePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ range?: string }>;
-}) {
+export default async function VolumePage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const me = await requireMember();
   const params = await searchParams;
   const range = RANGES.find((r) => r.key === params.range) ?? RANGES[1];
@@ -104,8 +140,8 @@ export default async function VolumePage({
                   <div>
                     <h2 className="font-semibold">Add your past year</h2>
                     <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                      So far the app only has your Strava activities from this month. Import the past
-                      year to fill in the longer ranges. It doesn&apos;t change any check-ins.
+                      So far the app only has your Strava activities from this month. Import the past year to
+                      fill in the longer ranges. It doesn&apos;t change any check-ins.
                     </p>
                   </div>
                   <ActionButton
@@ -124,8 +160,8 @@ export default async function VolumePage({
                 <div>
                   <h2 className="font-semibold">Add your volume</h2>
                   <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                    Connect Strava and your run, ride, swim, and walk totals show here for the family.
-                    Your activities themselves stay private to you.
+                    Connect Strava and your run, ride, swim, and walk totals show here for the family. Your
+                    activities themselves stay private to you.
                   </p>
                 </div>
                 {/* A plain link, not a form: the route redirects to strava.com. */}
@@ -143,130 +179,161 @@ export default async function VolumePage({
               window (32px of margin each side, at most 96rem) and stays centered. left-1/2 plus
               -translate-x-1/2 is the usual way to center something wider than its parent. */}
           <div className="lg:relative lg:left-1/2 lg:w-[min(100vw-4rem,96rem)] lg:-translate-x-1/2">
-          <Card>
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h2 className={titleClass}>{range.title}</h2>
-                <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                  Distance per {range.per}. Each sport uses one scale for everyone, so the columns can be
-                  compared between people. Point at a column for its numbers.
-                  {connected && myFirstDay && ` Your Strava history here starts ${formatDate(myFirstDay)}.`}
-                </p>
-              </div>
-              {/* Family admin only: pull this month and the past year for everyone who connected. */}
-              {me.role === "admin" && people.length > 0 && (
-                <div className="shrink-0 sm:max-w-xs">
-                  <ActionButton
-                    action={syncEveryoneStrava}
-                    label="Sync everyone"
-                    pendingLabel="Syncing everyone…"
-                    showSuccess
-                    align="start"
-                  />
+            <Card>
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className={titleClass}>{range.title}</h2>
+                  <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
+                    Distance per {range.per}. Each sport uses one scale for everyone, so the columns can be
+                    compared between people. Point at a column for its numbers.
+                    {connected && myFirstDay && ` Your Strava history here starts ${formatDate(myFirstDay)}.`}
+                  </p>
                 </div>
-              )}
-            </div>
-
-            {people.length === 0 ? (
-              <EmptyState
-                title="No one has connected Strava yet"
-                description="Once someone connects Strava, their run, ride, swim, and walk distance shows here."
-              />
-            ) : (
-              <>
-                <ul className="flex flex-col divide-y divide-divider">
-                  {people.map((p) => (
-                    <li key={p.id} className="py-5 first:pt-0 last:pb-0">
-                      <h3 className="font-semibold break-words">
-                        {p.name}
-                        {p.id === me.id && <span className="font-normal text-muted"> (you)</span>}
-                      </h3>
-                      <div className="mt-3 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10">
-                        {SPORTS.map((s) => {
-                          const mine = p.rows.filter((r) => r.sport === s.key);
-                          const meters = mine.reduce((sum, r) => sum + r.meters, 0);
-                          const seconds = mine.reduce((sum, r) => sum + r.seconds, 0);
-                          const n = mine.reduce((sum, r) => sum + r.activities, 0);
-                          const top = topOf(s.key);
-                          const columns: VolumeColumn[] = mine.map((r) => ({
-                            key: String(r.bucket_no),
-                            tick: tick(range, r),
-                            period: period(r),
-                            value: units(s.key, r.meters),
-                            valueLabel: distance(s.key, r.meters),
-                            detail:
-                              r.activities === 0
-                                ? `no ${s.noun[1]}`
-                                : `${r.activities} ${s.noun[r.activities === 1 ? 0 : 1]}, ${hoursMinutes(r.seconds)}`,
-                          }));
-                          return (
-                            <section key={s.key} aria-label={`${p.name}, ${s.label}`}>
-                              <h4 className="text-sm font-medium text-muted">{s.label}</h4>
-                              <p className="text-2xl font-semibold tabular-nums">{distance(s.key, meters)}</p>
-                              <p className="mb-3 text-sm text-muted tabular-nums">
-                                {n} {s.noun[n === 1 ? 0 : 1]}
-                                {n > 0 && ` · ${hoursMinutes(seconds)}`}
-                              </p>
-                              <VolumeColumns
-                                columns={columns}
-                                top={top}
-                                labelEvery={range.labelEvery}
-                                topLabel={`${top.toLocaleString("en-US")} ${s.key === "Swim" ? "yd" : "mi"}`}
-                              />
-                            </section>
-                          );
-                        })}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-
-                <details className="mt-5 border-t border-divider pt-2">
-                  <summary className={summaryClass}>
-                    <ChevronIcon />
-                    Show the {tableRows.length} row{tableRows.length === 1 ? "" : "s"} as a table
-                  </summary>
-                  <div className="-mx-4 mt-2 overflow-x-auto sm:mx-0">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-divider text-left text-xs text-muted">
-                          <th scope="col" className="sticky left-0 bg-surface py-2 pr-4 pl-4 font-medium sm:pl-0">
-                            Person
-                          </th>
-                          <th scope="col" className="py-2 pr-4 font-medium">Sport</th>
-                          <th scope="col" className="py-2 pr-4 font-medium">Period</th>
-                          <th scope="col" className="py-2 pr-4 text-right font-medium">Activities</th>
-                          <th scope="col" className="py-2 pr-4 text-right font-medium">Distance</th>
-                          <th scope="col" className="py-2 pr-4 text-right font-medium">Moving time</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tableRows.map((r) => (
-                          <tr
-                            key={`${r.member_id}-${r.sport}-${r.bucket_no}`}
-                            className="border-b border-divider last:border-0"
-                          >
-                            <td className="sticky left-0 bg-surface py-2 pr-4 pl-4 whitespace-nowrap sm:pl-0">
-                              {r.full_name}
-                            </td>
-                            <td className="py-2 pr-4">{r.sport}</td>
-                            <td className="py-2 pr-4 whitespace-nowrap">{period(r)}</td>
-                            <td className="py-2 pr-4 text-right tabular-nums">{r.activities}</td>
-                            <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
-                              {distance(r.sport, r.meters)}
-                            </td>
-                            <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
-                              {hoursMinutes(r.seconds)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                {/* Family admin only: pull this month and the past year for everyone who connected. */}
+                {me.role === "admin" && people.length > 0 && (
+                  <div className="shrink-0 sm:max-w-xs">
+                    <ActionButton
+                      action={syncEveryoneStrava}
+                      label="Sync everyone"
+                      pendingLabel="Syncing everyone…"
+                      showSuccess
+                      align="start"
+                    />
                   </div>
-                </details>
-              </>
-            )}
-          </Card>
+                )}
+              </div>
+
+              {people.length === 0 ? (
+                <EmptyState
+                  title="No one has connected Strava yet"
+                  description="Once someone connects Strava, their run, ride, swim, and walk distance shows here."
+                />
+              ) : (
+                <>
+                  <ul className="flex flex-col divide-y divide-divider">
+                    {people.map((p) => {
+                      // Only the sports this person did in this range get a chart.
+                      const sports = SPORTS.filter((s) =>
+                        p.rows.some((r) => r.sport === s.key && r.activities > 0),
+                      );
+                      return (
+                        <li key={p.id} className="py-3 first:pt-0 last:pb-0">
+                          {/* Tap the name to fold a person away, tap again to bring them back.
+                          <details> is the browser's own show/hide: no JavaScript needed. */}
+                          <details open>
+                            <summary className={`${summaryClass} !text-base !font-semibold !text-foreground`}>
+                              <ChevronIcon />
+                              <h3 className="break-words">
+                                {p.name}
+                                {p.id === me.id && <span className="font-normal text-muted"> (you)</span>}
+                              </h3>
+                            </summary>
+                            {sports.length === 0 && (
+                              <p className="pb-2 text-sm text-muted">Nothing on Strava in this range.</p>
+                            )}
+                            <div className="mt-1 mb-2 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10">
+                              {sports.map((s) => {
+                                const mine = p.rows.filter((r) => r.sport === s.key);
+                                const meters = mine.reduce((sum, r) => sum + r.meters, 0);
+                                const seconds = mine.reduce((sum, r) => sum + r.seconds, 0);
+                                const n = mine.reduce((sum, r) => sum + r.activities, 0);
+                                const top = topOf(s.key);
+                                const columns: VolumeColumn[] = mine.map((r) => ({
+                                  key: String(r.bucket_no),
+                                  tick: tick(range, r),
+                                  period: period(r),
+                                  value: units(s.key, r.meters),
+                                  valueLabel: distance(s.key, r.meters),
+                                  detail:
+                                    r.activities === 0
+                                      ? `no ${s.noun[1]}`
+                                      : `${r.activities} ${s.noun[r.activities === 1 ? 0 : 1]}, ${hoursMinutes(r.seconds)}`,
+                                }));
+                                return (
+                                  <section key={s.key} aria-label={`${p.name}, ${s.label}`}>
+                                    <h4 className="text-sm font-medium text-muted">{s.label}</h4>
+                                    <p className="text-2xl font-semibold tabular-nums">
+                                      {distance(s.key, meters)}
+                                    </p>
+                                    <p className="mb-3 text-sm text-muted tabular-nums">
+                                      {n} {s.noun[n === 1 ? 0 : 1]}
+                                      {n > 0 && ` · ${hoursMinutes(seconds)}`}
+                                    </p>
+                                    <VolumeColumns
+                                      columns={columns}
+                                      top={top}
+                                      labelEvery={range.labelEvery}
+                                      topLabel={`${top.toLocaleString("en-US")} ${s.key === "Swim" ? "yd" : "mi"}`}
+                                    />
+                                  </section>
+                                );
+                              })}
+                            </div>
+                          </details>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  <details className="mt-5 border-t border-divider pt-2">
+                    <summary className={summaryClass}>
+                      <ChevronIcon />
+                      Show the {tableRows.length} row{tableRows.length === 1 ? "" : "s"} as a table
+                    </summary>
+                    <div className="-mx-4 mt-2 overflow-x-auto sm:mx-0">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-divider text-left text-xs text-muted">
+                            <th
+                              scope="col"
+                              className="sticky left-0 bg-surface py-2 pr-4 pl-4 font-medium sm:pl-0"
+                            >
+                              Person
+                            </th>
+                            <th scope="col" className="py-2 pr-4 font-medium">
+                              Sport
+                            </th>
+                            <th scope="col" className="py-2 pr-4 font-medium">
+                              Period
+                            </th>
+                            <th scope="col" className="py-2 pr-4 text-right font-medium">
+                              Activities
+                            </th>
+                            <th scope="col" className="py-2 pr-4 text-right font-medium">
+                              Distance
+                            </th>
+                            <th scope="col" className="py-2 pr-4 text-right font-medium">
+                              Moving time
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tableRows.map((r) => (
+                            <tr
+                              key={`${r.member_id}-${r.sport}-${r.bucket_no}`}
+                              className="border-b border-divider last:border-0"
+                            >
+                              <td className="sticky left-0 bg-surface py-2 pr-4 pl-4 whitespace-nowrap sm:pl-0">
+                                {r.full_name}
+                              </td>
+                              <td className="py-2 pr-4">{r.sport}</td>
+                              <td className="py-2 pr-4 whitespace-nowrap">{period(r)}</td>
+                              <td className="py-2 pr-4 text-right tabular-nums">{r.activities}</td>
+                              <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
+                                {distance(r.sport, r.meters)}
+                              </td>
+                              <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
+                                {hoursMinutes(r.seconds)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                </>
+              )}
+            </Card>
           </div>
         </>
       )}

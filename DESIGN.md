@@ -289,6 +289,8 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Columns: one per day (Week, Month), per week (3 mo, 6 mo), or per month (Year), oldest to newest, in the chart ochre. Each sport uses one scale for the whole family (the top value is labeled), so people can be compared by eye. Only some columns get a date label, so labels never touch.
 - Every column is focusable with the same charcoal tooltip as Trends: the distance, then the period, count, and time.
 - Runs and rides in miles, swims in yards. The rows are one tap away as a table, like Trends.
+- A sport a person did not do in the range gets no chart. Someone with nothing in the range shows one muted line.
+- Each person is a `<details>` that starts open: tapping the name (a 44px summary with the chevron) folds them away. It stays folded while switching ranges.
 - Totals only: never an activity's name or single distance.
 
 ### Sign-in page (front door)
