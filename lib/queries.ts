@@ -330,7 +330,7 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
 }
 
 // ------------------------------------------------------------
-// Volume: run, ride, swim, and walk totals from Strava
+// Volume: run, ride, swim, walk, and pickleball totals from Strava
 // ------------------------------------------------------------
 // One row per connected person, per sport, per time bucket (a day, a week, or a month).
 // Only TOTALS leave this query: no activity names or single distances.
@@ -343,10 +343,11 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
 //                              chart has a column for the weeks they rested too.
 //   LIKE '%' || sport        = 'Run' also counts TrailRun and VirtualRun, 'Ride' counts
 //                              VirtualRide and GravelRide (the same rule goals use).
+//   OR ... 'Hike'            = hikes are counted with walks.
 export type VolumeRow = {
   member_id: string;
   full_name: string;
-  sport: "Run" | "Ride" | "Swim" | "Walk";
+  sport: "Run" | "Ride" | "Swim" | "Walk" | "Pickleball";
   bucket_no: number; // 1 = the newest bucket
   first_day: string;
   last_day: string;
@@ -380,11 +381,12 @@ export async function getVolume(
            COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds
     FROM public.profiles p
     JOIN public.strava_connections sc ON sc.profile_id = p.id
-    CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3), ('Walk', 4)) AS s(sport, sort_order)
+    CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3), ('Walk', 4), ('Pickleball', 5))
+               AS s(sport, sort_order)
     CROSS JOIN buckets b
     LEFT JOIN public.strava_activities a
            ON a.profile_id = p.id
-          AND a.sport_type LIKE '%' || s.sport
+          AND (a.sport_type LIKE '%' || s.sport OR (s.sport = 'Walk' AND a.sport_type = 'Hike'))
           AND a.activity_date BETWEEN b.first_day AND b.last_day
     WHERE p.family_id = ${familyId}
     GROUP BY p.id, p.full_name, s.sport, s.sort_order, b.bucket_no, b.first_day, b.last_day

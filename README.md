@@ -18,7 +18,7 @@ ranked by completion rate, and award the month's prize to everyone who finished 
 | **Goals** (`/goals`) | Your goals first, then each family member's, with this month's progress. | Add a goal, pause and resume it, end it, or delete it. |
 | **Leaderboard** (`/leaderboard`) | The win condition: everyone ranked by completion rate for a month. | A family admin awards the prize once the month is over. |
 | **Trends** (`/trends`) | Four reports, each as a chart (hover, tap, or tab to a bar for its numbers) with the table of rows behind it: month over month, weekly, streaks, day of week. The month in progress shows "on pace / behind pace". | Pick a report and a person (or everyone). |
-| **Volume** (`/volume`) | Run, ride, swim, and walk distance over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. | "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
+| **Volume** (`/volume`) | Run, ride, swim, and walk (hikes included) distance, plus pickleball time, over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. | "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
 
 Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accounts.
 
