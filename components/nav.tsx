@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SlidingPill } from "./sliding-pill";
 
-// The five pages. A client component only because it reads the URL to mark the current tab.
+// The six pages. A client component only because it reads the URL to mark the current tab.
 const TABS = [
   { href: "/", label: "Today", icon: TodayIcon },
   { href: "/goals", label: "Goals", icon: GoalsIcon },
@@ -12,6 +12,7 @@ const TABS = [
   { href: "/leaderboard", label: "Leaderboard", short: "Leaders", icon: LeaderboardIcon },
   { href: "/trends", label: "Trends", icon: TrendsIcon },
   { href: "/volume", label: "Volume", icon: VolumeIcon },
+  { href: "/journey", label: "Journey", icon: JourneyIcon },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -26,7 +27,7 @@ export function TopNav() {
     <nav aria-label="Main" className="hidden sm:block">
       <div className="group/pill relative isolate">
         <SlidingPill watch={pathname} className="rounded-full bg-accent-800" />
-        <ul className="flex items-center gap-1">
+        <ul className="flex items-center gap-0.5 md:gap-1">
           {TABS.map((t) => {
             const active = isActive(pathname, t.href);
             return (
@@ -44,7 +45,15 @@ export function TopNav() {
                         : "text-muted group-hover:bg-accent-100 group-hover:text-foreground"
                     }`}
                   >
-                    {t.label}
+                    {/* Six links are a tight fit on a small tablet: use the short label there. */}
+                    {t.short ? (
+                      <>
+                        <span className="md:hidden">{t.short}</span>
+                        <span className="hidden md:inline">{t.label}</span>
+                      </>
+                    ) : (
+                      t.label
+                    )}
                   </span>
                 </Link>
               </li>
@@ -58,7 +67,7 @@ export function TopNav() {
 
 // Phone: a tab bar fixed to the bottom of the screen, where thumbs reach.
 // The current page is a charcoal pill with white icon and label. There is one pill for the
-// whole bar: it is one tab wide (a fifth of the bar) and slides to the current tab with a transform.
+// whole bar: it is one tab wide (a sixth of the bar) and slides to the current tab with a transform.
 // The tabs are equal widths, so no measuring is needed and it is in the right place on first paint.
 export function TabBar() {
   const pathname = usePathname();
@@ -74,14 +83,14 @@ export function TabBar() {
         <div className="relative isolate">
           <span
             aria-hidden
-            className={`pill-slide pointer-events-none absolute inset-y-0 left-0 -z-10 flex w-1/5 items-center px-1 ${
+            className={`pill-slide pointer-events-none absolute inset-y-0 left-0 -z-10 flex w-1/6 items-center px-0.5 ${
               index < 0 ? "opacity-0" : ""
             }`}
             style={{ transform: `translateX(${Math.max(index, 0) * 100}%)` }}
           >
             <span className="h-12 w-full rounded-full bg-accent-800" />
           </span>
-          <ul className="grid h-16 grid-cols-5">
+          <ul className="grid h-16 grid-cols-6">
             {TABS.map((t) => {
               const active = isActive(pathname, t.href);
               const Icon = t.icon;
@@ -90,7 +99,7 @@ export function TabBar() {
                   <Link
                     href={t.href}
                     aria-current={active ? "page" : undefined}
-                    className="press flex h-full items-center justify-center px-1 text-xs"
+                    className="press flex h-full items-center justify-center px-0.5 text-[0.6875rem]"
                   >
                     <span
                       className={`flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-200 ${
@@ -152,6 +161,16 @@ function LeaderboardIcon() {
       <path d="M6 20v-6h4v6" />
       <path d="M10 20V8h4v12" />
       <path d="M14 20v-9h4v9" />
+    </Svg>
+  );
+}
+// A globe: the family's journeys.
+function JourneyIcon() {
+  return (
+    <Svg>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17" />
+      <path d="M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5z" />
     </Svg>
   );
 }

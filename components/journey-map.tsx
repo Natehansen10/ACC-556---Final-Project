@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ActionState } from "@/app/actions";
-import { decodePolyline, milesBetween, type LatLng } from "@/lib/geo";
+import { decodePolyline, drawable, greatCircle, milesBetween, type LatLng } from "@/lib/geo";
 import { Alert, buttonClass, inputClass, secondaryButtonClass } from "./ui";
 
 // The family journey on a real map. Two parts:
@@ -16,22 +16,49 @@ import { Alert, buttonClass, inputClass, secondaryButtonClass } from "./ui";
 // services are called from the browser, none of which need a key:
 //   map pictures:  OpenStreetMap's own tiles (warmed a little in globals.css to sit on the oatmeal page)
 //   place search:  OpenStreetMap's Nominatim
-//   road distance: the OSRM demo router (driving roads). If it doesn't answer, the picker
-//                  falls back to the straight-line distance, so the form always works.
+//   road distance: the OSRM demo router (driving roads). With no road all the way (an ocean,
+//                  a pole) or no answer, the journey goes straight across the globe instead.
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const HEART = "#b05a48";
+type Place = { at: LatLng; label: string };
 
 function dot(color: string, size = 18) {
   return `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid #fffdf8;box-shadow:0 1px 4px rgb(28 27 26 / 0.35)"></span>`;
 }
+// The family's marker on a journey with no road (across an ocean or to a pole): a small boat.
+const BOAT = `<svg viewBox="0 0 36 32" width="36" height="32"><path d="M17 3 L17 20 L6 20 Z" fill="#fffdf8" stroke="#1c1b1a" stroke-width="1.5" stroke-linejoin="round"/><path d="M19 7 L19 20 L28 20 Z" fill="${HEART}" stroke="#1c1b1a" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 22 H33 L28 29 H8 Z" fill="#1c1b1a"/></svg>`;
+
+// Where the journeys start unless you move it, and a few places worth walking to.
+const PROVO: Place = { at: [40.2338, -111.6585], label: "Provo" };
+const SUGGESTED: { label: string; short: string; at: LatLng }[] = [
+  { label: "Hawaii", short: "Hawaii", at: [21.3069, -157.8583] },
+  { label: "Walt Disney World, Florida", short: "Disney World", at: [28.3772, -81.5707] },
+  { label: "New York City", short: "New York", at: [40.7128, -74.006] },
+  { label: "Antarctica", short: "Antarctica", at: [-77.8419, 166.6863] },
+  { label: "The North Pole", short: "the North Pole", at: [90, 0] },
+  { label: "Sydney, Australia", short: "Sydney", at: [-33.8688, 151.2093] },
+  { label: "Anchorage, Alaska", short: "Anchorage", at: [61.2181, -149.9003] },
+  { label: "Disneyland, California", short: "Disneyland", at: [33.8121, -117.919] },
+];
+
 const FLAG = `<svg viewBox="0 0 24 28" width="24" height="28"><line x1="4" y1="27" x2="4" y2="3" stroke="#1c1b1a" stroke-width="2.5" stroke-linecap="round"/><path d="M4 3 L21 8 L4 14 Z" fill="#1c1b1a" stroke="#fffdf8" stroke-width="1"/></svg>`;
 
 // ------------------------------------------------------------
 // Showing a saved journey
 // ------------------------------------------------------------
-export function JourneyMap({ line, done, arrived }: { line: LatLng[]; done: LatLng[]; arrived: boolean }) {
+export function JourneyMap({
+  line,
+  done,
+  arrived,
+  bySea,
+}: {
+  line: LatLng[];
+  done: LatLng[];
+  arrived: boolean;
+  bySea: boolean; // no road: the marker is a boat
+}) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,33 +67,39 @@ export function JourneyMap({ line, done, arrived }: { line: LatLng[]; done: LatL
     (async () => {
       const L = (await import("leaflet")).default;
       if (cancelled || !box.current) return;
-      // A quiet map: no scroll-wheel zoom, so scrolling the page never gets stuck on it.
-      map = L.map(box.current, { scrollWheelZoom: false, attributionControl: true, zoomControl: true });
+      const all = drawable(line);
+      const travelled = drawable(done);
+      // The mouse wheel zooms while the pointer is over the map. worldCopyJump keeps a line
+      // that crosses the Pacific in one piece.
+      map = L.map(box.current, { scrollWheelZoom: true, worldCopyJump: false, minZoom: 1 });
       L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map);
-      L.polyline(line, { color: "#6b665e", weight: 3, dashArray: "2 8", lineCap: "round" }).addTo(map);
-      L.polyline(done, { color: arrived ? "#4f6150" : HEART, weight: 5, lineCap: "round", lineJoin: "round" }).addTo(map);
-      L.marker(line[0], { icon: L.divIcon({ html: dot("#1c1b1a", 12), className: "", iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
-      L.marker(line[line.length - 1], { icon: L.divIcon({ html: FLAG, className: "", iconSize: [24, 28], iconAnchor: [4, 27] }), interactive: false }).addTo(map);
+      L.polyline(all, { color: "#6b665e", weight: 3, dashArray: "2 8", lineCap: "round" }).addTo(map);
+      L.polyline(travelled, { color: arrived ? "#4f6150" : HEART, weight: 5, lineCap: "round", lineJoin: "round" }).addTo(map);
+      L.marker(all[0], { icon: L.divIcon({ html: dot("#1c1b1a", 12), className: "", iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
+      L.marker(all[all.length - 1], { icon: L.divIcon({ html: FLAG, className: "", iconSize: [24, 28], iconAnchor: [4, 27] }), interactive: false }).addTo(map);
       if (!arrived) {
-        L.marker(done[done.length - 1], {
-          icon: L.divIcon({ html: `<span class="journey-here">${dot(HEART, 20)}</span>`, className: "", iconSize: [26, 26], iconAnchor: [13, 13] }),
+        const here = travelled[travelled.length - 1];
+        L.marker(here, {
+          icon: bySea
+            ? L.divIcon({ html: `<span class="journey-boat">${BOAT}</span>`, className: "", iconSize: [36, 32], iconAnchor: [18, 26] })
+            : L.divIcon({ html: `<span class="journey-here">${dot(HEART, 20)}</span>`, className: "", iconSize: [26, 26], iconAnchor: [13, 13] }),
           interactive: false,
           zIndexOffset: 1000,
         }).addTo(map);
       }
-      map.fitBounds(L.latLngBounds(line), { padding: [28, 28] });
+      map.fitBounds(L.latLngBounds(all), { padding: [28, 28] });
     })();
     return () => {
       cancelled = true;
       map?.remove();
     };
-  }, [line, done, arrived]);
+  }, [line, done, arrived, bySea]);
 
   return (
     <div
       ref={box}
       role="img"
-      aria-label="Map of the family journey, with the road travelled so far"
+      aria-label="Map of the family journey, with the part travelled so far"
       className="isolate h-64 w-full overflow-hidden rounded-xl border border-divider bg-accent-100 sm:h-80"
     />
   );
@@ -75,7 +108,6 @@ export function JourneyMap({ line, done, arrived }: { line: LatLng[]; done: LatL
 // ------------------------------------------------------------
 // Picking a new journey
 // ------------------------------------------------------------
-type Place = { at: LatLng; label: string };
 type Route = { miles: number; kind: "road" | "straight"; polyline: string; line: LatLng[] };
 type FormAction = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -105,24 +137,37 @@ async function findPlace(query: string): Promise<Place | null> {
   return { at: [Number(hit.lat), Number(hit.lon)], label: hit.name || hit.display_name.split(",")[0] };
 }
 
-// Road miles from the OSRM demo router, or the straight-line distance when it can't help.
+// Road miles from the OSRM demo router when there is a road all the way. When there isn't
+// (an ocean in between, a pole, or the router is down), the journey goes "as the crow flies":
+// the shortest line over the globe, drawn as a curve.
+// The router quietly moves each end to the nearest road it knows. If it had to move an end more
+// than 5 km, or its road comes out shorter than the straight line, its answer is for somewhere
+// else, so it is ignored.
 async function routeBetween(a: LatLng, b: LatLng, signal: AbortSignal): Promise<Route> {
-  const straight: Route = { miles: milesBetween(a, b), kind: "straight", polyline: "", line: [a, b] };
+  const direct: Route = { miles: milesBetween(a, b), kind: "straight", polyline: "", line: greatCircle(a, b) };
+  if (Math.abs(b[0]) > 84 || Math.abs(a[0]) > 84) return direct; // no roads at the poles
   try {
     const timeout = AbortSignal.timeout(6000);
     const res = await fetch(
       `https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=simplified&geometries=polyline`,
       { signal: AbortSignal.any([signal, timeout]) },
     );
-    if (!res.ok) return straight;
-    const j = (await res.json()) as { code: string; routes?: { distance: number; geometry: string }[] };
+    if (!res.ok) return direct;
+    const j = (await res.json()) as {
+      code: string;
+      routes?: { distance: number; geometry: string }[];
+      waypoints?: { distance: number }[];
+    };
     const r = j.routes?.[0];
-    if (j.code !== "Ok" || !r) return straight;
+    if (j.code !== "Ok" || !r) return direct;
+    if ((j.waypoints ?? []).some((w) => w.distance > 5000)) return direct;
+    const miles = r.distance / 1609.344;
+    if (miles < direct.miles * 0.98) return direct;
     const line = decodePolyline(r.geometry);
-    if (line.length < 2) return straight;
-    return { miles: r.distance / 1609.344, kind: "road", polyline: r.geometry, line };
+    if (line.length < 2) return direct;
+    return { miles, kind: "road", polyline: r.geometry, line };
   } catch {
-    return straight;
+    return direct;
   }
 }
 
@@ -133,11 +178,12 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
     if (result?.ok) clear();
     return result;
   }, null);
-  const [start, setStart] = useState<Place | null>(null);
+  const [start, setStart] = useState<Place | null>(PROVO);
   const [end, setEnd] = useState<Place | null>(null);
   const [route, setRoute] = useState<Route | null>(null);
   const [working, setWorking] = useState(false);
   const [search, setSearch] = useState({ start: "", end: "" });
+  const [pick, setPick] = useState(""); // the chosen suggestion's label, "other", or "" for none yet
   const [searchError, setSearchError] = useState("");
   // What the form will save. They follow the map until you type in them yourself.
   const [title, setTitle] = useState("");
@@ -173,13 +219,17 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
       const L = (await import("leaflet")).default;
       if (cancelled || !box.current || map.current) return;
       leaflet.current = L;
-      const m = L.map(box.current, { scrollWheelZoom: false }).setView([39.5, -98.35], 4);
+      // Opens on Provo. The mouse wheel zooms while the pointer is over the map.
+      const m = L.map(box.current, { scrollWheelZoom: true, minZoom: 1 }).setView(PROVO.at, 6);
       L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(m);
       layers.current = L.layerGroup().addTo(m);
-      // First tap sets the start, every tap after that sets (or moves) the destination.
+      // A tap sets (or moves) the destination. With no start it sets the start first.
       m.on("click", (e) => {
-        const at: LatLng = [Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5))];
-        place(latest.current.start ? "end" : "start", at);
+        const w = e.latlng.wrap(); // a tap on a repeated copy of the world is still a real longitude
+        const at: LatLng = [Number(w.lat.toFixed(5)), Number(w.lng.toFixed(5))];
+        const which = latest.current.start ? "end" : "start";
+        if (which === "end") setPick("other");
+        place(which, at);
       });
       map.current = m;
       setReady(true);
@@ -226,21 +276,22 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
     if (!ready || !L || !m || !g) return;
     g.clearLayers();
     const drag = (which: "start" | "end") => (e: { target: Marker }) => {
-      const p = e.target.getLatLng();
+      const p = e.target.getLatLng().wrap();
+      if (which === "end") setPick("other");
       place(which, [Number(p.lat.toFixed(5)), Number(p.lng.toFixed(5))]);
     };
     if (start) {
-      L.marker(start.at, { draggable: true, title: "Start (drag to move)", icon: L.divIcon({ html: dot("#1c1b1a", 20), className: "", iconSize: [26, 26], iconAnchor: [13, 13] }) })
+      L.marker(drawable([start.at])[0], { draggable: true, title: "Start (drag to move)", icon: L.divIcon({ html: dot("#1c1b1a", 20), className: "", iconSize: [26, 26], iconAnchor: [13, 13] }) })
         .on("dragend", drag("start"))
         .addTo(g);
     }
     if (end) {
-      L.marker(end.at, { draggable: true, title: "Destination (drag to move)", icon: L.divIcon({ html: dot(HEART, 20), className: "", iconSize: [26, 26], iconAnchor: [13, 13] }) })
+      L.marker(drawable([end.at])[0], { draggable: true, title: "Destination (drag to move)", icon: L.divIcon({ html: dot(HEART, 20), className: "", iconSize: [26, 26], iconAnchor: [13, 13] }) })
         .on("dragend", drag("end"))
         .addTo(g);
     }
     if (start && end) {
-      const line = route && route.line.length >= 2 ? route.line : [start.at, end.at];
+      const line = drawable(route && route.line.length >= 2 ? route.line : greatCircle(start.at, end.at));
       L.polyline(line, { color: HEART, weight: 4, lineCap: "round", lineJoin: "round", dashArray: route?.kind === "road" ? undefined : "2 8" }).addTo(g);
       m.fitBounds(L.latLngBounds(line), { padding: [36, 36] });
     } else if (start) {
@@ -257,33 +308,44 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
       const hit = await findPlace(q);
       if (!hit) setSearchError(`Couldn't find "${q}". Try a city and state, or tap the map.`);
       else place(which, [Number(hit.at[0].toFixed(5)), Number(hit.at[1].toFixed(5))], hit.label);
+      if (hit && which === "end") setPick("other");
     } catch {
       setSearchError("Search isn't answering right now. Tap the map instead.");
     }
   }
 
   function clear() {
-    setStart(null);
+    setStart(PROVO);
     setEnd(null);
     setRoute(null);
+    setPick("");
     setSearch({ start: "", end: "" });
     typed.current = { title: false, miles: false };
     setTitle("");
     setMiles("");
-    map.current?.setView([39.5, -98.35], 4);
+    map.current?.setView(PROVO.at, 6);
   }
 
   const hint = !start
     ? "Tap the map where you start, or search for it."
     : !end
-      ? "Now tap where you're going."
+      ? "Pick where you're going from the list, or tap the map."
       : working
-        ? "Measuring the road…"
+        ? "Measuring…"
         : route
           ? route.kind === "road"
             ? `${Math.round(route.miles).toLocaleString("en-US")} miles by road. Drag either dot to adjust.`
-            : `${Math.round(route.miles).toLocaleString("en-US")} miles in a straight line (no road route found). Drag either dot to adjust.`
+            : `${Math.round(route.miles).toLocaleString("en-US")} miles as the crow flies (no road all the way, so it goes straight across). Drag either dot to adjust.`
           : "";
+
+  function choose(value: string) {
+    setPick(value);
+    const hit = SUGGESTED.find((d) => d.label === value);
+    if (hit) {
+      typed.current = { title: false, miles: false };
+      place("end", hit.at, hit.short);
+    }
+  }
 
   const searchBox = (which: "start" | "end", label: string, placeholder: string) => (
     <label className="grid gap-1.5 text-sm">
@@ -312,14 +374,33 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        {searchBox("start", "From", "e.g. Provo, Utah")}
-        {searchBox("end", "To", "e.g. San Diego, California")}
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">To</span>
+          <select value={pick} onChange={(e) => choose(e.target.value)} className={inputClass}>
+            <option value="" disabled>
+              Pick a destination
+            </option>
+            {SUGGESTED.map((d) => (
+              <option key={d.label} value={d.label}>
+                {d.label}
+              </option>
+            ))}
+            <option value="other">Somewhere else…</option>
+          </select>
+        </label>
+        {pick === "other" && searchBox("end", "Search for a place", "e.g. Paris, France")}
       </div>
+      <details>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent-700 select-none hover:text-accent-900">
+          Starting from {start?.label ?? "…"}. Change
+        </summary>
+        <div className="mt-1 sm:max-w-md">{searchBox("start", "From", "e.g. Provo, Utah")}</div>
+      </details>
       {searchError && <Alert ok={false}>{searchError}</Alert>}
 
       <div
         ref={box}
-        aria-label="Map. Tap to set the start, then the destination."
+        aria-label="Map. Tap to set the destination."
         className="isolate h-72 w-full overflow-hidden rounded-xl border border-divider bg-accent-100 sm:h-96"
       />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -354,7 +435,7 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
               typed.current.title = true;
               setTitle(e.target.value);
             }}
-            placeholder="e.g. Provo to San Diego"
+            placeholder="e.g. Provo to Hawaii"
             className={inputClass}
           />
         </label>
@@ -382,7 +463,7 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
           <input type="date" name="start_date" required max={today} defaultValue={today} className={inputClass} />
         </label>
         <button type="submit" disabled={pending || working} className={buttonClass}>
-          {pending ? "Saving…" : "Start journey"}
+          {pending ? "Saving…" : "Add journey"}
         </button>
       </div>
       {state && <Alert ok={state.ok}>{state.message}</Alert>}

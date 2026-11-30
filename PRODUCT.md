@@ -30,7 +30,7 @@ A private board for one family, built around one person's recovery. Not a fitnes
 
 ## Capabilities and Constraints
 
-- Screens: Sign in, Today (with the family pulse and cheers), Goals, Leaderboard, Trends, Volume (with the family journey), a page per person, a page per month (with the prize reveal), Setup (signed in but not yet added to the family).
+- Screens: Sign in, Today (with the family pulse and cheers), Goals, Leaderboard, Trends, Volume, Journey (maps and distance pictures), a page per person, a page per month (with the prize reveal), Setup (signed in but not yet added to the family).
 - No sign-up. Accounts are created by the admin (Nate).
 - Goal frequency can't be edited; end the goal and add a new one. A goal can be paused and resumed (check-ins kept), ended (history kept), or deleted (check-ins removed).
 - Stack: Next.js 16 App Router, React Server Components, Server Actions, Tailwind v4, raw SQL via `postgres`. No chart library, component kit, or animation library: charts are plain HTML/CSS on purpose so they are explainable.

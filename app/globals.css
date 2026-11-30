@@ -236,6 +236,63 @@ summary::-webkit-details-marker {
 .leaflet-tile-pane {
   filter: saturate(0.55) sepia(0.22) brightness(1.03);
 }
+/* Journey pictures: the animals bob as they walk, the rocket's flame flickers, stars twinkle. */
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+.bob {
+  animation: bob 520ms ease-in-out infinite;
+}
+@keyframes flame {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(0.6);
+    opacity: 0.75;
+  }
+}
+.flame {
+  transform-origin: -11px 0;
+  animation: flame 240ms ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.twinkle {
+  animation: twinkle 3200ms ease-in-out infinite;
+}
+
+/* The boat on an ocean journey rocks gently. */
+@keyframes boat-rock {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-1.5px);
+  }
+}
+.journey-boat {
+  display: block;
+  transform-origin: 50% 85%;
+  animation: boat-rock 2600ms ease-in-out infinite;
+  filter: drop-shadow(0 1px 2px rgb(28 27 26 / 0.35));
+}
 /* Leaflet's own controls, in the app's type and shapes. */
 .leaflet-container {
   font-family: var(--font-sans);
@@ -325,6 +382,12 @@ summary::-webkit-details-marker {
   }
   .journey-here::before {
     display: none;
+  }
+  .bob,
+  .flame,
+  .twinkle,
+  .journey-boat {
+    animation: none;
   }
   .pulse-ping,
   .burst,
