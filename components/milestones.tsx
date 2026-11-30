@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { howLong } from "@/lib/format";
+import { EggSvg } from "./egg";
 import { StillForReducedMotion } from "./smil";
 
 // "How far we've come": the family's Strava distance and climbing, turned into six pictures.
@@ -76,30 +77,30 @@ function Tile({
   children: ReactNode;
 }) {
   // Focusable, so a tap (phones) or the Tab key shows the card that a mouse gets by hovering.
+  // The card covers the caption, not the picture, so the picture stays free to click:
+  // each one hides a small surprise (see EggSvg and the data-egg marks below).
   return (
     <li
       tabIndex={0}
       className="rise group relative flex flex-col overflow-hidden rounded-[28px] border border-divider bg-surface outline-offset-2"
     >
-      <div className={`relative ${dark ? "bg-accent-900" : "bg-accent-100"}`}>
-        <svg viewBox="0 0 320 180" className="block w-full" role="img" aria-label={`${label}: ${value} ${unit}. ${detail}`} data-smil>
-          {children}
-        </svg>
-        <div
-          role="tooltip"
-          className="pointer-events-none absolute inset-x-3 bottom-3 translate-y-2 rounded-2xl bg-accent-900/95 px-4 py-3 text-white opacity-0 shadow-[0_4px_12px_rgb(28_27_26/0.18)] transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus:translate-y-0 group-focus:opacity-100"
-        >
-          <p className="font-display text-lg leading-6 text-balance">{eta.headline}</p>
-          <p className="mt-0.5 text-xs text-white/75 text-pretty tabular-nums">{eta.note}</p>
-        </div>
+      <div className={dark ? "bg-accent-900" : "bg-accent-100"}>
+        <EggSvg label={`${label}: ${value} ${unit}. ${detail}`}>{children}</EggSvg>
       </div>
-      <div className="flex flex-1 flex-col px-4 py-3.5">
+      <div className="relative flex flex-1 flex-col px-4 py-3.5">
         <p className="text-sm text-muted">{label}</p>
         <p className="mt-0.5">
           <span className="font-display text-[2rem] leading-9 tabular-nums">{value}</span>
           <span className="ml-1.5 text-sm text-muted">{unit}</span>
         </p>
         <p className="mt-1 text-sm text-muted text-pretty tabular-nums">{detail}</p>
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute inset-1.5 flex translate-y-2 flex-col justify-center rounded-[22px] bg-accent-900 px-4 py-2 text-white opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus:translate-y-0 group-focus:opacity-100"
+        >
+          <p className="font-display text-lg leading-6 text-balance">{eta.headline}</p>
+          <p className="mt-0.5 text-xs text-white/75 text-pretty tabular-nums">{eta.note}</p>
+        </div>
         {/* The same estimate in plain sight for screen readers. */}
         <p className="sr-only">
           {eta.headline} {eta.note}
@@ -109,11 +110,43 @@ function Tile({
   );
 }
 
+// A burst of dots (fireworks, confetti) for a surprise: hidden until the picture is clicked.
+function Sparks({ x, y, colors, n = 12 }: { x: number; y: number; colors: string[]; n?: number }) {
+  return (
+    <g className="egg-sparks" transform={`translate(${x} ${y})`}>
+      {Array.from({ length: n }, (_, i) => (
+        <circle
+          key={i}
+          r={2.2}
+          fill={colors[i % colors.length]}
+          style={{ "--a": `${(i * 360) / n}deg`, "--d": `${22 + (i % 3) * 9}px`, animationDelay: `${(i % 4) * 60}ms` } as React.CSSProperties}
+        />
+      ))}
+    </g>
+  );
+}
+
+// A little speech bubble that pops up for a surprise.
+function Bubble({ x, y, text, width = 54 }: { x: number; y: number; text: string; width?: number }) {
+  return (
+    <g className="egg-pop" transform={`translate(${x} ${y})`}>
+      <g>
+        <rect x={-width / 2} y={-22} width={width} height={20} rx={10} fill="#fffdf8" stroke="#1c1b1a" strokeWidth="1.2" />
+        <path d="M-4 -3 L0 4 L4 -3 Z" fill="#fffdf8" stroke="#1c1b1a" strokeWidth="1.2" strokeLinejoin="round" />
+        <rect x={-5} y={-5} width={10} height={3} fill="#fffdf8" />
+        <text x={0} y={-8} textAnchor="middle" fontSize="11" fontWeight="600" fill="#1c1b1a">
+          {text}
+        </text>
+      </g>
+    </g>
+  );
+}
+
 // ---- the travellers (each drawn around its own 0,0 so it sits on the path) ----
 
 function Bear() {
   return (
-    <g className="bob">
+    <g className="bob" data-egg>
       <ellipse cx="0" cy="-9" rx="11" ry="8.5" fill="#6b4510" />
       <circle cx="9" cy="-17" r="6.5" fill="#6b4510" />
       <circle cx="5" cy="-22.5" r="2.4" fill="#6b4510" />
@@ -128,13 +161,16 @@ function Bear() {
   );
 }
 
+// The runner's arms and legs swing from the shoulder and the hip (CSS, see .limb-a / .limb-b).
 function Runner() {
   return (
-    <g stroke="#1c1b1a" strokeWidth="2.4" strokeLinecap="round" fill="none">
-      <circle cx="2" cy="-21" r="3.6" fill="#b05a48" stroke="none" />
-      <path d="M1 -17 L-1 -9" />
-      <path d="M0 -15 L6 -12 M0 -15 L-6 -13" />
-      <path d="M-1 -9 L5 -5 L4 0 M-1 -9 L-6 -4 L-10 -5" />
+    <g data-egg stroke="#1c1b1a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <circle cx="1" cy="-22" r="3.6" fill="#b05a48" stroke="none" />
+      <path d="M0 -18 L-1 -9" />
+      <path className="limb-a" style={{ transformOrigin: "0px -16px" }} d="M0 -16 L4 -12 L7 -14" />
+      <path className="limb-b" style={{ transformOrigin: "0px -16px" }} d="M0 -16 L-4 -12 L-7 -14" />
+      <path className="limb-b" style={{ transformOrigin: "-1px -9px" }} d="M-1 -9 L3 -4 L1 1" />
+      <path className="limb-a" style={{ transformOrigin: "-1px -9px" }} d="M-1 -9 L-3 -4 L-7 -1" />
     </g>
   );
 }
@@ -142,7 +178,7 @@ function Runner() {
 // An original cougar: no team's mascot.
 function Cougar({ flip = false }: { flip?: boolean }) {
   return (
-    <g transform={flip ? "scale(-1 1)" : undefined}>
+    <g data-egg className="egg-hop" transform={flip ? "scale(-1 1)" : undefined}>
       <g className="bob">
         <path d="M-13 -11 C-22 -12 -24 -20 -19 -24" fill="none" stroke="#b8893f" strokeWidth="3" strokeLinecap="round" />
         <ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#cda766" />
@@ -159,9 +195,11 @@ function Cougar({ flip = false }: { flip?: boolean }) {
   );
 }
 
+// Drawn pointing right. .plane-turn (CSS) turns it to face left for the half of the loop where
+// it flies right to left, so it is never upside down.
 function Plane() {
   return (
-    <g>
+    <g className="plane-turn" data-egg>
       <path d="M-13 0 L9 0 C14 0 15 3 9 3.5 L-11 3.5 Z" fill="#fffdf8" stroke="#1c1b1a" strokeWidth="1.2" strokeLinejoin="round" />
       <path d="M-2 0.5 L-9 -9 L-5 -9 L5 0.5 Z M-2 3 L-9 12 L-5 12 L5 3 Z" fill="#b05a48" stroke="#1c1b1a" strokeWidth="1.2" strokeLinejoin="round" />
       <path d="M-13 0 L-16 -6 L-13 -6 L-9 0 Z" fill="#b05a48" stroke="#1c1b1a" strokeWidth="1.2" strokeLinejoin="round" />
@@ -171,7 +209,7 @@ function Plane() {
 
 function Boat() {
   return (
-    <g className="bob">
+    <g className="bob" data-egg>
       <path d="M0 -30 L0 -8 L-13 -8 Z" fill="#fffdf8" stroke="#1c1b1a" strokeWidth="1.3" strokeLinejoin="round" />
       <path d="M2.5 -25 L2.5 -8 L13 -8 Z" fill="#b05a48" stroke="#1c1b1a" strokeWidth="1.3" strokeLinejoin="round" />
       <path d="M-18 -6 H18 L12 3 H-12 Z" fill="#1c1b1a" />
@@ -179,9 +217,46 @@ function Boat() {
   );
 }
 
-function Rocket() {
+function Cow() {
   return (
     <g>
+      <ellipse cx="0" cy="0" rx="9" ry="5.5" fill="#fffdf8" />
+      <ellipse cx="-2" cy="-1" rx="3" ry="2.2" fill="#1c1b1a" />
+      <circle cx="9.5" cy="-3" r="3.6" fill="#fffdf8" />
+      <ellipse cx="11.5" cy="-1.5" rx="2" ry="1.5" fill="#e9b8b0" />
+      <path d="M7.5 -6 L6.5 -8.5 M11 -6.200 L12 -8.500" stroke="#fffdf8" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M-6 4 L-8 9 M-2 5 L-3 10 M3 5 L4 10 M6.500 4 L9 8.500" stroke="#fffdf8" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M-9 -1 Q-13 -3 -12 2" stroke="#fffdf8" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function Ufo() {
+  return (
+    <g>
+      <ellipse cx="0" cy="-4" rx="7" ry="6" fill="#dbe6ec" stroke="#1c1b1a" strokeWidth="1.2" />
+      <ellipse cx="0" cy="0" rx="15" ry="4.5" fill="#a8a5a0" stroke="#1c1b1a" strokeWidth="1.2" />
+      <circle cx="-8" cy="0.5" r="1.2" fill="#d9b23c" />
+      <circle cx="0" cy="1.5" r="1.2" fill="#d9b23c" />
+      <circle cx="8" cy="0.5" r="1.2" fill="#d9b23c" />
+    </g>
+  );
+}
+
+function Whale() {
+  return (
+    <g>
+      <path className="egg-spout" d="M4 -16 Q0 -28 -6 -24 M4 -16 Q8 -29 14 -24 M4 -16 L4 -27" fill="none" stroke="#fffdf8" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M-22 6 C-20 -10 6 -16 20 -4 C24 -8 30 -10 34 -8 C31 -4 30 0 27 4 C18 10 -8 12 -22 6 Z" fill="#4a6fa5" />
+      <circle cx="-12" cy="-2" r="1.5" fill="#fffdf8" />
+      <path d="M-20 4 Q-12 8 -4 6" fill="none" stroke="#dbe6ec" strokeWidth="1.2" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function Rocket() {
+  return (
+    <g data-egg>
       <path className="flame" d="M-11 0 L-22 -3.5 L-18 0 L-22 3.5 Z" fill="#e8a23d" />
       <path d="M-11 -5 L5 -5 C12 -5 16 -1.5 18 0 C16 1.5 12 5 5 5 L-11 5 Z" fill="#fffdf8" stroke="#fffdf8" strokeWidth="0.5" />
       <path d="M-11 -5 L-16 -10 L-6 -5 Z M-11 5 L-16 10 L-6 5 Z" fill="#b05a48" />
@@ -251,10 +326,16 @@ export function Milestones({
           <path d="M22 180 L196 34 L300 180 Z" fill="#a8a5a0" />
           <path d="M196 34 L170 66 L184 62 L194 74 L206 60 L220 68 Z" fill="#fffdf8" />
           <path d={SLOPE} fill="none" stroke="#fffdf8" strokeWidth="2" strokeDasharray="1 6" strokeLinecap="round" />
-          <g transform="translate(196 34)">
+          {/* Surprise: click the flag (or the bear) for fireworks over the summit. */}
+          <Sparks x={150} y={34} colors={["#d9b23c", "#b05a48", "#fffdf8"]} />
+          <Sparks x={244} y={26} colors={["#b05a48", "#4f6150", "#d9b23c"]} />
+          <Sparks x={196} y={4} colors={["#fffdf8", "#d9b23c", "#b05a48"]} n={14} />
+          <g transform="translate(196 34)" data-egg>
+            <rect x="-10" y="-24" width="30" height="28" fill="transparent" />
             <line x1="0" y1="0" x2="0" y2="-18" stroke="#1c1b1a" strokeWidth="1.8" strokeLinecap="round" />
-            <path d="M0 -18 L13 -14 L0 -9 Z" fill="#b05a48" />
+            <path className="egg-wave" d="M0 -18 L13 -14 L0 -9 Z" fill="#b05a48" />
           </g>
+          <Bubble x={236} y={62} text="Summit!" width={62} />
           <Travel path={SLOPE} to={summits >= 1 && summits % 1 < 0.02 ? 1 : summits % 1}>
             <Bear />
           </Travel>
@@ -275,7 +356,13 @@ export function Milestones({
           <path d={TRACK} fill="none" stroke="#b05a48" strokeWidth="26" />
           <path d={TRACK} fill="none" stroke="#fffdf8" strokeWidth="1.2" strokeDasharray="6 6" />
           <path d="M100 68 H220 A24 24 0 0 1 220 116 H100 A24 24 0 0 1 100 68 Z" fill="#c9d3b6" />
-          <line x1="160" y1="42" x2="160" y2="66" stroke="#fffdf8" strokeWidth="2.5" />
+          {/* Surprise: click the finish line (or the runner) for a personal record. */}
+          <g data-egg>
+            <rect x="150" y="38" width="20" height="32" fill="transparent" />
+            <line x1="160" y1="42" x2="160" y2="66" stroke="#fffdf8" strokeWidth="2.5" />
+          </g>
+          <Sparks x={160} y={54} colors={["#d9b23c", "#fffdf8", "#4f6150"]} n={14} />
+          <Bubble x={160} y={104} text="New record!" width={84} />
           <Travel path={TRACK} loop seconds={7}>
             <g transform="translate(0 6)">
               <Runner />
@@ -308,6 +395,8 @@ export function Milestones({
           <Travel path={ROAD} to={tripPart}>
             <Cougar flip={!heading} />
           </Travel>
+          {/* Surprise: click the cougar. */}
+          <Bubble x={44 + 232 * (heading ? tripPart : 1 - tripPart)} y={100} text="Rawr!" width={50} />
         </Tile>
 
         <Tile
@@ -327,7 +416,12 @@ export function Milestones({
           <circle cx="160" cy="92" r="56" fill="none" stroke="#1c1b1a" strokeWidth="1.5" opacity="0.25" />
           <path d="M 280 100 A 120 40 0 0 1 40 100" fill="none" stroke="#6b665e" strokeWidth="1.5" strokeDasharray="2 6" strokeLinecap="round" />
           {/* The airplane never lands: it keeps circling. The number below is the real progress. */}
-          <Travel path={ORBIT} loop rotate seconds={9}>
+          {/* Surprise: click the globe (or the airplane) and someone else flies by. */}
+          <circle cx="160" cy="92" r="56" fill="transparent" data-egg />
+          <g className="egg-flyby">
+            <Ufo />
+          </g>
+          <Travel path={ORBIT} loop seconds={9}>
             <Plane />
           </Travel>
         </Tile>
@@ -346,6 +440,13 @@ export function Milestones({
           <path d="M0 140 Q 20 133 40 140 T 80 140 T 120 140 T 160 140 T 200 140 T 240 140 T 280 140 T 320 140 V180 H0 Z" fill="#7a9db9" />
           <text x="10" y="170" fontSize="11" fill="#fffdf8">New York</text>
           <text x="310" y="170" textAnchor="end" fontSize="11" fill="#fffdf8">London</text>
+          {/* Surprise: click the water (or the boat) and a whale comes up for air. */}
+          <rect x="60" y="126" width="200" height="54" fill="transparent" data-egg />
+          <g transform={`translate(${eastbound ? 96 : 224} 158)`}>
+            <g className="egg-rise">
+              <Whale />
+            </g>
+          </g>
           <Travel path={SEA} to={crossings % 1}>
             <g transform={eastbound ? undefined : "scale(-1 1)"}>
               <Boat />
@@ -371,7 +472,11 @@ export function Milestones({
           <path d={TO_MOON} fill="none" stroke="#fffdf8" strokeWidth="1.5" strokeDasharray="1 7" strokeLinecap="round" opacity="0.6" />
           <circle cx="34" cy="160" r="40" fill="#8fb0c9" />
           <path d="M14 136 C26 128 40 134 42 146 C44 158 30 160 24 170 C18 176 4 168 4 156 C4 148 8 140 14 136 Z" fill="#c9d3b6" />
-          <circle cx="276" cy="44" r="22" fill="#e6dfd3" />
+          {/* Surprise: click the Moon (or the rocket). */}
+          <g className="egg-over-moon">
+            <Cow />
+          </g>
+          <circle cx="276" cy="44" r="22" fill="#e6dfd3" data-egg />
           <circle cx="268" cy="38" r="4.5" fill="#cfc9bf" />
           <circle cx="282" cy="52" r="3.2" fill="#cfc9bf" />
           <circle cx="284" cy="36" r="2.2" fill="#cfc9bf" />

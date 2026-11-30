@@ -277,6 +277,204 @@ summary::-webkit-details-marker {
   animation: twinkle 3200ms ease-in-out infinite;
 }
 
+/* The runner's arms and legs swing in opposite pairs. */
+@keyframes limb-a {
+  0%,
+  100% {
+    transform: rotate(38deg);
+  }
+  50% {
+    transform: rotate(-38deg);
+  }
+}
+.limb-a {
+  animation: limb-a 420ms ease-in-out infinite;
+}
+.limb-b {
+  animation: limb-a 420ms ease-in-out infinite reverse;
+}
+
+/* The airplane circles in 9 seconds (the SVG moves it). For the first half it flies left to
+   right across the far side of the globe, a little smaller; for the second half it comes back
+   right to left across the near side, so it is turned to face left. Never upside down. */
+@keyframes plane-turn {
+  0%,
+  49.9% {
+    transform: scale(0.8, 0.8);
+  }
+  50%,
+  100% {
+    transform: scale(-1, 1);
+  }
+}
+.plane-turn {
+  animation: plane-turn 9s linear infinite;
+}
+
+/* Journey surprises. Each picture hides one; clicking the right spot adds .egg-on to the
+   picture for about three seconds (components/egg.tsx). Everything here is invisible until then. */
+.egg [data-egg] {
+  cursor: pointer;
+}
+.egg-sparks circle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.egg-on .egg-sparks circle {
+  animation: burst 1100ms var(--ease-out-expo) both;
+}
+.egg-on .egg-sparks:nth-of-type(2) circle {
+  animation-delay: 350ms;
+}
+.egg-pop > g {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+@keyframes egg-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.egg-on .egg-pop > g {
+  animation: egg-pop 2800ms var(--ease-spring) both;
+}
+@keyframes egg-wave {
+  0%,
+  100% {
+    transform: skewY(0);
+  }
+  25% {
+    transform: skewY(-14deg);
+  }
+  75% {
+    transform: skewY(14deg);
+  }
+}
+.egg-on .egg-wave {
+  animation: egg-wave 360ms ease-in-out 6;
+}
+@keyframes egg-hop {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -16px;
+  }
+  60% {
+    translate: 0 0;
+  }
+  78% {
+    translate: 0 -7px;
+  }
+}
+.egg-on .egg-hop {
+  animation: egg-hop 900ms var(--ease-out-expo);
+}
+/* A visitor crosses the sky, wobbling. */
+.egg-flyby {
+  opacity: 0;
+}
+@keyframes egg-flyby {
+  0% {
+    opacity: 1;
+    transform: translate(-30px, 44px) rotate(-8deg);
+  }
+  25% {
+    transform: translate(70px, 26px) rotate(8deg);
+  }
+  50% {
+    transform: translate(160px, 18px) rotate(-8deg);
+  }
+  75% {
+    transform: translate(250px, 30px) rotate(8deg);
+  }
+  99% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(350px, 12px) rotate(-8deg);
+  }
+}
+.egg-on .egg-flyby {
+  animation: egg-flyby 3000ms linear both;
+}
+/* The whale comes up, spouts, and goes back under. */
+.egg-rise {
+  opacity: 0;
+}
+@keyframes egg-rise {
+  0% {
+    opacity: 1;
+    transform: translateY(34px);
+  }
+  22%,
+  78% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(36px);
+  }
+}
+.egg-on .egg-rise {
+  animation: egg-rise 3000ms ease-in-out both;
+}
+.egg-spout {
+  opacity: 0;
+}
+@keyframes egg-spout {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+}
+.egg-on .egg-spout {
+  animation: egg-spout 2000ms ease-in-out 500ms both;
+}
+/* The cow jumps over the Moon. */
+.egg-over-moon {
+  opacity: 0;
+}
+@keyframes egg-over-moon {
+  0% {
+    opacity: 1;
+    transform: translate(222px, 96px) rotate(-50deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(276px, 8px) rotate(0deg);
+  }
+  99% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(326px, 96px) rotate(50deg);
+  }
+}
+.egg-on .egg-over-moon {
+  animation: egg-over-moon 2400ms cubic-bezier(0.3, 0, 0.7, 1) both;
+}
+
 /* The boat on an ocean journey rocks gently. */
 @keyframes boat-rock {
   0%,
@@ -422,6 +620,84 @@ summary::-webkit-details-marker {
   animation: crown 600ms var(--ease-spring) 1900ms both;
 }
 
+/* Trends. (The monthly lines reuse .pulse-draw.) Bubbles and chain links pop in. Weekday columns grow up from the floor. Flames flicker. */
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+.bubble-in {
+  animation: bubble-in 480ms var(--ease-spring) both;
+}
+@keyframes tower {
+  from {
+    transform: scaleY(0);
+  }
+}
+.tower {
+  transform-origin: bottom;
+  animation: tower 800ms var(--ease-out-expo) both;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-2deg);
+  }
+  50% {
+    transform: scale(1.12) rotate(3deg);
+  }
+}
+.flicker {
+  transform-origin: bottom center;
+  animation: flicker 900ms ease-in-out infinite;
+}
+
+/* Goal rings draw themselves around when the page opens (--c is the ring's full length). */
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--c);
+  }
+}
+.ring-draw {
+  animation: ring-draw 1100ms var(--ease-out-expo) both;
+}
+
+/* Cheering: the heart swells past its size and settles, bigger than the check-in pop. */
+@keyframes heart-pop {
+  0% {
+    transform: scale(0.3);
+  }
+  45% {
+    transform: scale(1.55);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.heart-pop {
+  animation: heart-pop 560ms var(--ease-out-expo);
+}
+
+/* The race (Leaderboard): each lane is a "container", so 1cqw is 1% of the lane's width.
+   The runner starts at the left and runs to --p percent of the way along. */
+.race-lane {
+  container-type: inline-size;
+}
+@keyframes race-run {
+  from {
+    transform: translateX(19px);
+  }
+}
+.race-runner {
+  /* Clamped so the circle stays inside the lane at both ends. */
+  transform: translateX(clamp(19px, calc(var(--p) * 1cqw), calc(100cqw - 19px)));
+  animation: race-run 1500ms var(--ease-out-expo) both;
+}
+
 /* The prize reveal: each line slides up into place, its bar fills, and the winners get confetti. */
 @keyframes reveal-in {
   from {
@@ -446,6 +722,12 @@ summary::-webkit-details-marker {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bubble-in,
+  .tower,
+  .flicker,
+  .ring-draw,
+  .heart-pop,
+  .race-runner,
   .podium-block,
   .podium-step,
   .spotlight,
@@ -466,6 +748,15 @@ summary::-webkit-details-marker {
   .journey-here::before {
     display: none;
   }
+  /* The airplane still has to face the way it flies, so it only loses the size change. */
+  .plane-turn {
+    animation-timing-function: steps(1);
+  }
+  .egg-on [class^="egg-"],
+  .egg-on .egg-sparks circle,
+  .egg-on .egg-pop > g,
+  .limb-a,
+  .limb-b,
   .bob,
   .flame,
   .twinkle,

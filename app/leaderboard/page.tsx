@@ -2,6 +2,7 @@ import Link from "next/link";
 import { awardPrize } from "@/app/actions";
 import { ActionButton } from "@/components/forms";
 import { Podium } from "@/components/podium";
+import { Race } from "@/components/race";
 import {
   Card,
   CheckIcon,
@@ -147,69 +148,7 @@ export default async function LeaderboardPage({
           <div className="mb-6">
             <Podium key={month} rows={ranked} prizePct={PRIZE_PCT} inProgress={inProgress} />
           </div>
-          <h3 className="mb-3 font-semibold">Everyone</h3>
-          <ol className="flex flex-col divide-y divide-divider">
-            {ranked.map((r) => {
-              const goals = breakdown.filter((b) => b.user_id === r.id);
-              return (
-                <li key={r.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
-                        r.won
-                          ? "bg-success-600 text-white"
-                          : r.pct !== null && r.pct > PRIZE_PCT
-                            ? "bg-success-100 text-success-700"
-                            : "bg-accent-200 text-foreground"
-                      }`}
-                    >
-                      <span className="sr-only">Place </span>
-                      {r.place}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-                          <Link href={`/people/${r.id}`} className="break-words hover:underline">
-                            {r.full_name}
-                          </Link>
-                          {r.won && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2 py-0.5 text-xs font-semibold text-success-700">
-                              <CheckIcon className="h-3.5 w-3.5" />
-                              Prize winner
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-sm tabular-nums">
-                          <span className="font-semibold">{pct(r.pct)}</span>
-                          <span className="text-muted">
-                            {" "}
-                            · {r.checkins} of {r.target}
-                          </span>
-                        </span>
-                      </div>
-                      <div className="mt-2">
-                        <ProgressBar
-                          value={r.pct}
-                          pace={inProgress ? pace : undefined}
-                          label={`${r.full_name}, completion`}
-                        />
-                      </div>
-                      <ul className="mt-2 flex flex-col gap-0.5 text-sm text-muted">
-                        {goals.map((g) => (
-                          <li key={g.title} className="flex justify-between gap-3">
-                            <span className="min-w-0 break-words">{g.title}</span>
-                            <span className="shrink-0 tabular-nums">
-                              {g.checkins} of {g.target}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <Race rows={ranked} breakdown={breakdown} prizePct={PRIZE_PCT} pace={inProgress ? pace : undefined} />
           </>
         )}
 

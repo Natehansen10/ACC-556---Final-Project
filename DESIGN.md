@@ -216,7 +216,7 @@ Numbers stay `tabular-nums`. Long text uses `text-pretty`; explanatory paragraph
 
 ## Layout
 
-Phones and tablets: a single centered column, max width 56rem, 16px side gutter. Laptops (1024px and up): every page uses the whole window less a 32px margin each side, up to 96rem. Today and Goals put your goals on the left and the family on the right; Journey shows two maps across and three pictures across. Sign in and Setup stay narrow. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the five pages move into the header. Family lists are one card with dividers, never a card per person.
+Phones and tablets: a single centered column, max width 56rem, 16px side gutter. Laptops (1024px and up): every page uses the whole window less a 32px margin each side, up to 96rem. Today and Goals put your goals on the left and the family on the right; Journey shows two maps across and three pictures across. Sign in and Setup stay narrow. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the five pages move into the header. Each family member gets their own tile or card (Today, Goals, Volume), with their circle in their own color, so people are easy to tell apart.
 
 ## Elevation & Depth
 
@@ -240,6 +240,11 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Prize reveal | Full screen. Each place slides up, its bar fills and its percent counts up; the winners' panel lands with confetti. | 600 to 1400ms per step | `--ease-out-expo` |
 | Journey pictures | Each traveller (bear, runner, cougar, airplane, boat, rocket) moves along its path to where the family is, once, when the page or range changes. The runner keeps lapping and the airplane keeps circling. Animals bob, the flame flickers, stars twinkle, the map's car bounces and its boat rocks. Reduced motion jumps each picture to its last frame. | 2.8 to 3.4s travel | ease in-out |
 | Podium | On the Leaderboard everyone stands on a light stage: first in the middle, then alternating left and right. Places 1 to 5 step down in height; sixth and lower share one step. The blocks rise from the floor, people step up from the lowest place to the highest, and the crown lands on first. Stage lights sway slowly. Medal colors (gold #d9b23c, silver #a9adb4, bronze #c0814a) ring the top three only. On phones the top five stand in one row and the rest in a second. | 700ms each, staggered 140ms | `--ease-out-expo` |
+| Race | On the Leaderboard each person's circle runs along its lane to their rate. | 1500ms, staggered 70ms | `--ease-out-expo` |
+| Cheer burst | Tapping the heart: it swells and settles, and eight small hearts fly out. | 560ms pop, 900ms burst | `--ease-out-expo` |
+| Goal rings | Each ring draws itself around when Goals opens. | 1100ms | `--ease-out-expo` |
+| Trends | Monthly lines are revealed left to right; bubbles and chain links pop in; weekday columns grow from the floor; flames on live streaks flicker. | 480 to 1400ms | `--ease-out-expo`, `--ease-spring` |
+| Journey surprises | Each Journey picture hides one, started by clicking a landmark or the traveller: fireworks on Everest, a record on the track, a roar from the cougar, a visitor past the globe, a whale in the Atlantic, a cow over the Moon. About 3 seconds each. The runner's legs swing, and the airplane turns to face the way it flies. | about 3s | mixed |
 | Haptics | A short buzz on check-in, cheer, finishing the day, and each reveal step, on phones that support it (Android). | 8 to 60ms | n/a |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).

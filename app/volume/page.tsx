@@ -3,11 +3,13 @@ import { TogetherCard } from "@/components/together";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
 import { ActionButton } from "@/components/forms";
 import {
+  Avatar,
   Card,
   ChevronIcon,
   EmptyState,
   PageHeader,
   SegmentedNav,
+  personTint,
   summaryClass,
   titleClass,
 } from "@/components/ui";
@@ -214,20 +216,27 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                 />
               ) : (
                 <>
-                  <ul className="flex flex-col divide-y divide-divider">
+                  {/* One panel per person, each with their own circle and color, so it is clear
+                      where one person's charts end and the next person's begin. */}
+                  <ul className="flex flex-col gap-4">
                     {people.map((p) => {
                       // Only the sports this person did in this range get a chart.
                       const sports = SPORTS.filter((s) =>
                         p.rows.some((r) => r.sport === s.key && r.activities > 0),
                       );
                       return (
-                        <li key={p.id} className="py-3 first:pt-0 last:pb-0">
+                        <li
+                          key={p.id}
+                          className="rounded-[20px] border border-divider bg-background/60 px-3 py-2 sm:px-4"
+                          style={{ borderLeft: `6px solid ${personTint(p.id)[1]}` }}
+                        >
                           {/* Tap the name to fold a person away, tap again to bring them back.
                           <details> is the browser's own show/hide: no JavaScript needed. */}
                           <details open>
                             <summary className={`${summaryClass} !text-base !font-semibold !text-foreground`}>
                               <ChevronIcon />
-                              <h3 className="break-words">
+                              <Avatar id={p.id} name={p.name} size={36} />
+                              <h3 className="ml-1 break-words text-lg">
                                 {p.name}
                                 {p.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                               </h3>
