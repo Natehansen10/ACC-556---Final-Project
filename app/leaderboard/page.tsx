@@ -11,7 +11,7 @@ import {
   buttonClass,
   titleClass,
 } from "@/components/ui";
-import { formatMonth, formatShortMonth, pct } from "@/lib/format";
+import { PRIZE_PCT, formatMonth, formatNames, formatShortMonth, pct } from "@/lib/format";
 import { requireMember } from "@/lib/auth";
 import {
   getGoalBreakdown,
@@ -69,8 +69,8 @@ export default async function LeaderboardPage({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Leaderboard">
-        Everyone&apos;s check-ins against their monthly target. The highest completion rate wins the
-        month&apos;s prize, and ties share it.
+        Everyone&apos;s check-ins against their monthly target. Finish the month above {PRIZE_PCT}% and
+        you win the prize.
       </PageHeader>
 
       {months.length > 1 && (
@@ -90,7 +90,9 @@ export default async function LeaderboardPage({
             <h2 className={titleClass}>{formatMonth(month)}</h2>
             <p className="mt-1 text-sm text-muted text-pretty">
               {prize.awarded_at
-                ? `Prize awarded ${prize.awarded_at} to ${winners.join(" and ") || "no one"}.`
+                ? winners.length > 0
+                  ? `Prize awarded ${prize.awarded_at} to ${formatNames(winners)}.`
+                  : `Prize closed ${prize.awarded_at}. No one finished above ${PRIZE_PCT}%.`
                 : prize.month_has_ended
                   ? "This month is over and the prize hasn't been awarded yet."
                   : inProgress
@@ -141,7 +143,7 @@ export default async function LeaderboardPage({
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
                         r.won
                           ? "bg-success-600 text-white"
-                          : r.place === 1
+                          : r.pct !== null && r.pct > PRIZE_PCT
                             ? "bg-success-100 text-success-700"
                             : "bg-accent-200 text-foreground"
                       }`}

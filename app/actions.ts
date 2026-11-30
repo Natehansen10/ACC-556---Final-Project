@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentMember } from "@/lib/auth";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
+import { PRIZE_PCT, formatNames } from "@/lib/format";
 import { memberProgress } from "@/lib/queries";
 import {
   STRAVA_SPORT_TYPES,
@@ -384,10 +385,10 @@ export async function disconnectStrava(_prev: ActionState): Promise<ActionState>
 // ------------------------------------------------------------
 // Monthly prize (Leaderboard page). Family admins only.
 // ------------------------------------------------------------
-// Rule: the family member(s) with the highest completion rate win, as long
-// as they checked in at least once. A tie means more than one winner row for
-// the same prize. Runs in one transaction, so a prize is never saved without
-// its winners.
+// Rule: everyone whose completion rate for the month is ABOVE 90% (PRIZE_PCT) wins.
+// That can be several people (one winner row each) or no one. If no one is above 90%,
+// the prize is still saved as awarded, with no winner rows, so the month is closed.
+// Runs in one transaction, so a prize is never saved without its winners.
 export async function awardPrize(month: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
@@ -413,31 +414,33 @@ export async function awardPrize(month: string, _prev: ActionState): Promise<Act
 
       const rows = await tx<{ full_name: string }[]>`
         WITH member_progress AS (${memberProgress(tx, familyId, month)}),
-        ranked AS (
-            SELECT id, full_name,
-                   RANK() OVER (ORDER BY checkins::numeric / target DESC) AS place
+        qualified AS (
+            SELECT id, full_name
             FROM member_progress
-            WHERE target > 0
-              AND checkins > 0   -- a 0% month wins nothing, even if everyone tied at 0
+            WHERE target > 0   -- no goals that month = no rate, so no prize
+              AND 100.0 * checkins / target > ${PRIZE_PCT}::numeric   -- above 90%, not equal to it
         ),
         inserted AS (
             INSERT INTO public.monthly_prize_winners (prize_id, user_id)
-            SELECT ${prize.id}, id FROM ranked WHERE place = 1
+            SELECT ${prize.id}, id FROM qualified
             RETURNING user_id
         )
-        SELECT r.full_name
+        SELECT q.full_name
         FROM inserted i
-        JOIN ranked r ON r.id = i.user_id
-        ORDER BY r.full_name
+        JOIN qualified q ON q.id = i.user_id
+        ORDER BY q.full_name
       `;
-      if (rows.length === 0) {
-        throw new UserError("No one in this family checked in that month, so there is no winner.");
-      }
       winners = rows.map((r) => r.full_name);
     });
   } catch (err) {
     return fail(err);
   }
   refresh();
-  return { ok: true, message: `Awarded to ${winners.join(" and ")}.` };
+  return {
+    ok: true,
+    message:
+      winners.length > 0
+        ? `Awarded to ${formatNames(winners)}.`
+        : `No one finished above ${PRIZE_PCT}%, so no prize this month.`,
+  };
 }
