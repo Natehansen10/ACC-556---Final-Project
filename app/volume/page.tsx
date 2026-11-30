@@ -181,10 +181,8 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
           {/* Everyone's miles added up. The family's journeys have their own page (/journey). */}
           <TogetherCard rows={rows} title={range.title} />
 
-          {/* On a laptop the chart card is wider than the page column: it grows to nearly the full
-              window (32px of margin each side, at most 96rem) and stays centered. left-1/2 plus
-              -translate-x-1/2 is the usual way to center something wider than its parent. */}
-          <div className="lg:relative lg:left-1/2 lg:w-[min(100vw-4rem,96rem)] lg:-translate-x-1/2">
+          {/* On a laptop the page itself is wide (app/layout.tsx), so the charts have room. */}
+          <div>
             <Card>
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>

@@ -216,7 +216,7 @@ Numbers stay `tabular-nums`. Long text uses `text-pretty`; explanatory paragraph
 
 ## Layout
 
-Single centered column, max width 56rem, 16px side gutter. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the five pages move into the header. Family lists are one card with dividers, never a card per person.
+Phones and tablets: a single centered column, max width 56rem, 16px side gutter. Laptops (1024px and up): every page uses the whole window less a 32px margin each side, up to 96rem. Today and Goals put your goals on the left and the family on the right; Journey shows two maps across and three pictures across. Sign in and Setup stay narrow. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the five pages move into the header. Family lists are one card with dividers, never a card per person.
 
 ## Elevation & Depth
 

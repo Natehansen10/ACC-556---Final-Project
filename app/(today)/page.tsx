@@ -108,6 +108,8 @@ export default async function TodayPage({
         everyoneDone={everyoneDone}
       />
 
+      {/* On a laptop: your goals on the left, the family on the right. Stacked on phones. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
       <Card className="rise [animation-delay:80ms]">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
@@ -230,6 +232,7 @@ export default async function TodayPage({
           </Card>
         </section>
       )}
+      </div>
     </div>
   );
 }

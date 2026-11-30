@@ -58,7 +58,7 @@ async function Header() {
   return (
     <>
       <header className="border-b border-divider bg-background pt-[env(safe-area-inset-top)] text-foreground">
-        <div className="mx-auto flex min-h-14 max-w-4xl items-center justify-between gap-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
+        <div className="mx-auto flex min-h-14 max-w-4xl items-center justify-between gap-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:max-w-[96rem] lg:px-8">
           <Link href="/" className="flex min-w-0 items-center gap-2.5 py-3 font-display text-lg leading-tight">
             {!me && <BrandMark />}
             <span className="truncate">{me ? me.family_name : "Family Health Tracker"}</span>
@@ -115,7 +115,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Suspense fallback={<header className="min-h-14 border-b border-divider bg-background" />}>
           <Header />
         </Suspense>
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-6 pb-10">{children}</main>
+        {/* Phones and tablets: one 56rem column. Laptops (1024px and up): the pages use the whole
+            window, less a 32px margin each side, up to 96rem. */}
+        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-6 pb-10 lg:max-w-[96rem] lg:px-8">{children}</main>
         <footer className="border-t border-divider px-4 py-4 text-center text-xs text-muted">
           <p>ACC 556 final project</p>
         </footer>
