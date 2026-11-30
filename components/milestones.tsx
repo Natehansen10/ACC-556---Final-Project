@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { howLong } from "@/lib/format";
 import { StillForReducedMotion } from "./smil";
 
 // "How far we've come": the family's Strava distance and climbing, turned into six pictures.
@@ -15,6 +16,7 @@ export const ATLANTIC_MILES = 3460; // New York to London, straight across
 
 const METERS_PER_MILE = 1609.344;
 const int = (n: number) => Math.round(n).toLocaleString("en-US");
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const times = (n: number) => (n >= 10 ? int(n) : n >= 1 ? n.toFixed(1) : n.toFixed(2));
 
 // Moves its children from the start of `path` to `to` (0..1) of the way along it, once.
@@ -61,6 +63,7 @@ function Tile({
   value,
   unit,
   detail,
+  eta,
   dark = false,
   children,
 }: {
@@ -68,15 +71,27 @@ function Tile({
   value: string;
   unit: string;
   detail: string;
+  eta: { headline: string; note: string }; // the hover card: how long until the next arrival
   dark?: boolean;
   children: ReactNode;
 }) {
+  // Focusable, so a tap (phones) or the Tab key shows the card that a mouse gets by hovering.
   return (
-    <li className="rise flex flex-col overflow-hidden rounded-[28px] border border-divider bg-surface">
-      <div className={dark ? "bg-accent-900" : "bg-accent-100"}>
+    <li
+      tabIndex={0}
+      className="rise group relative flex flex-col overflow-hidden rounded-[28px] border border-divider bg-surface outline-offset-2"
+    >
+      <div className={`relative ${dark ? "bg-accent-900" : "bg-accent-100"}`}>
         <svg viewBox="0 0 320 180" className="block w-full" role="img" aria-label={`${label}: ${value} ${unit}. ${detail}`} data-smil>
           {children}
         </svg>
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute inset-x-3 bottom-3 translate-y-2 rounded-2xl bg-accent-900/95 px-4 py-3 text-white opacity-0 shadow-[0_4px_12px_rgb(28_27_26/0.18)] transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus:translate-y-0 group-focus:opacity-100"
+        >
+          <p className="font-display text-lg leading-6 text-balance">{eta.headline}</p>
+          <p className="mt-0.5 text-xs text-white/75 text-pretty tabular-nums">{eta.note}</p>
+        </div>
       </div>
       <div className="flex flex-1 flex-col px-4 py-3.5">
         <p className="text-sm text-muted">{label}</p>
@@ -85,6 +100,10 @@ function Tile({
           <span className="ml-1.5 text-sm text-muted">{unit}</span>
         </p>
         <p className="mt-1 text-sm text-muted text-pretty tabular-nums">{detail}</p>
+        {/* The same estimate in plain sight for screen readers. */}
+        <p className="sr-only">
+          {eta.headline} {eta.note}
+        </p>
       </div>
     </li>
   );
@@ -173,8 +192,24 @@ function Rocket() {
 
 // ---- the six tiles ----
 
-export function Milestones({ meters, climbMeters }: { meters: number; climbMeters: number }) {
+export function Milestones({
+  meters,
+  climbMeters,
+  milesPerDay,
+  climbMetersPerDay,
+}: {
+  meters: number;
+  climbMeters: number;
+  milesPerDay: number; // the family's average over the last year
+  climbMetersPerDay: number;
+}) {
   const miles = meters / METERS_PER_MILE;
+  // "How long until we get there?" = what is left, divided by the family's average day.
+  const pace = `At the family's pace over the last year: ${milesPerDay.toFixed(1)} miles a day.`;
+  const climbPace = `At the family's pace over the last year: ${int(climbMetersPerDay * 3.28084)} ft of climbing a day.`;
+  const noPace = { headline: "No estimate yet", note: "It needs Strava activities from the last year." };
+  const eta = (milesLeft: number, to: string) =>
+    milesPerDay > 0 ? { headline: `${cap(howLong(milesLeft / milesPerDay))} ${to}`, note: `${int(milesLeft)} miles to go. ${pace}` } : noPace;
 
   const summits = climbMeters / EVEREST_M;
   const climbFt = climbMeters * 3.28084;
@@ -203,6 +238,14 @@ export function Milestones({ meters, climbMeters }: { meters: number; climbMeter
           value={times(summits)}
           unit={summits === 1 ? "time up Everest" : "times up Everest"}
           detail={`${int(climbFt)} ft climbed. Everest is 29,032 ft.`}
+          eta={
+            climbMetersPerDay > 0
+              ? {
+                  headline: `${cap(howLong(((1 - (summits % 1)) * EVEREST_M) / climbMetersPerDay))} to the next summit`,
+                  note: `${int((1 - (summits % 1)) * EVEREST_M * 3.28084)} ft to go. ${climbPace}`,
+                }
+              : noPace
+          }
         >
           <path d="M0 180 L0 150 L60 112 L96 134 L150 96 L196 34 L236 92 L262 78 L320 140 L320 180 Z" fill="#cfc9bf" />
           <path d="M22 180 L196 34 L300 180 Z" fill="#a8a5a0" />
@@ -222,6 +265,11 @@ export function Milestones({ meters, climbMeters }: { meters: number; climbMeter
           value={int(laps)}
           unit={Math.round(laps) === 1 ? "lap" : "laps"}
           detail={`${int(miles)} miles, 400 meters at a time.`}
+          eta={
+            milesPerDay > 0
+              ? { headline: `${int((milesPerDay * METERS_PER_MILE) / LAP_M)} laps on an average day`, note: pace }
+              : noPace
+          }
         >
           <rect x="0" y="0" width="320" height="180" fill="#dfe5d2" />
           <path d={TRACK} fill="none" stroke="#b05a48" strokeWidth="26" />
@@ -240,6 +288,7 @@ export function Milestones({ meters, climbMeters }: { meters: number; climbMeter
           value={times(trips)}
           unit={trips === 1 ? "trip" : "trips"}
           detail={`${SLC_PROVO_MILES} miles each way. Now walking ${heading ? "north to Salt Lake" : "back south to Provo"}.`}
+          eta={eta((1 - tripPart) * SLC_PROVO_MILES, heading ? "to Salt Lake City" : "to Provo")}
         >
           <path d="M0 120 L40 70 L70 96 L112 44 L150 92 L186 58 L230 100 L262 72 L320 118 L320 180 L0 180 Z" fill="#cfc9bf" />
           <path d="M112 44 L98 62 L108 59 L114 67 L124 60 Z M186 58 L176 71 L185 68 L192 75 L197 69 Z" fill="#fffdf8" />
@@ -266,6 +315,7 @@ export function Milestones({ meters, climbMeters }: { meters: number; climbMeter
           value={around >= 1 ? times(around) : `${(around * 100).toFixed(around < 0.1 ? 1 : 0)}%`}
           unit={around >= 1 ? "times around" : "of the way around"}
           detail={`${int(miles)} of ${int(EARTH_MILES)} miles around the equator.`}
+          eta={eta((1 - (around % 1)) * EARTH_MILES, around >= 1 ? "to finish this lap of the world" : "to get around the world")}
         >
           <path d="M 40 100 A 120 40 0 0 1 280 100" fill="none" stroke="#a8a5a0" strokeWidth="1.5" strokeDasharray="2 6" strokeLinecap="round" />
           <circle cx="160" cy="92" r="56" fill="#8fb0c9" />
@@ -287,6 +337,7 @@ export function Milestones({ meters, climbMeters }: { meters: number; climbMeter
           value={times(crossings)}
           unit={crossings === 1 ? "crossing" : "crossings"}
           detail={`New York to London is ${int(ATLANTIC_MILES)} miles. Now sailing ${eastbound ? "east to London" : "back west to New York"}.`}
+          eta={eta((1 - (crossings % 1)) * ATLANTIC_MILES, eastbound ? "to reach London" : "to reach New York")}
         >
           <rect x="0" y="0" width="320" height="180" fill="#dbe6ec" />
           <circle cx="258" cy="40" r="15" fill="#f1d9a0" />
@@ -308,6 +359,7 @@ export function Milestones({ meters, climbMeters }: { meters: number; climbMeter
           value={int(Math.max(MOON_MILES - miles, 0))}
           unit="miles to go"
           detail={`${(moonPart * 100).toFixed(moonPart < 0.1 ? 2 : 1)}% of the ${int(MOON_MILES)} miles there.`}
+          eta={miles >= MOON_MILES ? { headline: "We made it to the Moon", note: pace } : eta(MOON_MILES - miles, "to reach the Moon")}
         >
           <g fill="#fffdf8">
             {[[30, 30, 1.2], [84, 22, 0.9], [130, 48, 1.1], [176, 18, 0.8], [210, 70, 1], [296, 110, 1.2], [250, 140, 0.9], [150, 150, 1], [100, 96, 0.8], [300, 24, 0.9]].map(

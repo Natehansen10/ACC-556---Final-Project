@@ -109,3 +109,18 @@ export function formatMonthDay(date: string): string {
 export function formatMonthOnly(date: string): string {
   return monthOnlyFmt.format(utc(date));
 }
+
+// A number of days as a length of time people say out loud:
+// "less than a day", "12 days", "about 4 months", "about 3.2 years".
+// Under two months it stays in days; under two years, in months (a month = 30.44 days).
+export function howLong(days: number): string {
+  if (!Number.isFinite(days)) return "a very long time";
+  if (days < 1) return "less than a day";
+  if (days < 60) {
+    const d = Math.round(days);
+    return `${d} day${d === 1 ? "" : "s"}`;
+  }
+  if (days < 730) return `about ${Math.round(days / 30.44)} months`;
+  const years = days / 365.25;
+  return `about ${years >= 100 ? Math.round(years).toLocaleString("en-US") : years.toFixed(1)} years`;
+}

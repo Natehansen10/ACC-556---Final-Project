@@ -6,7 +6,7 @@ import { JourneyCard } from "@/components/together";
 import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, titleClass } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { formatDate, lastDays } from "@/lib/format";
-import { getFamilyDistance, getJourneys } from "@/lib/queries";
+import { getFamilyDistance, getFamilyPace, getJourneys } from "@/lib/queries";
 import { stravaConfigured } from "@/lib/strava";
 
 // The time ranges for "How far we've come". days = how far back to count; null = everything.
@@ -27,10 +27,12 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
   // "the last 30 days" includes today, so it starts 29 days back.
   const since = range.days === null ? null : lastDays(me.today, range.days)[0];
 
-  const [journeys, total] = await Promise.all([
+  const [journeys, total, pace] = await Promise.all([
     getJourneys(me.family_id),
     getFamilyDistance(me.family_id, since),
+    getFamilyPace(me.family_id, me.today),
   ]);
+  const milesPerDay = pace.meters_per_day / 1609.344;
   const isAdmin = me.role === "admin";
 
   return (
@@ -56,7 +58,7 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
             {/* Two maps across on a laptop. */}
             <div className="grid gap-4 lg:grid-cols-2">
             {journeys.map((j) => (
-              <JourneyCard key={j.id} journey={j} shares={j.shares} startLabel={formatDate(j.start_date)}>
+              <JourneyCard key={j.id} journey={j} shares={j.shares} startLabel={formatDate(j.start_date)} milesPerDay={milesPerDay}>
                 {isAdmin && (
                   <div className="mt-3 flex justify-end border-t border-divider pt-2">
                     <ActionButton
@@ -97,6 +99,8 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
               <p className="mt-1 text-sm text-muted text-pretty">
                 Everyone&apos;s run, ride, walk, and hike miles, and every foot climbed, for {range.title}
                 {range.days === null && total.first_day ? ` (since ${formatDate(total.first_day)})` : ""}.
+                {milesPerDay > 0 &&
+                  ` Point at a picture to see how long the next arrival takes at the family's pace: ${milesPerDay.toFixed(1)} miles a day, averaged over the last ${pace.days >= 365 ? "year" : `${pace.days} days`}.`}
               </p>
             </div>
             <SegmentedNav
@@ -111,7 +115,13 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
               />
             ) : (
               // key: switching the range redraws the pictures, so each traveller sets off again.
-              <Milestones key={range.key} meters={total.meters} climbMeters={total.climb_m} />
+              <Milestones
+                key={range.key}
+                meters={total.meters}
+                climbMeters={total.climb_m}
+                milesPerDay={milesPerDay}
+                climbMetersPerDay={pace.climb_m_per_day}
+              />
             )}
           </section>
         </>

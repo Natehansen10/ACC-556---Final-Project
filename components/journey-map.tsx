@@ -74,10 +74,12 @@ export function JourneyMap({
   done,
   arrived,
   bySea,
+  eta,
 }: {
   line: LatLng[];
   done: LatLng[];
   arrived: boolean;
+  eta: string | null; // shown when you point at (or tap) the car or boat
   bySea: boolean; // no road: the journey goes straight across the globe
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -108,7 +110,9 @@ export function JourneyMap({
         const west = all[all.length - 1][1] < all[0][1];
         const car = L.divIcon({ html: `<span class="journey-car"><span style="display:block${west ? ";transform:scaleX(-1)" : ""}">${CAR}</span></span>`, className: "", iconSize: [40, 26], iconAnchor: [20, 22] });
         const boat = L.divIcon({ html: `<span class="journey-boat">${BOAT}</span>`, className: "", iconSize: [36, 32], iconAnchor: [18, 26] });
-        const marker = L.marker(here, { icon: bySea ? boat : car, interactive: false, zIndexOffset: 1000 }).addTo(map);
+        const marker = L.marker(here, { icon: bySea ? boat : car, interactive: Boolean(eta), keyboard: false, zIndexOffset: 1000 }).addTo(map);
+        // Point at the car or boat (or tap it) to see how long is left at the family's pace.
+        if (eta) marker.bindTooltip(eta, { direction: "top", offset: [0, -24], className: "journey-tip" });
         if (bySea) {
           onLand(done[done.length - 1], stop.signal).then((land) => {
             if (land && !cancelled) marker.setIcon(car);
@@ -122,7 +126,7 @@ export function JourneyMap({
       stop.abort();
       map?.remove();
     };
-  }, [line, done, arrived, bySea]);
+  }, [line, done, arrived, bySea, eta]);
 
   return (
     <div
