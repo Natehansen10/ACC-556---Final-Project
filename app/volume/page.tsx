@@ -139,6 +139,10 @@ export default async function VolumePage({
             </Card>
           )}
 
+          {/* On a laptop the chart card is wider than the page column: it grows to nearly the full
+              window (32px of margin each side, at most 96rem) and stays centered. left-1/2 plus
+              -translate-x-1/2 is the usual way to center something wider than its parent. */}
+          <div className="lg:relative lg:left-1/2 lg:w-[min(100vw-4rem,96rem)] lg:-translate-x-1/2">
           <Card>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -177,7 +181,7 @@ export default async function VolumePage({
                         {p.name}
                         {p.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                       </h3>
-                      <div className="mt-3 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="mt-3 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10">
                         {SPORTS.map((s) => {
                           const mine = p.rows.filter((r) => r.sport === s.key);
                           const meters = mine.reduce((sum, r) => sum + r.meters, 0);
@@ -263,6 +267,7 @@ export default async function VolumePage({
               </>
             )}
           </Card>
+          </div>
         </>
       )}
     </div>
