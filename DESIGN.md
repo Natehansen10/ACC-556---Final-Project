@@ -285,10 +285,10 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Plain HTML/CSS bars, no browser JavaScript, in the ochre ramp. Every mark is a 44px focusable target with a charcoal tooltip on hover, tap, and keyboard focus. Under each chart: the rows as a table, one tap away. The app does not show SQL.
 
 ### Volume
-- One card for the chosen range. Each connected person gets four charts side by side on a laptop (two across on tablets, stacked on phones): Run, Ride, Swim, Walk. From 1024px the chart card is wider than the page column: it fills the window less a 32px margin each side (96rem at most), centered, so the four charts have room. The title and range switcher stay in the normal column. Each has the total as a large number, the count and moving time under it, then a column chart of distance over time.
+- One card for the chosen range. Each connected person gets up to five charts side by side on a laptop (two across on tablets, stacked on phones): Run, Ride, Swim, Walk and hike, Pickleball. From 1024px the chart card is wider than the page column: it fills the window less a 32px margin each side (96rem at most), centered, so the four charts have room. The title and range switcher stay in the normal column. Each has the total as a large number, the count and moving time under it, then a column chart of distance over time.
 - Columns: one per day (Week, Month), per week (3 mo, 6 mo), or per month (Year), oldest to newest, in the chart ochre. Each sport uses one scale for the whole family (the top value is labeled), so people can be compared by eye. Only some columns get a date label, so labels never touch.
 - Every column is focusable with the same charcoal tooltip as Trends: the distance, then the period, count, and time.
-- Runs and rides in miles, swims in yards. The rows are one tap away as a table, like Trends.
+- Runs, rides, and walks and hikes in miles, swims in yards, pickleball in hours on court (it has no real distance). The rows are one tap away as a table, like Trends.
 - A sport a person did not do in the range gets no chart. Someone with nothing in the range shows one muted line.
 - Each person is a `<details>` that starts open: tapping the name (a 44px summary with the chevron) folds them away. It stays folded while switching ranges.
 - Totals only: never an activity's name or single distance.

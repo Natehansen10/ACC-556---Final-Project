@@ -73,7 +73,9 @@ const SPORTS = [
   { key: "Run", label: "Run", noun: ["run", "runs"] },
   { key: "Ride", label: "Ride", noun: ["ride", "rides"] },
   { key: "Swim", label: "Swim", noun: ["swim", "swims"] },
-  { key: "Walk", label: "Walk", noun: ["walk", "walks"] },
+  { key: "Walk", label: "Walk and hike", noun: ["walk or hike", "walks and hikes"] },
+  // Pickleball has no real distance, so it is measured in time on court.
+  { key: "Pickleball", label: "Pickleball", noun: ["session", "sessions"] },
 ] as const;
 
 // Volume: how far each person ran, rode, swam, and walked, added up from their Strava activities.
@@ -104,7 +106,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
   const connected = people.some((p) => p.id === me.id);
   // One scale per sport, shared by everyone: the family's biggest single period, rounded up.
   const topOf = (sport: string) =>
-    niceTop(Math.max(0, ...rows.filter((r) => r.sport === sport).map((r) => units(sport, r.meters))));
+    niceTop(Math.max(0, ...rows.filter((r) => r.sport === sport).map((r) => amount(sport, r))));
   // Only periods with something in them go in the table.
   const tableRows = rows.filter((r) => r.activities > 0);
   // "Import my past year" is offered until we hold something from before this month.
@@ -113,7 +115,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Volume">
-        Run, ride, swim, and walk distance, added up from Strava. Only people who connected Strava appear.
+        Run, ride, swim, and walk distance, plus pickleball time, added up from Strava. Only people who connected Strava appear.
       </PageHeader>
 
       <SegmentedNav
@@ -184,7 +186,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                 <div>
                   <h2 className={titleClass}>{range.title}</h2>
                   <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                    Distance per {range.per}. Each sport uses one scale for everyone, so the columns can be
+                    Amount per {range.per}. Each sport uses one scale for everyone, so the columns can be
                     compared between people. Point at a column for its numbers.
                     {connected && myFirstDay && ` Your Strava history here starts ${formatDate(myFirstDay)}.`}
                   </p>
@@ -231,7 +233,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                             {sports.length === 0 && (
                               <p className="pb-2 text-sm text-muted">Nothing on Strava in this range.</p>
                             )}
-                            <div className="mt-1 mb-2 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10">
+                            <div className="mt-1 mb-2 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10 xl:grid-cols-5 xl:gap-x-8">
                               {sports.map((s) => {
                                 const mine = p.rows.filter((r) => r.sport === s.key);
                                 const meters = mine.reduce((sum, r) => sum + r.meters, 0);
@@ -242,28 +244,30 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                                   key: String(r.bucket_no),
                                   tick: tick(range, r),
                                   period: period(r),
-                                  value: units(s.key, r.meters),
-                                  valueLabel: distance(s.key, r.meters),
+                                  value: amount(s.key, r),
+                                  valueLabel: amountLabel(s.key, r.meters, r.seconds),
                                   detail:
                                     r.activities === 0
                                       ? `no ${s.noun[1]}`
-                                      : `${r.activities} ${s.noun[r.activities === 1 ? 0 : 1]}, ${hoursMinutes(r.seconds)}`,
+                                      : `${r.activities} ${s.noun[r.activities === 1 ? 0 : 1]}${
+                                          s.key === "Pickleball" ? "" : `, ${hoursMinutes(r.seconds)}`
+                                        }`,
                                 }));
                                 return (
                                   <section key={s.key} aria-label={`${p.name}, ${s.label}`}>
                                     <h4 className="text-sm font-medium text-muted">{s.label}</h4>
                                     <p className="text-2xl font-semibold tabular-nums">
-                                      {distance(s.key, meters)}
+                                      {amountLabel(s.key, meters, seconds)}
                                     </p>
                                     <p className="mb-3 text-sm text-muted tabular-nums">
                                       {n} {s.noun[n === 1 ? 0 : 1]}
-                                      {n > 0 && ` · ${hoursMinutes(seconds)}`}
+                                      {n > 0 && s.key !== "Pickleball" && ` · ${hoursMinutes(seconds)}`}
                                     </p>
                                     <VolumeColumns
                                       columns={columns}
                                       top={top}
                                       labelEvery={range.labelEvery}
-                                      topLabel={`${top.toLocaleString("en-US")} ${s.key === "Swim" ? "yd" : "mi"}`}
+                                      topLabel={`${top.toLocaleString("en-US")} ${unit(s.key)}`}
                                     />
                                   </section>
                                 );
@@ -320,7 +324,7 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                               <td className="py-2 pr-4 whitespace-nowrap">{period(r)}</td>
                               <td className="py-2 pr-4 text-right tabular-nums">{r.activities}</td>
                               <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
-                                {distance(r.sport, r.meters)}
+                                {r.sport === "Pickleball" ? "–" : amountLabel(r.sport, r.meters, r.seconds)}
                               </td>
                               <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
                                 {hoursMinutes(r.seconds)}
@@ -341,13 +345,20 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
   );
 }
 
-// Runs and rides in miles; swims in yards.
-function distance(sport: string, meters: number) {
+// What each sport is measured in: runs, rides, and walks in miles, swims in yards,
+// pickleball in hours (it has no real distance).
+function unit(sport: string) {
+  return sport === "Swim" ? "yd" : sport === "Pickleball" ? "h" : "mi";
+}
+// The amount as text: "12.4 mi", "2,500 yd", "1h 30m".
+function amountLabel(sport: string, meters: number, seconds: number) {
+  if (sport === "Pickleball") return hoursMinutes(seconds);
   return sport === "Swim" ? yards(meters) : miles(meters);
 }
 // The same, as a plain number for the chart's scale.
-function units(sport: string, meters: number) {
-  return sport === "Swim" ? meters / 0.9144 : meters / 1609.344;
+function amount(sport: string, r: { meters: number; seconds: number }) {
+  if (sport === "Pickleball") return r.seconds / 3600;
+  return sport === "Swim" ? r.meters / 0.9144 : r.meters / 1609.344;
 }
 // The label under a column: the weekday, the day a week ends, or the month.
 function tick(range: { per: string; buckets: number }, r: VolumeRow) {
