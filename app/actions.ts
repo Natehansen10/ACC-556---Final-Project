@@ -264,6 +264,35 @@ export async function createGoal(_prev: ActionState, formData: FormData): Promis
   };
 }
 
+// Renaming changes only the goal's title. Its check-ins, target, and history stay exactly as
+// they are, because everything else points at the goal's id, not its name.
+export async function renameGoal(
+  goalId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
+  const title = text(formData, "title");
+  if (title.length < 2 || title.length > 80) {
+    return { ok: false, message: "Give the goal a name (2 to 80 characters)." };
+  }
+  try {
+    const rows = await sql`
+      UPDATE public.goals
+      SET title = ${title}
+      WHERE id = ${goalId} AND user_id = ${me.id}
+      RETURNING id
+    `;
+    if (rows.length === 0) return { ok: false, message: "Goal not found." };
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Renamed." };
+}
+
 // Ending a goal sets end_date to today. It still counts for this month and
 // every earlier month, so history stays the same. Ending is permanent
 // (pausing is the one you can undo): to change a goal, end it and add a new one.
