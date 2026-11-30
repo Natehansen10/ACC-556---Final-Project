@@ -23,7 +23,9 @@
 --   Safe to run again: it wipes the goals and rebuilds them. The backup is made only the first
 --   time, so a second run can never overwrite the real data with the made-up data.
 --
--- Run step 0 on its own first and read the result. Then run the rest.
+-- Run step 0 on its own first and read the result. Then run the whole file (nothing selected),
+-- so BEGIN ... COMMIT run together. If it stops with an error, fix the cause and run the whole
+-- file again: it starts over cleanly, and the backup of the real data is never overwritten.
 
 -- ============================================================
 -- 0. PREVIEW: who is in the family, and which plan each person gets
@@ -84,8 +86,11 @@ WHERE p.id = g.user_id
 -- ============================================================
 -- 3. THE PLAN: one goal per person per month
 -- ============================================================
--- A temporary table lives only until COMMIT. It joins each person to their plan rows.
-CREATE TEMP TABLE demo_plan ON COMMIT DROP AS
+-- A working table that joins each person to their plan rows. Step 5 drops it again.
+-- (It is a normal table, not a temporary one: the Supabase SQL editor can drop a temporary
+-- table between statements, which fails with: relation "demo_plan" does not exist.)
+DROP TABLE IF EXISTS public.demo_plan;
+CREATE TABLE public.demo_plan AS
 WITH people AS (
     SELECT p.id AS user_id,
            p.full_name,
@@ -125,6 +130,10 @@ JOIN (VALUES
 ) AS v(who, month, title, category, frequency_per_week, unit, minutes, rate)
   ON v.who = pe.who;
 
+-- Locked down like every other table, for the moment it exists.
+ALTER TABLE public.demo_plan ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.demo_plan FROM anon, authenticated;
+
 -- ============================================================
 -- 4. GOALS: October's goal ended Oct 31; November's is still running
 -- ============================================================
@@ -133,7 +142,7 @@ SELECT pl.user_id, pl.title, pl.category, pl.frequency_per_week, pl.unit,
        pl.month,
        CASE WHEN pl.month = DATE '2026-10-01' THEN DATE '2026-10-31' END,   -- NULL = still running
        pl.month::TIMESTAMP AT TIME ZONE 'America/Denver'
-FROM demo_plan pl;
+FROM public.demo_plan pl;
 
 -- ============================================================
 -- 5. CHECK-INS: from each goal's first day through yesterday
@@ -154,7 +163,7 @@ FROM (
            pl.person_no,
            ROW_NUMBER() OVER (PARTITION BY g.id ORDER BY d.day) AS n
     FROM public.goals g
-    JOIN demo_plan pl ON pl.user_id = g.user_id AND pl.month = g.start_date
+    JOIN public.demo_plan pl ON pl.user_id = g.user_id AND pl.month = g.start_date
     JOIN (VALUES (1, ARRAY[3]),
                  (2, ARRAY[2,5]),
                  (3, ARRAY[1,3,5]),
@@ -171,6 +180,9 @@ FROM (
     WHERE EXTRACT(ISODOW FROM d.day)::INTEGER = ANY (w.weekdays)
 ) s
 WHERE FLOOR((s.n + s.person_no) * s.rate / 100.0) > FLOOR((s.n + s.person_no - 1) * s.rate / 100.0);
+
+-- The plan has done its job.
+DROP TABLE public.demo_plan;
 
 COMMIT;
 
