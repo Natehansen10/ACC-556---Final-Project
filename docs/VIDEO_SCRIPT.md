@@ -32,7 +32,7 @@ numbers on screen will be your family's real ones, not the ones in this script.
 ## 3. The win condition (60 to 90 seconds)
 
 > "My Phase 1 win condition: see every family member's check-ins against their monthly target,
-> ranked by completion rate, and award the month's prize to whoever is on top. Ties share it."
+> ranked by completion rate, and award the month's prize to everyone who finished above 90%."
 
 **Back to the app, Today page. Tap your unchecked goal.** It turns green with a check.
 
@@ -50,7 +50,7 @@ numbers on screen will be your family's real ones, not the ones in this script.
 
 > "November's still in progress, so this mark shows where an on-track rate would be today."
 
-> "The prize is awarded once the month is over. Ties share a place, and share the prize."
+> "The prize is awarded once the month is over. Everyone above 90% wins it."
 
 **If you record on or after December 1:** pick **Nov 2026**, tap **Award Nov 2026 prize**, confirm,
 and say: "November's over, so I'm awarding the prize now. It's saved in the monthly_prizes table."
@@ -86,7 +86,7 @@ and say: "November's over, so I'm awarding the prize now. It's saved in the mont
 
 **Point at the `RANK()` line.**
 
-> "And RANK gives tied people the same place, so a tie shares the prize."
+> "And RANK gives tied people the same place on the board."
 
 ## 5. What's left (15 to 30 seconds)
 

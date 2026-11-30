@@ -15,7 +15,7 @@
 --      step, the target repeats on every check-in row and gets added up again and again,
 --      so the total comes out many times too big.
 --   4. WHERE p.family_id = ... keeps it to one family: the same rule every query in the app follows.
---   5. RANK() gives tied people the same place, so ties share the prize.
+--   5. RANK() gives tied people the same place. (The prize goes to everyone above 90%.)
 --      (If window functions are new to your audience: delete the RANK() line and keep
 --      ORDER BY completion_pct DESC. Everything else still works.)
 

@@ -8,7 +8,7 @@ weigh-ins, blood pressure, medications, walks. This app lets the whole family ta
 Everyone sets a health goal, checks in each day, and sees everyone's progress.
 
 **Win condition:** see every family member's check-ins against their calculated monthly target,
-ranked by completion rate, and award the month's prize to the top member(s). Ties share the prize.
+ranked by completion rate, and award the month's prize to everyone who finished above 90%.
 
 ## The screens
 
@@ -71,7 +71,7 @@ running and calculates `ROUND(frequency × days_in_month / 7)`.
 | A goal starts on the 1st of the month it's created in and counts the full month, every month it runs. | One formula, easy to check by hand; the start date matches the target. |
 | Pausing a goal keeps its check-ins. Paused days come out of the month's target (`goal_pauses` holds each pause's dates). | A break doesn't hurt your rate, and past months never change. |
 | Ending a goal is permanent and keeps its history. Deleting removes the goal and its check-ins. | Three clear choices: take a break, stop, or erase. |
-| Only a family `admin` can award the prize, once the month is over. Ties share it. | `RANK()` gives tied members the same place. |
+| Only a family `admin` can award the prize, once the month is over. Everyone above 90% wins. | One rule everyone can reach, so the board motivates without one person always winning. `RANK()` still gives tied members the same place on the board. |
 
 ## One-time setup
 

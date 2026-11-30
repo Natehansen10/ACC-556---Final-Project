@@ -25,7 +25,7 @@ A private board for one family, built around one person's recovery. Not a fitnes
 - Daily ritual: open on a phone, tap today's circle for each habit, optionally add a note (e.g. "BP 128/82"), glance at the family.
 - Check-ins are allowed for today or yesterday only, own goals only.
 - Strava can check in matching goals automatically. A person's Strava activity details are shown only to that person (Strava API terms); the family sees only the check-in.
-- Monthly prize: the family is ranked by completion rate; a family admin awards the prize after the month ends. Ties share it.
+- Monthly prize: the family is ranked by completion rate; a family admin awards the prize after the month ends. Everyone who finished above 90% wins.
 - Live classroom demo on a projector or laptop, plus phones in the family.
 
 ## Capabilities and Constraints

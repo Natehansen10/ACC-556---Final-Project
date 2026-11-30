@@ -29,10 +29,20 @@ export function SlidingPill({ watch, className }: { watch: string; className: st
       placed.current = false;
       return;
     }
+    // Where the target sits inside the track. offsetLeft is measured from the nearest "offset
+    // parent", which is normally the track. But a link that is being pressed has a transform
+    // (the press dip), and that makes the link the offset parent for what is inside it. So add
+    // up the offsets step by step until we reach the track.
+    let x = 0;
+    let y = 0;
+    for (let el: HTMLElement | null = target; el && el !== track; el = el.offsetParent as HTMLElement | null) {
+      x += el.offsetLeft;
+      y += el.offsetTop;
+    }
     if (!animate) pill.style.transition = "none";
     pill.style.width = `${target.offsetWidth}px`;
     pill.style.height = `${target.offsetHeight}px`;
-    pill.style.transform = `translate(${target.offsetLeft}px, ${target.offsetTop}px)`;
+    pill.style.transform = `translate(${x}px, ${y}px)`;
     pill.style.opacity = "1";
     if (!animate) {
       void pill.offsetWidth; // apply the jump now, then give the transition back

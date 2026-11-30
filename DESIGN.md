@@ -227,19 +227,17 @@ Motion says "that worked" and "you are here". It never decorates, and nothing mo
 | --- | --- | --- | --- |
 | Press | Buttons, the check-in row, nav links, segments dip to 97% while held (98% for the 64px check-in row). Disabled controls don't move. | 200ms | `--ease-out-expo` |
 | Sliding pill | One pill slides between tabs (TabBar, TopNav) and segments (SegmentedNav). It slides on tap, is placed without animation on first render and on resize, and retargets from wherever it is on rapid taps. | 450ms | `--ease-spring` |
-| Skeleton shimmer | A warm highlight (`--surface`) sweeps across `--track` blocks on the loading screens. | 1400ms loop | ease-in-out |
 | Check-in pop | The check mark lands after a tap. | 420ms | `--ease-out-expo` |
 | Color changes | Hover, active tab label, done state. | 150 to 200ms | default |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
-- **Durations:** 150 to 450ms for anything a tap causes. The skeleton shimmer is the one loop.
+- **Durations:** 150 to 450ms for anything a tap causes.
 - **Only `transform` and `opacity` animate** (plus plain color changes). Never width, height, top, left, or margin. The measured pills set their width in one step and slide with `transform`.
-- **Reduced motion** (`prefers-reduced-motion: reduce`): no press dip, no slide (the pill jumps to its place), no shimmer (skeletons are a still fill), no check-in pop. The global rule in `globals.css` sets every transition to 0ms.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): no press dip, no slide (the pill jumps to its place), no check-in pop. The global rule in `globals.css` sets every transition to 0ms.
 - Adding a new motion means adding a row to this table first.
 
-### Loading screens (skeletons)
-- Today, Goals, Leaderboard, and Trends each have a `loading.tsx` that shows the instant a tab is tapped. It copies the page's layout: the real page title, the same cards, the same row heights (66px check-in rows with day dots under them, family rows, ranked rows, the segmented track and a chart block), so the page does not jump when the data arrives.
-- Blocks are `--track` with the shimmer, `aria-hidden`. The screen is one `role="status"` region that reads "Loading".
+### Loading screens: removed
+- Release 1 added a `loading.tsx` skeleton for each tab. They were removed on Nov 30, 2026: with a `loading.tsx` on the page, the page did not update after a Server Action (a check-in stayed on "saving", "Award prize" stayed on "Awarding…") until a reload. Don't add `loading.tsx` back without testing a check-in, a goal change, and the prize award on that page.
 
 ## Shapes
 
@@ -275,7 +273,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Report and month pickers. A pill track (#ece4d6) with pill segments; the active one is cream with a hairline border and `aria-current`. Links, so every view is a shareable URL. One cream pill slides to the active segment the moment it is tapped.
 
 ### Chips and badges
-- Fully rounded. Olive tint with dark olive text for "All done today" and "Prize winner". The prize winner's place badge is solid olive with a white number; first place before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Paused") are stone-200 with ink or muted text.
+- Fully rounded. Olive tint with dark olive text for "All done today" and "Prize winner". The prize winner's place badge is solid olive with a white number; anyone above 90% before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Paused") are stone-200 with ink or muted text.
 
 ### Disclosure
 - Every `<details>` uses the same 44px summary with a chevron that turns when open.

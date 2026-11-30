@@ -61,3 +61,14 @@ export function weekDays(today: string): string[] {
     new Date(sunday + i * 86_400_000).toISOString().slice(0, 10),
   );
 }
+
+// The prize rule: finish the month with a completion rate ABOVE this percent and you win.
+// Everyone above it wins, however many people that is. Used by the award (app/actions.ts)
+// and by the Leaderboard page, so the rule lives in one place.
+export const PRIZE_PCT = 90;
+
+// "Ann", "Ann and Bo", "Ann, Bo, and Cy".
+const listFmt = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" });
+export function formatNames(names: string[]): string {
+  return listFmt.format(names);
+}
