@@ -585,3 +585,36 @@ export async function getFamilyDistance(familyId: string, since: string | null):
   `;
   return row;
 }
+
+// The family's pace: how far everyone goes on an average day, from the last year of Strava.
+//   days = how many days the average is taken over: a full year, or (when the family's history
+//          is shorter than that) the days since their first activity in the year. That way a
+//          family that connected Strava two months ago isn't averaged over ten empty months.
+// Used to estimate how long each journey still takes at the current pace.
+export type FamilyPace = { meters_per_day: number; climb_m_per_day: number; days: number };
+
+export async function getFamilyPace(familyId: string, today: string): Promise<FamilyPace> {
+  await connection();
+  const [row] = await sql<FamilyPace[]>`
+    WITH year AS (
+        SELECT a.activity_date, a.distance_m, a.elevation_gain_m, a.sport_type
+        FROM public.strava_activities a
+        JOIN public.profiles p ON p.id = a.profile_id
+        WHERE p.family_id = ${familyId}
+          AND a.activity_date >  ${today}::date - 365
+          AND a.activity_date <= ${today}::date
+    ),
+    span AS (
+        SELECT GREATEST(COALESCE(${today}::date - MIN(activity_date) + 1, 1), 1) AS days FROM year
+    )
+    SELECT (COALESCE(SUM(y.distance_m) FILTER (WHERE y.sport_type LIKE '%Run' OR y.sport_type LIKE '%Ride'
+                                                OR y.sport_type LIKE '%Walk' OR y.sport_type = 'Hike'), 0)
+            / s.days)::float8 AS meters_per_day,
+           (COALESCE(SUM(y.elevation_gain_m), 0) / s.days)::float8 AS climb_m_per_day,
+           s.days::int AS days
+    FROM span s
+    LEFT JOIN year y ON TRUE
+    GROUP BY s.days
+  `;
+  return row ?? { meters_per_day: 0, climb_m_per_day: 0, days: 1 };
+}

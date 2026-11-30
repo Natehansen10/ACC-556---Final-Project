@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Journey, JourneyShare, VolumeRow } from "@/lib/queries";
-import { hoursMinutes } from "@/lib/format";
+import { hoursMinutes, howLong } from "@/lib/format";
 import { decodePolyline, greatCircle, partOfLine, type LatLng } from "@/lib/geo";
 import { JourneyMap } from "./journey-map";
 import { Tip } from "./charts";
@@ -101,6 +101,13 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+// "81 days (about 3 months)": the exact day count, plus the rounder version once it is long.
+function daysAndMonths(days: number) {
+  const d = Math.max(1, Math.round(days));
+  const exact = `${d.toLocaleString("en-US")} day${d === 1 ? "" : "s"}`;
+  return days < 60 ? exact : `${exact} (${howLong(days)})`;
+}
+
 // The trail: a winding line from start to finish. The solid part is how far the family has
 // come; the marker sits at the front of it. Points are worked out here so the marker can be
 // placed exactly at "progress" along the line's length.
@@ -138,12 +145,14 @@ export function JourneyCard({
   journey,
   shares,
   startLabel,
+  milesPerDay,
   children,
 }: {
   journey: Journey;
   shares: JourneyShare[];
   startLabel: string;
-  children?: ReactNode; // the admin's "change the journey" control
+  milesPerDay: number; // the family's average over the last year, for "how long until we arrive"
+  children?: ReactNode; // the admin's controls
 }) {
   const miles = mi(shares.reduce((a, s) => a + s.meters, 0));
   const f = Math.min(miles / journey.target_miles, 1);
@@ -151,6 +160,12 @@ export function JourneyCard({
   const done = along(f);
   const [mx, my] = done[done.length - 1];
   const top = Math.max(...shares.map((s) => s.meters), 1);
+  // What is left, divided by an average family day. Also shown when you point at the car or boat.
+  const left = Math.max(journey.target_miles - miles, 0);
+  const eta =
+    arrived || milesPerDay <= 0
+      ? null
+      : `${daysAndMonths(left / milesPerDay)} to go at ${milesPerDay.toFixed(1)} miles a day`;
   // Picked on the map: draw the real road. With no road saved (across an ocean, to a pole),
   // the journey is the shortest line over the globe, and the marker is a boat.
   let mapLine: LatLng[] | null = null;
@@ -173,10 +188,17 @@ export function JourneyCard({
         {journey.target_miles.toLocaleString("en-US")} miles, together, since {startLabel}.
         {!arrived && ` ${fmtMiles(journey.target_miles - miles)} to go.`}
       </p>
+      {eta && <p className="mt-0.5 text-sm font-medium text-heart-ink">{eta[0].toUpperCase() + eta.slice(1)}.</p>}
 
       {mapLine ? (
         <div className="mt-3">
-          <JourneyMap line={mapLine} done={partOfLine(mapLine, f)} arrived={arrived} bySea={bySea} />
+          <JourneyMap
+            line={mapLine}
+            done={partOfLine(mapLine, f)}
+            arrived={arrived}
+            bySea={bySea}
+            eta={eta ? `${eta[0].toUpperCase() + eta.slice(1)}. ${fmtMiles(left)} miles left.` : null}
+          />
         </div>
       ) : (
       <div className="relative mt-3">
