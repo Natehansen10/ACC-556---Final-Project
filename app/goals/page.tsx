@@ -18,7 +18,6 @@ import { formatDay, formatMonth, lastDays } from "@/lib/format";
 import { getFamilyGoals, getFamilyMembers, getGoalDays, getStravaStatus, type FamilyGoal } from "@/lib/queries";
 import { findReport, runReport } from "@/lib/reports";
 import { stravaConfigured } from "@/lib/strava";
-import { stravaTypeLabel } from "@/lib/strava-types";
 
 // Goals: yours first (add, pause, end, delete), then each family member's.
 // Progress is this month: check-ins so far / the month's target from the view.
@@ -192,18 +191,10 @@ function GoalList({
               <div className="min-w-0 flex-1">
                 <p className={`font-semibold text-pretty break-words ${editable ? "text-lg leading-6" : ""}`}>{g.title}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium">
-                  <span className="rounded-full bg-accent-100 px-2 py-0.5 text-muted tabular-nums">
-                    {g.frequency_per_week === 7 ? "Every day" : `${g.frequency_per_week}× a week`}
-                  </span>
                   {streak > 1 && !ended && !paused && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[var(--viz-track)] px-2 py-0.5 text-[#6b4510] tabular-nums">
                       <FlameIcon className="h-3.5 w-3.5 text-[var(--viz-1)]" />
                       {streak} days
-                    </span>
-                  )}
-                  {g.strava_sport_type && (
-                    <span className="rounded-full bg-strava/10 px-2 py-0.5 text-strava-ink">
-                      {stravaTypeLabel(g.strava_sport_type)} from Strava
                     </span>
                   )}
                   {ended && <span className="rounded-full bg-accent-200 px-2 py-0.5 text-muted">Ended {formatDay(g.end_date!)}</span>}
