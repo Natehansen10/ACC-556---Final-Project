@@ -84,7 +84,7 @@ running and calculates `ROUND(frequency × days_in_month / 7)`.
 | Rule | Why |
 | --- | --- |
 | One family per person (`profiles.family_id` is one foreign key). You only ever see your own family. | Privacy, and a simple model. |
-| Check-ins are for today or yesterday only, your own goals only. | Past months stop changing, so an awarded prize matches the board. |
+| Check-ins are for today or yesterday only, your own goals only. Once a month's prize is awarded, that month is closed: on the 1st, "yesterday" can no longer be changed. | Past months stop changing, so an awarded prize matches the board. |
 | One check-in per goal per day (`UNIQUE (goal_id, checkin_date)`). | No double counting. |
 | A goal can be renamed any time (check-ins point at its id, not its name). Its times-per-week can't be edited. To change it, end the goal and add a new one. | Old months keep the frequency they had, with no snapshot table. |
 | A goal starts on the 1st of the month it's created in and counts the full month, every month it runs. | One formula, easy to check by hand; the start date matches the target. |

@@ -69,16 +69,21 @@ export async function signOut() {
 }
 
 // ------------------------------------------------------------
-// Check-ins (Today page). Rule: only today or yesterday, only your own goals.
+// Check-ins (Today page). Rule: only today or yesterday, only your own goals, and never in a
+// month whose prize has already been awarded.
 // ------------------------------------------------------------
 async function checkDay(memberId: string, goalId: string, date: string) {
   const [goal] = await sql<
-    { start_date: string; end_date: string | null; paused: boolean; today: string; yesterday: string }[]
+    { start_date: string; end_date: string | null; paused: boolean; awarded: boolean; today: string; yesterday: string }[]
   >`
     SELECT g.start_date::text,
            g.end_date::text,
            EXISTS (SELECT 1 FROM public.goal_pauses gp
                    WHERE gp.goal_id = g.id AND gp.resumed_on IS NULL) AS paused,
+           -- Has the prize for this date's month already been awarded? Then the month is closed.
+           EXISTS (SELECT 1 FROM public.monthly_prizes pr
+                   WHERE pr.family_id = p.family_id
+                     AND pr.month = date_trunc('month', ${date}::date)::date) AS awarded,
            (now() AT TIME ZONE p.timezone)::date::text       AS today,
            ((now() AT TIME ZONE p.timezone)::date - 1)::text AS yesterday
     FROM public.goals g
@@ -90,6 +95,9 @@ async function checkDay(memberId: string, goalId: string, date: string) {
   if (date !== goal.today && date !== goal.yesterday) {
     return "You can only check in for today or yesterday.";
   }
+  // On the 1st, "yesterday" is last month. Once that month's prize is awarded it can't change,
+  // so the saved winners always match the board.
+  if (goal.awarded) return "That month's prize has been awarded, so it can't be changed.";
   if (date < goal.start_date) return `That goal starts on ${goal.start_date}.`;
   if (goal.end_date !== null && date > goal.end_date) return "That goal has ended.";
   return null;

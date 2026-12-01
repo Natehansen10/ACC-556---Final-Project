@@ -32,6 +32,7 @@ import {
   getFamilyMembers,
   getMyStravaActivities,
   getNewCheers,
+  getPrizeStatus,
   getPulse,
   getStravaStatus,
   getTodayBoard,
@@ -65,6 +66,12 @@ export default async function TodayPage({
   // A Strava outage must never break the page, so errors are only logged.
   await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
   const notice = STRAVA_NOTICES[(await searchParams).strava ?? ""];
+
+  // On the 1st, yesterday belongs to last month. If that month's prize is already awarded, it is
+  // closed, so the "yesterday" buttons are not offered.
+  const yesterdayMonth = `${me.yesterday.slice(0, 7)}-01`;
+  const yesterdayClosed =
+    yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
 
   const [members, cells, pulse, newCheers] = await Promise.all([
     getFamilyMembers(me.family_id),
@@ -156,7 +163,7 @@ export default async function TodayPage({
           <ul className="flex flex-col gap-4">
             {myGoals.map((g) => (
               <li key={g.goal_id}>
-                <MyGoal goal={g} days={days} today={me.today} yesterday={me.yesterday} />
+                <MyGoal goal={g} days={days} today={me.today} yesterday={me.yesterday} yesterdayClosed={yesterdayClosed} />
               </li>
             ))}
           </ul>
@@ -254,11 +261,13 @@ function MyGoal({
   days,
   today,
   yesterday,
+  yesterdayClosed,
 }: {
   goal: Goal;
   days: string[];
   today: string;
   yesterday: string;
+  yesterdayClosed: boolean; // yesterday is in a month whose prize is already awarded
 }) {
   const t = dayOf(g, today);
   const y = dayOf(g, yesterday);
@@ -299,7 +308,7 @@ function MyGoal({
         <p className="pb-0.5 text-sm text-muted tabular-nums">{countLine(g, days)}</p>
       </div>
       <div className="flex flex-wrap items-start gap-x-3">
-        {y?.counts && (
+        {y?.counts && !yesterdayClosed && (
           <ActionButton
             action={y.done ? undoCheckin.bind(null, g.goal_id, yesterday) : logCheckin.bind(null, g.goal_id, yesterday)}
             label={y.done ? "Undo yesterday" : "Mark yesterday done"}
