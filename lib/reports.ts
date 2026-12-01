@@ -35,7 +35,7 @@ export const REPORTS: Report[] = [
     chart: "monthBars",
     title: "Month over month",
     question: "How did each person do each month, where did they place, and did they improve?",
-    usesToday: false,
+    usesToday: true,
     columns: [
       { key: "month_label", label: "Month", format: "text" },
       { key: "member", label: "Person", format: "text" },
@@ -57,6 +57,9 @@ export const REPORTS: Report[] = [
            ON c.goal_id = t.goal_id
           AND c.checkin_date >= t.month
           AND c.checkin_date <  (t.month + INTERVAL '1 month')::date
+    -- Stop at today's month in your timezone. The view's CURRENT_DATE is UTC, which is
+    -- already next month from 5 PM Mountain on a month's last day.
+    WHERE t.month <= date_trunc('month', $3::date)
     GROUP BY g.user_id, t.goal_id, t.month, t.target
 ),
 member_month AS (

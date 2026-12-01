@@ -283,7 +283,7 @@ function MyGoal({
         action={t.done ? undoCheckin.bind(null, g.goal_id, today) : logCheckin.bind(null, g.goal_id, today)}
         done={t.done}
         title={g.title}
-        detail={freqLabel(g.frequency_per_week)}
+        detail={saysFrequency(g.title) ? "" : freqLabel(g.frequency_per_week)}
       />
       {t.done && t.note && (
         <p className="px-1 text-sm text-foreground/85 text-pretty">&ldquo;{t.note}&rdquo;</p>
@@ -369,6 +369,12 @@ function DayDots({ goal, days, today, compact = false }: { goal: Goal; days: str
       })}
     </ol>
   );
+}
+
+// Most goal names already say how often ("Walk 5x per week"), so the check-in row only adds
+// "5× a week" under names that don't.
+function saysFrequency(title: string) {
+  return /\d+\s*(x|×|times)\s*(a|per|\/)\s*week|every\s*day|daily/i.test(title);
 }
 
 function freqLabel(n: number) {

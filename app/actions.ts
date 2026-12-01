@@ -640,7 +640,7 @@ export async function awardPrize(month: string, _prev: ActionState): Promise<Act
   try {
     await sql.begin(async (tx) => {
       const [check] = await tx<{ ended: boolean }[]>`
-        SELECT (${month}::date + INTERVAL '1 month') <= current_date AS ended
+        SELECT (${month}::date + INTERVAL '1 month') <= ${me.today}::date AS ended
       `;
       if (!check.ended) throw new UserError("The month isn't over yet.");
 

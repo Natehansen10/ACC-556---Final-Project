@@ -14,11 +14,13 @@ export function Race({
   breakdown,
   prizePct,
   pace, // 0..100: where an on-track rate would be today (only while the month is running)
+  showTitle = true, // false when a disclosure above already names it
 }: {
   rows: LeaderboardRow[];
   breakdown: GoalBreakdownRow[];
   prizePct: number;
   pace?: number;
+  showTitle?: boolean;
 }) {
   // The track ends at 100%, or a little past the leader when someone is over 100%.
   const top = Math.max(100, Math.ceil(Math.max(...rows.map((r) => r.pct ?? 0)) / 10) * 10);
@@ -27,7 +29,7 @@ export function Race({
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <h3 className="font-display text-lg">The race to {prizePct}%</h3>
+        {showTitle ? <h3 className="font-display text-lg">The race to {prizePct}%</h3> : <span />}
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Legend">
           <li className="flex items-center gap-1.5">
             <span className="h-3.5 border-l-2 border-dashed border-success-600" />
@@ -72,7 +74,7 @@ export function Race({
               <div className="race-lane relative col-span-3 h-11 rounded-full bg-accent-100 sm:col-span-1">
                 <span
                   aria-hidden
-                  className={`grow-x absolute inset-y-1.5 left-1.5 rounded-full ${won ? "bg-success-500/35" : "bg-accent-200"}`}
+                  className={`grow-x absolute inset-y-1.5 left-1.5 rounded-full ${won ? "bg-success-100" : "bg-accent-200"}`}
                   style={{ width: `calc(${x(p)}% - 0.75rem)`, animationDelay: `${i * 70}ms` }}
                 />
                 <span

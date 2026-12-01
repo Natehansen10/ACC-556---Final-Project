@@ -24,7 +24,7 @@ export default async function MonthPage({
   const raw = (await params).month;
   if (!/^\d{4}-\d{2}(-01)?$/.test(raw)) notFound();
   const month = `${raw.slice(0, 7)}-01`;
-  const months = await getMonths(me.family_id); // newest first
+  const months = await getMonths(me.family_id, me.month); // newest first
   if (!months.includes(month)) notFound();
 
   const [y, mo] = month.split("-").map(Number);
@@ -34,7 +34,7 @@ export default async function MonthPage({
 
   const [board, prize, totals, days, awards, notes] = await Promise.all([
     getLeaderboard(me.family_id, month),
-    getPrizeStatus(me.family_id, month),
+    getPrizeStatus(me.family_id, month, me.today),
     getMonthTotals(me.family_id, month, through),
     getMonthDays(me.family_id, month, through),
     getMonthAwards(me.family_id, month, through),
