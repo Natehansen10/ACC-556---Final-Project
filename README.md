@@ -40,6 +40,7 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/13_journey_map.sql` | **Run once.** Adds the journey's start, end, and road to `family_journeys`, so Volume can draw it on a map. The app works before and after it runs. |
 | `sql/14_strava_any.sql` | Optional. Sets every running goal of everyone who connected Strava to "Any activity from Strava", then checks in this month's activities that hadn't counted yet. Has a preview step. |
 | `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
+| `sql/15_demo_family.sql` | "The Demo Family": 5 fictional people, their goals, check-ins, and cheers for the last two months up to today, for the professor's access. Safe to re-run (it rebuilds itself and never touches The Hansen Family). Part 2 adds the professor's login. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
 | `lib/auth.ts` | Who is logged in → their profile → their family, in one SQL lookup. |
@@ -140,9 +141,19 @@ Open http://localhost:3000 and sign in. Checks before you commit: `npm run typec
 
 ## Access for the professor
 
-To be decided before Dec 9: the rubric asks that the professor can use the app without being logged
-in as me. Options: a temporary login in the family (they would see real check-ins), or a recorded
-walkthrough.
+The rubric asks that the professor can use the app without being logged in as me. They get their
+own login in **The Demo Family** (`sql/15_demo_family.sql`): five fictional people with two months
+of check-ins and cheers. Every query filters on the viewer's `family_id`, so a login in the demo
+family never sees The Hansen Family's real data.
+
+1. SQL Editor: run `sql/15_demo_family.sql`. Re-run it any time to refresh the dates.
+2. Authentication > Users > Add user > Create new user: the professor's email and a password,
+   with Auto Confirm checked.
+3. SQL Editor: put that email in Part 2 at the bottom of `15_demo_family.sql` and run those lines.
+   They join as an admin, so they can award last month's prize on the Leaderboard.
+
+Re-running step 1 detaches the professor, so run step 3 again after it. Volume and Journey show
+their empty state for this family, because they need a real Strava connection.
 
 ## Phase 4 video
 
@@ -156,7 +167,7 @@ What's left after that is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
   or change-password page.
 - Real data starts in November 2026, so there is no earlier history, and the first prize can be
   awarded on Dec 1.
-- The professor's access is not set up yet (see above).
+- The demo family has no Strava data, so the professor sees Volume and Journey empty.
 - Check-ins record that a habit happened, not a measurement. Weight or blood pressure goes in the
   note for now.
 - Prizes are awarded by a button, not automatically on the 1st of the month.
