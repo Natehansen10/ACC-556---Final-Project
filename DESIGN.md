@@ -239,7 +239,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Cheer pop | The heart fills and pops when you cheer. | 420ms | `--ease-out-expo` |
 | Prize reveal | Full screen. Each place slides up, its bar fills and its percent counts up; the winners' panel lands with confetti. | 600 to 1400ms per step | `--ease-out-expo` |
 | Journey pictures | Each traveller (bear, runner, cougar, airplane, boat, rocket) moves along its path to where the family is, once, when the page or range changes. The runner keeps lapping and the airplane keeps circling. Animals bob, the flame flickers, stars twinkle, the map's car bounces and its boat rocks. Reduced motion jumps each picture to its last frame. | 2.8 to 3.4s travel | ease in-out |
-| Podium | On the Leaderboard everyone stands on a light stage: first in the middle, then alternating left and right. Places 1 to 5 step down in height; sixth and lower share one step. The blocks rise from the floor, people step up from the lowest place to the highest, and the crown lands on first. Stage lights sway slowly. Medal colors (gold #d9b23c, silver #a9adb4, bronze #c0814a) ring the top three only. On phones the top five stand in one row and the rest in a second. | 700ms each, staggered 140ms | `--ease-out-expo` |
+| Podium | On the Leaderboard everyone stands on a light stage: first in the middle, then alternating left and right. Places 1 to 5 step down in height; sixth and lower share one step. The blocks rise from the floor, people step up from the lowest place to the highest, and the crown lands on first. Stage lights sway slowly. Medal colors (gold #d9b23c, silver #a9adb4, bronze #c0814a) ring the top three only. On phones the top five stand in one row and the rest in a second. Before anyone checks in that month the stage stays empty, with one line saying so. | 700ms each, staggered 140ms | `--ease-out-expo` |
 | Race | On the Leaderboard each person's circle runs along its lane to their rate. | 1500ms, staggered 70ms | `--ease-out-expo` |
 | Cheer burst | Tapping the heart: it swells and settles, and eight small hearts fly out. | 560ms pop, 900ms burst | `--ease-out-expo` |
 | Goal rings | Each ring draws itself around when Goals opens. | 1100ms | `--ease-out-expo` |
@@ -272,7 +272,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Installed to the home screen, the header and tab bar pad themselves by the safe-area insets.
 
 ### Check-in button (CheckRow)
-- One per goal on Today. 64px tall, full width, 12px radius. 40px circle on the left, title and frequency in the middle, "Tap when done" or "Done / tap to undo" on the right.
+- One per goal on Today. 64px tall, full width, 12px radius. 40px circle on the left, title in the middle (with "5× a week" under it only when the goal's name doesn't already say how often), "Tap when done" ("Tap" on phones) or "Done / tap to undo" on the right.
 - Idle: page-color fill, 1.5px hairline border, circle with a 2px stone ring. Done: olive tint fill, no border, circle filled olive with a white check, title and status in dark olive.
 - Dips to 98% while held. Flips the moment it is tapped (optimistic), then the check lands with a 420ms ease-out "pop". The pop never plays on page load and is off under reduced motion.
 - `aria-pressed` carries the state.
@@ -290,7 +290,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Report and month pickers. A pill track (#ece4d6) with pill segments; the active one is cream with a hairline border and `aria-current`. Links, so every view is a shareable URL. One cream pill slides to the active segment the moment it is tapped.
 
 ### Chips and badges
-- Fully rounded. Olive tint with dark olive text for "All done today" and "Prize winner". The prize winner's place badge is solid olive with a white number; anyone above 90% before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Paused") are stone-200 with ink or muted text.
+- Fully rounded. Olive tint with dark olive text for "All done today", "Prize winner", and "Target reached" (with a check) on Goals. The prize winner's place badge is solid olive with a white number; anyone above 90% before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Paused") are stone-200 with ink or muted text.
 
 ### Disclosure
 - Every `<details>` uses the same 44px summary with a chevron that turns when open.
@@ -299,10 +299,11 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - 10px tall, fully rounded. Track #e6dfd3, stone fill (#4a4741), olive at 100%. Optional pace mark: a thin dark line at "complete days ÷ days in the month" with a 1px cream outline, so it reads on the track and on the charcoal fill (the outline is 9.1:1 against the fill).
 
 ### Charts (Trends)
+- Monthly: finished months are solid lines. From day 7 the month in progress is an open dot on a dashed step, placed where each person is on track to finish (rate so far ÷ share of the month counted), so a new month never reads as a drop. The top three at the right edge are full strength; the rest step back until pointed at. On phones the names sit under the chart.
 - Plain HTML/CSS bars, no browser JavaScript, in the ochre ramp. Every mark is a 44px focusable target with a charcoal tooltip on hover, tap, and keyboard focus. Under each chart: the rows as a table, one tap away. The app does not show SQL.
 
 ### Volume
-- One card for the chosen range. Each connected person gets up to five charts side by side on a laptop (two across on tablets, stacked on phones): Run, Ride, Swim, Walk and hike, Pickleball. From 1024px the chart card is wider than the page column: it fills the window less a 32px margin each side (96rem at most), centered, so the four charts have room. The title and range switcher stay in the normal column. Each has the total as a large number, the count and moving time under it, then a column chart of distance over time.
+- One card for the chosen range. Each connected person is a section of that card, split by a hairline (no card inside the card). Their charts are all the same width, at least 20rem, filling the row: three across on a laptop, two on a tablet, stacked on phones. Sports: Run, Ride, Swim, Walk and hike, Pickleball. Each has the total as a large number, the count and moving time under it, then a column chart of distance over time.
 - Columns: one per day (Week, Month), per week (3 mo, 6 mo), or per month (Year), oldest to newest, in the chart ochre. Each sport uses one scale for the whole family (the top value is labeled), so people can be compared by eye. Only some columns get a date label, so labels never touch.
 - Every column is focusable with the same charcoal tooltip as Trends: the distance, then the period, count, and time.
 - Runs, rides, and walks and hikes in miles, swims in yards, pickleball in hours on court (it has no real distance). The rows are one tap away as a table, like Trends.

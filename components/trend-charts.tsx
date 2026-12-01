@@ -24,13 +24,35 @@ const idOf = (ids: Ids, name: string) => ids[name] ?? name;
 // ------------------------------------------------------------
 // Monthly: one line per person
 // ------------------------------------------------------------
-export function MonthLines({ rows, ids, currentMonth, prizePct }: { rows: Row[]; ids: Ids; currentMonth: string; prizePct: number }) {
-  // Rows arrive newest month first. Keep the last six months, oldest on the left.
-  const months = [...new Set(rows.map((r) => str(r.month_label)))].slice(0, 6).reverse();
+export function MonthLines({
+  rows,
+  ids,
+  currentMonth,
+  elapsed,
+  prizePct,
+}: {
+  rows: Row[];
+  ids: Ids;
+  currentMonth: string;
+  elapsed: number; // share of the current month counted so far, 0..1 (0 = too early to project)
+  prizePct: number;
+}) {
+  // Rows arrive newest month first. Keep the last six months, oldest on the left. In a month's
+  // first week a projection swings too much to mean anything, so that month is left out.
+  const months = [...new Set(rows.map((r) => str(r.month_label)))]
+    .filter((m) => m !== currentMonth || elapsed > 0)
+    .slice(0, 6)
+    .reverse();
   const people = [...new Set(rows.map((r) => str(r.member)))];
-  const value = (person: string, month: string) =>
-    num(rows.find((r) => str(r.member) === person && str(r.month_label) === month)?.completion_pct);
-  const all = rows.map((r) => num(r.completion_pct)).filter((v): v is number => v !== null);
+  const rowOf = (person: string, month: string) => rows.find((r) => str(r.member) === person && str(r.month_label) === month);
+  // The month in progress is drawn where each person is on track to finish (their rate so far
+  // divided by the share of the month that is over), so it never shows as a drop to 0%.
+  const value = (person: string, month: string) => {
+    const v = num(rowOf(person, month)?.completion_pct);
+    if (v === null) return null;
+    return month === currentMonth ? v / elapsed : v;
+  };
+  const all = people.flatMap((p) => months.map((m) => value(p, m))).filter((v): v is number => v !== null);
   // The scale hugs the data (rounded out to tens), so close races are easy to see.
   const lo = Math.max(0, Math.floor((Math.min(...all, prizePct) - 5) / 10) * 10);
   const hi = Math.max(100, Math.ceil((Math.max(...all) + 3) / 10) * 10);
@@ -38,13 +60,18 @@ export function MonthLines({ rows, ids, currentMonth, prizePct }: { rows: Row[];
   const yOf = (v: number) => 100 - ((v - lo) / (hi - lo)) * 100;
   const ticks = Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10).filter((t) => (hi - lo > 60 ? t % 20 === 0 : true));
   const last = months[months.length - 1];
+  const live = last === currentMonth;
 
-  // The name labels at the right edge, nudged apart so they never sit on top of each other.
+  // Seven lines in seven colors blur together, so the top three at the right edge are drawn
+  // full strength and the rest step back. Pointing at anyone brings their line forward.
   const labels = people
     .map((p, i) => ({ p, i, v: value(p, last) }))
     .filter((l): l is { p: string; i: number; v: number } => l.v !== null)
     .sort((a, b) => b.v - a.v)
     .map((l) => ({ ...l, y: yOf(l.v) }));
+  const lead = new Set(labels.slice(0, 3).map((l) => l.i));
+  const dim = (i: number) => (lead.has(i) ? 1 : 0.35);
+  // The name labels at the right edge, nudged apart so they never sit on top of each other.
   const GAP = 7.5; // percent of the plot height: about one line of text
   for (let k = 1; k < labels.length; k++) labels[k].y = Math.max(labels[k].y, labels[k - 1].y + GAP);
   const overflow = labels.length ? labels[labels.length - 1].y - 100 : 0;
@@ -53,8 +80,16 @@ export function MonthLines({ rows, ids, currentMonth, prizePct }: { rows: Row[];
   return (
     <div className="slope">
       {/* Point at a name and the other lines step back. */}
-      <style>{people.map((_, i) => `.slope:has([data-i="${i}"]:hover) [data-line]:not([data-i="${i}"]),.slope:has([data-i="${i}"]:focus-visible) [data-line]:not([data-i="${i}"]){opacity:.12}`).join("")}</style>
-      <div className="relative mt-2 mr-28 mb-8 ml-10 h-72 sm:mr-40 sm:h-96">
+      <style>
+        {people
+          .map(
+            (_, i) =>
+              `.slope:has([data-i="${i}"]:hover) [data-line]:not([data-i="${i}"]),.slope:has([data-i="${i}"]:focus-visible) [data-line]:not([data-i="${i}"]){opacity:.12}` +
+              `.slope:has([data-i="${i}"]:hover) [data-line][data-i="${i}"],.slope:has([data-i="${i}"]:focus-visible) [data-line][data-i="${i}"]{opacity:1}`,
+          )
+          .join("")}
+      </style>
+      <div className="relative mt-2 mr-3 mb-8 ml-10 h-72 sm:mr-40 sm:h-96">
         {/* Gridlines and the prize line. */}
         {ticks.map((t) => (
           <div key={t} className="absolute inset-x-0 border-t border-[var(--viz-grid)]" style={{ top: `${yOf(t)}%` }}>
@@ -63,50 +98,60 @@ export function MonthLines({ rows, ids, currentMonth, prizePct }: { rows: Row[];
         ))}
         {prizePct >= lo && prizePct <= hi && (
           <div className="absolute inset-x-0 border-t-2 border-dashed border-success-600/70" style={{ top: `${yOf(prizePct)}%` }}>
-            <span className="absolute left-1 -translate-y-full text-xs font-medium text-success-700">Prize line</span>
+            <span className="absolute left-5 -translate-y-full text-xs font-medium text-success-700">Prize line</span>
           </div>
         )}
         {months.map((m, i) => (
           <div key={m} className="absolute top-full mt-2 -translate-x-1/2 text-center text-xs whitespace-nowrap text-muted" style={{ left: `${xOf(i)}%` }}>
             <span className={m === last ? "font-semibold text-foreground" : ""}>{m.split(" ")[0]}</span>
-            {m === currentMonth && <span className="block">so far</span>}
+            {m === currentMonth && <span className="block">on track</span>}
           </div>
         ))}
 
-        {/* pulse-draw reveals the lines left to right, once, like the Pulse on Today. */}
+        {/* pulse-draw reveals the lines left to right, once, like the Pulse on Today.
+            Finished months are a solid line; the step into the month in progress is dashed. */}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pulse-draw absolute inset-0 h-full w-full overflow-visible" aria-hidden>
           {people.map((p, i) => {
-            const pts = months.map((m, k) => ({ x: xOf(k), v: value(p, m) })).filter((q): q is { x: number; v: number } => q.v !== null);
-            if (pts.length < 2) return null;
+            const pts = months.map((m, k) => ({ x: xOf(k), v: value(p, m), m })).filter((q): q is { x: number; v: number; m: string } => q.v !== null);
+            const done = pts.filter((q) => q.m !== currentMonth);
+            const now = pts.find((q) => q.m === currentMonth);
+            const path = (qs: { x: number; v: number }[]) => qs.map((q, k) => `${k === 0 ? "M" : "L"} ${q.x} ${yOf(q.v)}`).join(" ");
+            const color = personTint(idOf(ids, p))[1];
             return (
-              <path
-                key={p}
-                data-line
-                data-i={i}
-                className="transition-opacity duration-200"
-                d={pts.map((q, k) => `${k === 0 ? "M" : "L"} ${q.x} ${yOf(q.v)}`).join(" ")}
-                fill="none"
-                stroke={personTint(idOf(ids, p))[1]}
-                strokeWidth={3}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
+              <g key={p} data-line data-i={i} className="transition-opacity duration-200" style={{ opacity: dim(i) }}>
+                {done.length >= 2 && (
+                  <path d={path(done)} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                )}
+                {now && done.length > 0 && (
+                  <path
+                    d={path([done[done.length - 1], now])}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+              </g>
             );
           })}
         </svg>
 
-        {/* A dot per person per month, each with its numbers on hover, tap, or keyboard focus. */}
+        {/* A dot per person per month, each with its numbers on hover, tap, or keyboard focus.
+            The month in progress gets an open dot: it is a projection, not a result. */}
         {people.map((p, i) =>
           months.map((m, k) => {
             const v = value(p, m);
             if (v === null) return null;
-            const r = rows.find((x) => str(x.member) === p && str(x.month_label) === m)!;
+            const r = rowOf(p, m)!;
+            const open = m === currentMonth;
+            const color = personTint(idOf(ids, p))[1];
             return (
               <Tip
                 key={p + m}
-                value={`${first(p)}: ${v.toFixed(1)}%`}
-                detail={`${m}${m === currentMonth ? " so far" : ""}, ${str(r.checkins)} of ${str(r.target)}, place ${str(r.place)}`}
+                value={open ? `${first(p)}: on track for ${v.toFixed(0)}%` : `${first(p)}: ${v.toFixed(1)}%`}
+                detail={`${m}${open ? " so far" : ""}, ${str(r.checkins)} of ${str(r.target)}${open ? "" : `, place ${str(r.place)}`}`}
                 align={k === 0 ? "left" : k === months.length - 1 ? "right" : "center"}
                 className="!absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
                 style={{ left: `${xOf(k)}%`, top: `${yOf(v)}%` }}
@@ -115,28 +160,54 @@ export function MonthLines({ rows, ids, currentMonth, prizePct }: { rows: Row[];
                   data-line
                   data-i={i}
                   className="beat-in block h-3 w-3 rounded-full outline-2 outline-surface transition-opacity duration-200"
-                  style={{ background: personTint(idOf(ids, p))[1], position: "absolute", left: "50%", top: "50%", animationDelay: `${600 + i * 90}ms` }}
+                  style={{
+                    background: open ? "var(--surface)" : color,
+                    border: open ? `2px solid ${color}` : undefined,
+                    opacity: dim(i),
+                    position: "absolute",
+                    left: "50%",
+                    top: "50%",
+                    animationDelay: `${600 + i * 90}ms`,
+                  }}
                 />
               </Tip>
             );
           }),
         )}
 
+        {/* Laptops and tablets: each name sits at the end of its line. */}
         {labels.map((l) => (
           <span
             key={l.p}
             tabIndex={0}
             data-line
             data-i={l.i}
-            className="absolute left-full ml-3 flex -translate-y-1/2 cursor-default items-center gap-1.5 rounded-full py-0.5 pr-2 text-sm whitespace-nowrap transition-opacity duration-200 outline-offset-2"
+            className="absolute left-full ml-3 hidden -translate-y-1/2 cursor-default items-center gap-1.5 rounded-full py-0.5 pr-2 text-sm whitespace-nowrap transition-opacity duration-200 outline-offset-2 sm:flex"
             style={{ top: `${l.y}%` }}
           >
             <Avatar id={idOf(ids, l.p)} name={l.p} size={22} />
             <span className="font-medium">{first(l.p)}</span>
-            <span className="hidden text-muted tabular-nums sm:inline">{l.v.toFixed(0)}%</span>
+            <span className="text-muted tabular-nums">{l.v.toFixed(0)}%</span>
           </span>
         ))}
       </div>
+
+      {/* Phones: the names go under the chart, so the lines get the full width. */}
+      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 sm:hidden" aria-label={live ? `On track for, ${last}` : last}>
+        {labels.map((l) => (
+          <li
+            key={l.p}
+            tabIndex={0}
+            data-line
+            data-i={l.i}
+            className="flex items-center gap-1.5 text-sm transition-opacity duration-200 outline-offset-2"
+          >
+            <Avatar id={idOf(ids, l.p)} name={l.p} size={22} />
+            <span className="font-medium">{first(l.p)}</span>
+            <span className="text-muted tabular-nums">{l.v.toFixed(0)}%</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -336,13 +407,23 @@ export function WeekdayTowers({ rows }: { rows: Row[] }) {
 // ------------------------------------------------------------
 // Headlines: one sentence that says what the picture shows
 // ------------------------------------------------------------
-export function insight(kind: string, rows: Row[], currentMonth: string): ReactNode {
+export function insight(kind: string, rows: Row[], currentMonth: string, elapsed = 1): ReactNode {
   if (rows.length === 0) return null;
   if (kind === "monthBars") {
     const newest = str(rows[0].month_label);
     const now = rows.filter((r) => str(r.month_label) === newest && num(r.completion_pct) !== null);
     if (now.length === 0) return null;
     const lead = now.reduce((a, b) => ((num(b.completion_pct) ?? 0) > (num(a.completion_pct) ?? 0) ? b : a));
+    // The month in progress: name the leader by where they're on track to finish, not by a
+    // rate that starts near 0% every month. On its first day there is nothing to say yet.
+    if (newest === currentMonth) {
+      if (elapsed <= 0) return null;
+      return (
+        <>
+          <b>{first(str(lead.member))}</b> is on track to lead {newest.split(" ")[0]} at {Math.round((num(lead.completion_pct) ?? 0) / elapsed)}%.
+        </>
+      );
+    }
     const up = now.filter((r) => (num(r.change_vs_last_month) ?? 0) > 0).sort((a, b) => (num(b.change_vs_last_month) ?? 0) - (num(a.change_vs_last_month) ?? 0))[0];
     return (
       <>

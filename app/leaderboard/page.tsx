@@ -12,6 +12,7 @@ import {
   ProgressBar,
   SegmentedNav,
   buttonClass,
+  summaryClass,
   titleClass,
 } from "@/components/ui";
 import { PRIZE_PCT, formatMonth, formatNames, formatShortMonth, pct } from "@/lib/format";
@@ -31,7 +32,7 @@ export default async function LeaderboardPage({
   const me = await requireMember();
   const family = { id: me.family_id, name: me.family_name };
   const params = await searchParams;
-  const months = await getMonths(family.id);
+  const months = await getMonths(family.id, me.month);
 
   if (months.length === 0) {
     return (
@@ -56,7 +57,7 @@ export default async function LeaderboardPage({
   const [rows, breakdown, prize] = await Promise.all([
     getLeaderboard(family.id, month),
     getGoalBreakdown(family.id, month),
-    getPrizeStatus(family.id, month),
+    getPrizeStatus(family.id, month, me.today),
   ]);
 
   const ranked = rows.filter((r) => r.place !== null);
@@ -148,7 +149,20 @@ export default async function LeaderboardPage({
           <div className="mb-6">
             <Podium key={month} rows={ranked} prizePct={PRIZE_PCT} inProgress={inProgress} />
           </div>
-          <Race rows={ranked} breakdown={breakdown} prizePct={PRIZE_PCT} pace={inProgress ? pace : undefined} />
+          {/* Phones: the podium already shows each place and rate, so the race is one tap away
+              instead of another 1,000px of scrolling. Tablets and laptops show it open. */}
+          <details className="sm:hidden">
+            <summary className={summaryClass}>
+              <ChevronIcon />
+              The race to {PRIZE_PCT}%
+            </summary>
+            <div className="mt-2">
+              <Race rows={ranked} breakdown={breakdown} prizePct={PRIZE_PCT} pace={inProgress ? pace : undefined} showTitle={false} />
+            </div>
+          </details>
+          <div className="hidden sm:block">
+            <Race rows={ranked} breakdown={breakdown} prizePct={PRIZE_PCT} pace={inProgress ? pace : undefined} />
+          </div>
           </>
         )}
 

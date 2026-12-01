@@ -40,6 +40,9 @@ export function Podium({
   inProgress: boolean;
 }) {
   if (rows.length === 0) return null;
+  // Nobody has checked in yet (a month's first day): everyone would tie for first and wear a
+  // crown at 0%. Show the empty stage instead.
+  const empty = rows.every((r) => r.checkins === 0);
   const steps = rows.length; // for the stagger: the lowest place steps up first
   const stand = (r: LeaderboardRow, size: "wide" | "phone") => (
     <Stand
@@ -78,6 +81,12 @@ export function Podium({
         ))}
       </div>
 
+      {empty ? (
+        <p className="flex min-h-40 items-center justify-center pb-7 text-center text-sm text-muted text-pretty sm:min-h-52 sm:pb-10">
+          The podium fills after the first check-in of the month.
+        </p>
+      ) : (
+      <>
       {/* Laptops and tablets: everyone in one row. */}
       <ol className="mx-auto hidden max-w-6xl items-end justify-center gap-2 sm:flex lg:gap-3">
         {centerOut(rows).map((r) => stand(r, "wide"))}
@@ -92,6 +101,8 @@ export function Podium({
           </ol>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

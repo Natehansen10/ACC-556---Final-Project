@@ -9,7 +9,6 @@ import {
   EmptyState,
   PageHeader,
   SegmentedNav,
-  personTint,
   summaryClass,
   titleClass,
 } from "@/components/ui";
@@ -216,20 +215,16 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                 />
               ) : (
                 <>
-                  {/* One panel per person, each with their own circle and color, so it is clear
-                      where one person's charts end and the next person's begin. */}
-                  <ul className="flex flex-col gap-4">
+                  {/* One section per person, split by a hairline (no cards inside the card). Each
+                      person's circle carries their color, so it is clear whose charts are whose. */}
+                  <ul className="flex flex-col divide-y divide-divider">
                     {people.map((p) => {
                       // Only the sports this person did in this range get a chart.
                       const sports = SPORTS.filter((s) =>
                         p.rows.some((r) => r.sport === s.key && r.activities > 0),
                       );
                       return (
-                        <li
-                          key={p.id}
-                          className="rounded-[20px] border border-divider bg-background/60 px-3 py-2 sm:px-4"
-                          style={{ borderLeft: `6px solid ${personTint(p.id)[1]}` }}
-                        >
+                        <li key={p.id} className="py-2 first:pt-0 last:pb-0">
                           {/* Tap the name to fold a person away, tap again to bring them back.
                           <details> is the browser's own show/hide: no JavaScript needed. */}
                           <details open>
@@ -244,7 +239,9 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                             {sports.length === 0 && (
                               <p className="pb-2 text-sm text-muted">Nothing on Strava in this range.</p>
                             )}
-                            <div className="mt-1 mb-2 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10 xl:grid-cols-5 xl:gap-x-8">
+                            {/* Every chart is the same width (so people compare by eye), about 20rem or wider: three
+                                across on a laptop, two on a tablet, one on a phone. */}
+                            <div className="mt-1 mb-4 grid gap-x-8 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
                               {sports.map((s) => {
                                 const mine = p.rows.filter((r) => r.sport === s.key);
                                 const meters = mine.reduce((sum, r) => sum + r.meters, 0);
