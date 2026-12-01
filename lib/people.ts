@@ -168,23 +168,3 @@ export async function getRecentCheers(personId: string): Promise<RecentCheer[]> 
     LIMIT 6
   `;
 }
-
-// Strava, all time: totals per sport. Totals only, like the Volume page.
-export type SportTotal = { sport: string; activities: number; meters: number; seconds: number; climb_m: number };
-
-export async function getStravaTotals(personId: string): Promise<SportTotal[]> {
-  await connection();
-  return sql<SportTotal[]>`
-    SELECT s.sport,
-           COUNT(a.id)::int                              AS activities,
-           COALESCE(SUM(a.distance_m), 0)::float8        AS meters,
-           COALESCE(SUM(a.moving_time_s), 0)::int        AS seconds,
-           COALESCE(SUM(a.elevation_gain_m), 0)::float8  AS climb_m
-    FROM (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3), ('Walk', 4), ('Pickleball', 5)) AS s(sport, sort_order)
-    JOIN public.strava_activities a
-      ON a.profile_id = ${personId}
-     AND (a.sport_type LIKE '%' || s.sport OR (s.sport = 'Walk' AND a.sport_type = 'Hike'))
-    GROUP BY s.sport, s.sort_order
-    ORDER BY s.sort_order
-  `;
-}

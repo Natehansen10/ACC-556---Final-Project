@@ -94,9 +94,11 @@ export function yards(meters: number): string {
   return `${Math.round(meters / 0.9144).toLocaleString("en-US")} yd`;
 }
 // 22,500 seconds -> "6h 15m"
+// Rounds to the minute first, so 3,599 seconds is "1h 0m", never "0h 60m".
 export function hoursMinutes(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
+  const total = Math.round(seconds / 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 

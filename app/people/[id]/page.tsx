@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Tip } from "@/components/charts";
+import { DEEP_DIVE_RANGES, StravaDeepDive, rangeStart } from "@/components/deep-dive";
 import { Card, ChevronIcon, HeartIcon, ProgressBar, titleClass } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import {
@@ -9,11 +10,8 @@ import {
   formatMonthDay,
   formatMonthOnly,
   formatShortMonth,
-  hoursMinutes,
   lastDays,
-  miles,
   pct,
-  yards,
 } from "@/lib/format";
 import {
   getDayCounts,
@@ -21,20 +19,28 @@ import {
   getPerson,
   getRecentCheers,
   getRecords,
-  getStravaTotals,
   getTrophies,
 } from "@/lib/people";
+import { getDeepDive } from "@/lib/deep-dive";
 import { getFamilyGoals } from "@/lib/queries";
 import { findReport, runReport } from "@/lib/reports";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKS = 26;
 
-// One person's page: their last 26 weeks, streaks, records, trophies, and cheers.
+// One person's page: their last 26 weeks, streaks, records, trophies, cheers, and Strava deep dive.
 // Anyone in the family can open anyone's page. An id from another family is "not found".
-export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PersonPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ range?: string }>;
+}) {
   const me = await requireMember();
   const { id } = await params;
+  const { range: rangeParam } = await searchParams;
+  const range = DEEP_DIVE_RANGES.find((r) => r.key === rangeParam)?.key ?? "all";
   if (!UUID_RE.test(id)) notFound();
   const person = await getPerson(me.family_id, id);
   if (!person) notFound();
@@ -45,7 +51,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const dow = new Date(`${me.today}T00:00:00Z`).getUTCDay();
   const gridDays = WEEKS * 7 - (6 - dow);
 
-  const [counts, streaks, records, trophies, fans, recent, goals, strava] = await Promise.all([
+  const [counts, streaks, records, trophies, fans, recent, goals, deepDive] = await Promise.all([
     getDayCounts(person.id, me.today, gridDays),
     runReport(findReport("streaks"), me.family_id, person.id, me.today),
     getRecords(person.id, me.month),
@@ -53,7 +59,9 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     getFans(person.id),
     getRecentCheers(person.id),
     getFamilyGoals(me.family_id, me.month),
-    person.strava_connected ? getStravaTotals(person.id) : Promise.resolve([]),
+    person.strava_connected
+      ? getDeepDive(person.id, rangeStart(range, me.today), person.id === me.id)
+      : Promise.resolve(null),
   ]);
 
   const streakRows = streaks.rows.map((r) => ({
@@ -258,26 +266,14 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         )}
       </Card>
 
-      {strava.length > 0 && (
-        <Card className="rise [animation-delay:280ms]">
-          <h2 className={`${titleClass} mb-1`}>Distance, all time</h2>
-          <p className="mb-3 text-sm text-muted">Totals from Strava.</p>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
-            {strava.map((s) => (
-              <div key={s.sport}>
-                <dt className="text-sm text-muted">{s.sport === "Walk" ? "Walk and hike" : s.sport}</dt>
-                <dd className="font-display text-xl tabular-nums">
-                  {s.sport === "Pickleball" ? hoursMinutes(s.seconds) : s.sport === "Swim" ? yards(s.meters) : miles(s.meters)}
-                </dd>
-                <dd className="text-xs text-muted tabular-nums">
-                  {s.activities} {s.activities === 1 ? "activity" : "activities"}
-                  {s.climb_m > 0 && ` · ${Math.round(s.climb_m * 3.28084).toLocaleString("en-US")} ft climbed`}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-      )}
+      <StravaDeepDive
+        personId={person.id}
+        first={first}
+        isMe={isMe}
+        connected={person.strava_connected}
+        range={range}
+        data={deepDive}
+      />
     </div>
   );
 }

@@ -118,6 +118,8 @@ type StravaActivity = {
   total_elevation_gain?: number; // meters climbed
   average_heartrate?: number; // beats per minute, when a heart rate monitor was worn
   map?: { summary_polyline?: string | null }; // the route, encoded (empty for indoor activities)
+  suffer_score?: number | null; // Strava's "Relative Effort" (needs heart rate)
+  start_latlng?: [number, number] | []; // where it started (empty for indoor activities)
 };
 
 // One Strava activity -> one strava_activities row.
@@ -134,6 +136,9 @@ function toRow(a: StravaActivity, memberId: string) {
     start_time: /^\d\d:\d\d:\d\d$/.test(a.start_date_local.slice(11, 19)) ? a.start_date_local.slice(11, 19) : null,
     average_heartrate: a.average_heartrate && a.average_heartrate > 0 ? Math.round(a.average_heartrate * 10) / 10 : null,
     summary_polyline: a.map?.summary_polyline || null,
+    suffer_score: a.suffer_score != null && a.suffer_score >= 0 ? Math.round(a.suffer_score) : null,
+    start_lat: a.start_latlng?.length === 2 ? Math.round(a.start_latlng[0] * 1e5) / 1e5 : null,
+    start_lng: a.start_latlng?.length === 2 ? Math.round(a.start_latlng[1] * 1e5) / 1e5 : null,
   };
 }
 
@@ -161,7 +166,7 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
   let imported = 0;
   let checkedIn = 0;
   await sql.begin(async (tx) => {
-    // An activity imported before keeps its row: ON CONFLICT only fills in the four detail
+    // An activity imported before keeps its row: ON CONFLICT only fills in the detail
     // columns (so activities saved before those columns existed get them on the next sync).
     // is_new is true only for rows this statement inserted (xmax = 0 means "never updated"),
     // so an activity is only ever turned into a check-in once; undoing that check-in sticks.
@@ -174,7 +179,10 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
         SET elevation_gain_m  = EXCLUDED.elevation_gain_m,
             start_time        = EXCLUDED.start_time,
             average_heartrate = EXCLUDED.average_heartrate,
-            summary_polyline  = EXCLUDED.summary_polyline
+            summary_polyline  = EXCLUDED.summary_polyline,
+            suffer_score      = EXCLUDED.suffer_score,
+            start_lat         = EXCLUDED.start_lat,
+            start_lng         = EXCLUDED.start_lng
         RETURNING id, (xmax = 0) AS is_new
       `;
       inserted = saved.filter((r) => r.is_new);
@@ -253,7 +261,10 @@ export async function importStravaHistory(me: CurrentMember): Promise<number | n
         SET elevation_gain_m  = EXCLUDED.elevation_gain_m,
             start_time        = EXCLUDED.start_time,
             average_heartrate = EXCLUDED.average_heartrate,
-            summary_polyline  = EXCLUDED.summary_polyline
+            summary_polyline  = EXCLUDED.summary_polyline,
+            suffer_score      = EXCLUDED.suffer_score,
+            start_lat         = EXCLUDED.start_lat,
+            start_lng         = EXCLUDED.start_lng
         RETURNING (xmax = 0) AS is_new
       `;
       imported += saved.filter((r) => r.is_new).length;
