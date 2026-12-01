@@ -225,9 +225,10 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                       );
                       return (
                         <li key={p.id} className="py-2 first:pt-0 last:pb-0">
-                          {/* Tap the name to fold a person away, tap again to bring them back.
-                          <details> is the browser's own show/hide: no JavaScript needed. */}
-                          <details open>
+                          {/* Everyone starts folded so the list fits on one screen. Tap a name to
+                          open that person's charts. <details> is the browser's own show/hide: no
+                          JavaScript needed. */}
+                          <details>
                             <summary className={`${summaryClass} !text-base !font-semibold !text-foreground`}>
                               <ChevronIcon />
                               <Avatar id={p.id} name={p.name} size={36} />
