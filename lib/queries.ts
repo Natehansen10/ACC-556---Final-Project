@@ -578,6 +578,42 @@ export async function getJourneys(familyId: string): Promise<JourneyWithShares[]
   return journeys.map((j) => ({ ...j, shares: shares.filter((s) => s.journey_id === j.id) }));
 }
 
+// The Journey page's "today" line: the run, ride, walk, and hike miles each person has added
+// today (the member's own date, Mountain time for this family), so the family can see the
+// journeys moving. Only people with miles today are listed, most first.
+//   synced_minutes_ago = how long since anyone's Strava was last checked (NULL = never), so the
+//   line can say how fresh it is. Strava syncs when each person opens the app (at most every 10 minutes).
+export type FamilyToday = { meters: number; people: { full_name: string; meters: number }[]; synced_minutes_ago: number | null };
+
+export async function getFamilyToday(familyId: string, today: string): Promise<FamilyToday> {
+  await connection();
+  const [people, [sync]] = await Promise.all([
+    sql<{ full_name: string; meters: number }[]>`
+      SELECT p.full_name, SUM(a.distance_m)::float8 AS meters
+      FROM public.strava_activities a
+      JOIN public.profiles p ON p.id = a.profile_id
+      WHERE p.family_id = ${familyId}
+        AND a.activity_date = ${today}::date
+        AND (a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+             OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike')
+      GROUP BY p.id, p.full_name
+      HAVING SUM(a.distance_m) > 0
+      ORDER BY meters DESC, p.full_name
+    `,
+    sql<{ synced_minutes_ago: number | null }[]>`
+      SELECT FLOOR(EXTRACT(EPOCH FROM now() - MAX(sc.last_synced_at)) / 60)::int AS synced_minutes_ago
+      FROM public.strava_connections sc
+      JOIN public.profiles p ON p.id = sc.profile_id
+      WHERE p.family_id = ${familyId}
+    `,
+  ]);
+  return {
+    meters: people.reduce((a, r) => a + r.meters, 0),
+    people,
+    synced_minutes_ago: sync?.synced_minutes_ago ?? null,
+  };
+}
+
 // The Journey page's "how far we've come" numbers: the family's Strava distance (run, ride,
 // walk, and hike) and feet climbed (every activity), since a date. since = NULL means all time
 // (everything imported: the past-year import goes back 12 months).
