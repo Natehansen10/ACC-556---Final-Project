@@ -23,6 +23,9 @@
   --heart-ink: #8a3f30; /* text on the tint and on surface */
   --heart-100: #f6e8e2;
 
+  /* Gold: whole family days on the monthly page's "Everyone's month" grid. Non-text mark, 3.2:1 on surface. */
+  --gold: #b8860b;
+
   /* Trends charts: warm ochre, kept apart from the olive "done" color.
      One series hue, its lighter track step, and an ordinal (oldest -> newest) month ramp. */
   --viz-1: #9a6417; /* 4.9:1 on surface */
@@ -48,6 +51,7 @@
   --color-heart: var(--heart);
   --color-heart-ink: var(--heart-ink);
   --color-heart-100: var(--heart-100);
+  --color-gold: var(--gold);
   --color-strava: var(--strava);
   --color-strava-ink: var(--strava-ink);
 
