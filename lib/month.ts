@@ -10,6 +10,7 @@ export type MonthTotals = {
   target: number;
   cheers: number;
   whole_days: number; // days when everyone with a goal running checked in at least once
+  whole_day_list: string[]; // those same days, as YYYY-MM-DD (gold squares on "Everyone's month")
   days_counted: number;
   busiest_day: string | null;
   busiest_checkins: number | null;
@@ -64,6 +65,7 @@ export async function getMonthTotals(familyId: string, month: string, through: s
            (SELECT COUNT(*)::int FROM public.cheers ch
             JOIN family_checkins fc ON fc.id = ch.checkin_id) AS cheers,
            (SELECT COUNT(*)::int FROM per_day WHERE showed = expected) AS whole_days,
+           (SELECT COALESCE(array_agg(day::text ORDER BY day), '{}') FROM per_day WHERE showed = expected) AS whole_day_list,
            (SELECT COUNT(*)::int FROM days) AS days_counted,
            (SELECT day::text FROM busiest) AS busiest_day,
            (SELECT n FROM busiest) AS busiest_checkins,

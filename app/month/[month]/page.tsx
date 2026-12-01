@@ -50,6 +50,7 @@ export default async function MonthPage({
   const older = months[i + 1];
   const allDays = lastDays(lastDay, Number(lastDay.slice(8)));
   const award = (kind: string) => awards.find((a) => a.kind === kind);
+  const wholeDays = new Set(totals.whole_day_list);
 
   const hero = [
     { label: inProgress ? "of the month's target so far" : "of the family's target", value: familyPct === null ? "–" : `${Math.round(familyPct)}%` },
@@ -154,7 +155,16 @@ export default async function MonthPage({
 
       <Card className="rise [animation-delay:120ms]">
         <h2 className={`${titleClass} mb-1`}>Everyone&apos;s month</h2>
-        <p className="mb-4 text-sm text-muted">One mark per day. Filled means a check-in that day.</p>
+        <p className="mb-4 text-sm text-muted">
+          One mark per day. Filled means a check-in that day.
+          {wholeDays.size > 0 && (
+            <>
+              {" "}
+              <span aria-hidden="true" className="inline-block h-3 w-3 translate-y-[1px] rounded-[3px] bg-gold" /> Gold means a whole family
+              day: everyone checked in.
+            </>
+          )}
+        </p>
         <ul className="flex flex-col gap-4">
           {ranked.map((r) => {
             const mine = new Map(days.filter((d) => d.user_id === r.id).map((d) => [d.day, d.n]));
@@ -176,14 +186,21 @@ export default async function MonthPage({
                   {allDays.map((day, k) => {
                     const n = mine.get(day) ?? 0;
                     const future = day > through;
+                    const whole = !future && n > 0 && wholeDays.has(day);
                     return (
                       <Tip
                         key={day}
-                        value={future ? "Still to come" : n > 0 ? `${n} check-in${n === 1 ? "" : "s"}` : "No check-in"}
+                        value={
+                          future
+                            ? "Still to come"
+                            : n > 0
+                              ? `${n} check-in${n === 1 ? "" : "s"}${whole ? ", whole family day" : ""}`
+                              : "No check-in"
+                        }
                         detail={formatDay(day)}
                         align={k < 8 ? "left" : k > allDays.length - 9 ? "right" : "center"}
                         className={`h-6 !rounded-[3px] sm:h-7 sm:!rounded-[5px] ${
-                          future ? "border border-dashed border-upcoming" : n > 0 ? "bg-success-600" : "bg-accent-200/70"
+                          future ? "border border-dashed border-upcoming" : whole ? "bg-gold" : n > 0 ? "bg-success-600" : "bg-accent-200/70"
                         }`}
                       >
                         <span className="sr-only">{formatDay(day)}</span>
