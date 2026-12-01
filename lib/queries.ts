@@ -460,10 +460,14 @@ export async function getNewCheers(memberId: string): Promise<NewCheer[]> {
 // ------------------------------------------------------------
 // The Pulse: today's check-ins across the family, in the order they happened
 // ------------------------------------------------------------
-// checkins.created_at is the moment the check-in was saved. AT TIME ZONE turns it into the
-// viewer's clock time; "minute" is minutes after midnight (0 to 1439), which is where the
-// beat is drawn on the line. A check-in saved on another calendar day (Strava can fill in a
-// day late) is drawn at the very start or end of today.
+// When it happened:
+//   * A check-in from Strava uses the activity's start time (strava_activities.start_time, the
+//     local clock time on the athlete's watch). Not when it was synced: "Sync everyone" at
+//     8 PM must not move a 6 AM run to 8 PM.
+//   * A check-in by hand uses checkins.created_at, the moment it was saved, turned into the
+//     viewer's clock time with AT TIME ZONE. Saved on another calendar day, it is drawn at the
+//     very start or end of today.
+// "minute" is minutes after midnight (0 to 1439), which is where the beat is drawn on the line.
 export type PulseBeat = {
   member_id: string;
   first_name: string;
@@ -482,14 +486,18 @@ export async function getPulse(
     SELECT g.user_id AS member_id,
            split_part(p.full_name, ' ', 1) AS first_name,
            g.title,
-           (CASE WHEN (c.created_at AT TIME ZONE ${timezone})::date < ${today}::date THEN 0
+           (CASE WHEN a.start_time IS NOT NULL
+                      THEN EXTRACT(HOUR FROM a.start_time) * 60 + EXTRACT(MINUTE FROM a.start_time)
+                 WHEN (c.created_at AT TIME ZONE ${timezone})::date < ${today}::date THEN 0
                  WHEN (c.created_at AT TIME ZONE ${timezone})::date > ${today}::date THEN 1439
                  ELSE EXTRACT(HOUR FROM c.created_at AT TIME ZONE ${timezone}) * 60
                       + EXTRACT(MINUTE FROM c.created_at AT TIME ZONE ${timezone}) END)::int AS minute,
-           to_char(c.created_at AT TIME ZONE ${timezone}, 'FMHH12:MI AM') AS at
+           COALESCE(to_char(a.start_time, 'FMHH12:MI AM'),
+                    to_char(c.created_at AT TIME ZONE ${timezone}, 'FMHH12:MI AM')) AS at
     FROM public.checkins c
     JOIN public.goals g    ON g.id = c.goal_id
     JOIN public.profiles p ON p.id = g.user_id
+    LEFT JOIN public.strava_activities a ON a.id = c.strava_activity_id   -- NULL for hand check-ins
     WHERE p.family_id = ${familyId}
       AND c.checkin_date = ${today}::date
     ORDER BY minute, c.created_at
