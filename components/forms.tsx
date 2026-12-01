@@ -94,7 +94,7 @@ export function CheckRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className={`block font-semibold text-pretty break-words ${shown ? "text-success-700" : ""}`}>{title}</span>
-          <span className="block text-sm text-muted tabular-nums">{detail}</span>
+          {detail && <span className="block text-sm text-muted tabular-nums">{detail}</span>}
         </span>
         <span
           className={`shrink-0 text-right text-sm font-medium whitespace-nowrap ${
@@ -107,7 +107,11 @@ export function CheckRow({
               <span className="block text-xs font-normal text-muted">tap to undo</span>
             </>
           ) : (
-            "Tap when done"
+            <>
+              {/* Phones: the short label leaves the goal name room for one or two lines. */}
+              <span className="sm:hidden">Tap</span>
+              <span className="hidden sm:inline">Tap when done</span>
+            </>
           )}
         </span>
       </button>

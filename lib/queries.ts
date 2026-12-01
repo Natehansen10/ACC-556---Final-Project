@@ -54,7 +54,9 @@ export function memberProgress(db: Db, familyId: string, month: string) {
 // Navigation data
 // ------------------------------------------------------------
 // Months in which at least one of this family's goals was running, newest first.
-export async function getMonths(familyId: string): Promise<string[]> {
+// upTo = the member's current month. The view ends each running goal at CURRENT_DATE, which is the
+// database's date (UTC), so from 5 PM Mountain on a month's last day it already lists next month.
+export async function getMonths(familyId: string, upTo: string): Promise<string[]> {
   await connection();
   const rows = await sql<{ month: string }[]>`
     SELECT DISTINCT t.month::text AS month
@@ -62,6 +64,7 @@ export async function getMonths(familyId: string): Promise<string[]> {
     JOIN public.goals g    ON g.id = t.goal_id
     JOIN public.profiles p ON p.id = g.user_id
     WHERE p.family_id = ${familyId}
+      AND t.month <= ${upTo}::date
     ORDER BY month DESC
   `;
   return rows.map((r) => r.month);
@@ -150,16 +153,18 @@ export type PrizeStatus = {
   month_has_ended: boolean;
 };
 
+// today = the member's own date (lib/auth.ts), not the database's UTC date.
 export async function getPrizeStatus(
   familyId: string,
   month: string,
+  today: string,
 ): Promise<PrizeStatus> {
   await connection();
   const [row] = await sql<PrizeStatus[]>`
     SELECT (SELECT to_char(pr.awarded_at AT TIME ZONE 'UTC', 'Mon FMDD, YYYY')
             FROM public.monthly_prizes pr
             WHERE pr.family_id = ${familyId} AND pr.month = ${month}) AS awarded_at,
-           (${month}::date + INTERVAL '1 month') <= current_date AS month_has_ended
+           (${month}::date + INTERVAL '1 month') <= ${today}::date AS month_has_ended
   `;
   return row;
 }

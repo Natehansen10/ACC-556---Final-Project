@@ -5,6 +5,7 @@ import { Tip } from "@/components/charts";
 import {
   Avatar,
   Card,
+  CheckIcon,
   ChevronIcon,
   EmptyState,
   FlameIcon,
@@ -115,7 +116,8 @@ export default async function GoalsPage() {
 
       <p className="text-sm text-muted text-pretty">
         The ring is this month&apos;s check-ins out of the month&apos;s target (times per week × days in the month ÷ 7,
-        rounded; paused days are left out). &ldquo;On pace&rdquo; means on track after yesterday.
+        rounded; paused days are left out). &ldquo;On pace&rdquo; means on track after yesterday; &ldquo;2 to catch
+        up&rdquo; means two check-ins short of that.
       </p>
     </div>
   );
@@ -152,7 +154,12 @@ function Ring({ value, size }: { value: number | null; size: number }) {
           style={{ "--c": c } as React.CSSProperties}
         />
       </svg>
-      <span className={`font-display tabular-nums ${size >= 80 ? "text-xl" : "text-sm"} ${done ? "text-success-700" : ""}`}>
+      {/* "100%" is one character wider than the rest, so it steps down a size to stay inside the ring. */}
+      <span
+        className={`font-display tabular-nums ${
+          size >= 80 ? (v >= 99.5 ? "text-lg" : "text-xl") : v >= 99.5 ? "text-xs" : "text-sm"
+        } ${done ? "text-success-700" : ""}`}
+      >
         {value === null ? "–" : `${Math.round(value)}%`}
       </span>
     </span>
@@ -203,13 +210,18 @@ function GoalList({
                     <span
                       className={`rounded-full px-2 py-0.5 ${
                         p !== null && p >= 100
-                          ? "bg-success-600 text-white"
+                          ? "inline-flex items-center gap-1 bg-success-100 text-success-700"
                           : p !== null && p >= pace
                             ? "bg-success-100 text-success-700"
                             : "bg-accent-100 text-muted"
                       }`}
                     >
-                      {p !== null && p >= 100 ? "Target reached" : p !== null && p >= pace ? "On pace" : `${behind} to catch up`}
+                      {p !== null && p >= 100 ? (
+                        <>
+                          <CheckIcon className="h-3 w-3" />
+                          Target reached
+                        </>
+                      ) : p !== null && p >= pace ? "On pace" : `${behind} to catch up`}
                     </span>
                   )}
                 </p>

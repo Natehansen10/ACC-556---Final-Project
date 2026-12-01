@@ -49,7 +49,10 @@ export default async function TrendsPage({
   };
 
   const ids: Ids = Object.fromEntries(members.map((m) => [m.full_name, m.id]));
-  const headline = insight(report.chart, rows, progress.label);
+  // Share of this month counted so far (today's check-ins count, so today does too), for the
+  // Monthly projection. Before day 7 one check-in swings it too far, so it starts on day 7.
+  const elapsed = d >= 7 ? d / progress.daysInMonth : 0;
+  const headline = insight(report.chart, rows, progress.label, elapsed);
 
   const href = (r: string, m: string | null) => `/trends?report=${r}${m ? `&member=${m}` : ""}`;
 
@@ -97,7 +100,7 @@ export default async function TrendsPage({
           )}
           <p className="mt-2 max-w-[70ch] text-sm text-muted text-pretty">
             {HINT[report.key]}
-            {report.chart === "monthBars" && rows.length > 0 && ` ${progress.label} is still in progress, so its rate climbs as the month goes on.`}
+            {report.chart === "monthBars" && rows.length > 0 && elapsed > 0 && ` ${progress.label} is still in progress, so its open dots show where each person is on track to finish.`}
           </p>
         </div>
 
@@ -112,7 +115,7 @@ export default async function TrendsPage({
           />
         ) : (
           <>
-            <Chart kind={report.chart} rows={rows} ids={ids} currentMonth={progress.label} />
+            <Chart kind={report.chart} rows={rows} ids={ids} currentMonth={progress.label} elapsed={elapsed} />
 
             <details className="mt-5 border-t border-divider pt-2">
               <summary className={summaryClass}>
@@ -170,15 +173,17 @@ function Chart({
   rows,
   ids,
   currentMonth,
+  elapsed,
 }: {
   kind: ChartKind;
   rows: Record<string, unknown>[];
   ids: Ids;
   currentMonth: string;
+  elapsed: number;
 }) {
   switch (kind) {
     case "monthBars":
-      return <MonthLines rows={rows} ids={ids} currentMonth={currentMonth} prizePct={PRIZE_PCT} />;
+      return <MonthLines rows={rows} ids={ids} currentMonth={currentMonth} elapsed={elapsed} prizePct={PRIZE_PCT} />;
     case "weeklyMultiples":
       return <WeekBubbles rows={rows} ids={ids} />;
     case "streakMeters":
