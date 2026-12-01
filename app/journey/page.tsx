@@ -2,12 +2,12 @@ import { deleteJourney, setJourney } from "@/app/actions";
 import { ActionButton } from "@/components/forms";
 import { JourneyPicker } from "@/components/journey-map";
 import { Milestones } from "@/components/milestones";
-import { JourneyCard } from "@/components/together";
+import { JourneyCard, TodayLine } from "@/components/together";
 import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, titleClass } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { formatDate, lastDays } from "@/lib/format";
-import { getFamilyDistance, getFamilyPace, getJourneys } from "@/lib/queries";
-import { stravaConfigured } from "@/lib/strava";
+import { getFamilyDistance, getFamilyPace, getFamilyToday, getJourneys } from "@/lib/queries";
+import { stravaConfigured, syncStrava } from "@/lib/strava";
 
 // The time ranges for "How far we've come". days = how far back to count; null = everything.
 const RANGES = [
@@ -22,15 +22,19 @@ const RANGES = [
 // so only people who connected Strava move the family along.
 export default async function JourneyPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const me = await requireMember();
+  // Pull your new Strava activities first (at most every 10 minutes, like Today), so your miles
+  // from today are on the journeys when you look. A Strava outage must never break the page.
+  await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
   const chosen = (await searchParams).range;
   const range = RANGES.find((r) => r.key === chosen) ?? RANGES[3];
   // "the last 30 days" includes today, so it starts 29 days back.
   const since = range.days === null ? null : lastDays(me.today, range.days)[0];
 
-  const [journeys, total, pace] = await Promise.all([
+  const [journeys, total, pace, today] = await Promise.all([
     getJourneys(me.family_id),
     getFamilyDistance(me.family_id, since),
     getFamilyPace(me.family_id, me.today),
+    getFamilyToday(me.family_id, me.today),
   ]);
   const milesPerDay = pace.meters_per_day / 1609.344;
   const isAdmin = me.role === "admin";
@@ -52,13 +56,21 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
             <h2 id="headed" className={titleClass}>
               Where we&apos;re headed
             </h2>
+            {journeys.length > 0 && <TodayLine today={today} />}
             {journeys.length === 0 && !isAdmin && (
               <EmptyState title="No journeys yet" description="A family admin can pick somewhere for the family to travel to together." />
             )}
             {/* Two maps across on a laptop. */}
             <div className="grid gap-4 lg:grid-cols-2">
             {journeys.map((j) => (
-              <JourneyCard key={j.id} journey={j} shares={j.shares} startLabel={formatDate(j.start_date)} milesPerDay={milesPerDay}>
+              <JourneyCard
+                key={j.id}
+                journey={j}
+                shares={j.shares}
+                startLabel={formatDate(j.start_date)}
+                milesPerDay={milesPerDay}
+                todayMeters={j.start_date <= me.today ? today.meters : 0}
+              >
                 {isAdmin && (
                   <div className="mt-3 flex justify-end border-t border-divider pt-2">
                     <ActionButton

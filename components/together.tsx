@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Journey, JourneyShare, VolumeRow } from "@/lib/queries";
+import type { FamilyToday, Journey, JourneyShare, VolumeRow } from "@/lib/queries";
 import { hoursMinutes, howLong } from "@/lib/format";
 import { decodePolyline, greatCircle, partOfLine, type LatLng } from "@/lib/geo";
 import { JourneyMap } from "./journey-map";
@@ -146,12 +146,14 @@ export function JourneyCard({
   shares,
   startLabel,
   milesPerDay,
+  todayMeters = 0,
   children,
 }: {
   journey: Journey;
   shares: JourneyShare[];
   startLabel: string;
   milesPerDay: number; // the family's average over the last year, for "how long until we arrive"
+  todayMeters?: number; // what the family added today (0 when the journey starts after today)
   children?: ReactNode; // the admin's controls
 }) {
   const miles = mi(shares.reduce((a, s) => a + s.meters, 0));
@@ -179,8 +181,15 @@ export function JourneyCard({
     <Card className="rise">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className={titleClass}>{journey.title}</h3>
-        <p className={`text-sm tabular-nums ${arrived ? "font-semibold text-success-700" : "text-muted"}`}>
-          {arrived ? "We made it" : `${Math.round(f * 100)}% of the way`}
+        <p className="flex items-center gap-2 text-sm tabular-nums">
+          {todayMeters > 0 && (
+            <span className="rounded-full bg-heart-100 px-2 py-0.5 text-xs font-semibold text-heart-ink">
+              +{fmtMiles(mi(todayMeters))} mi today
+            </span>
+          )}
+          <span className={arrived ? "font-semibold text-success-700" : "text-muted"}>
+            {arrived ? "We made it" : `${Math.round(f * 100)}% of the way`}
+          </span>
         </p>
       </div>
       <p className="mt-1 text-sm text-muted tabular-nums">
@@ -272,5 +281,42 @@ export function RouteSketch({ route, className = "h-12 w-16" }: { route: string;
     <svg viewBox="0 0 64 48" className={`shrink-0 ${className}`} aria-hidden>
       <polyline points={line} fill="none" stroke="var(--strava)" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+// The Journey page's "today" line: what the family added today, and who added it, so everyone
+// can see the journeys moving. Strava syncs when each person opens the app, so the line also
+// says when Strava was last checked.
+export function TodayLine({ today }: { today: FamilyToday }) {
+  const ago = today.synced_minutes_ago;
+  const checked =
+    ago === null
+      ? null
+      : ago < 1
+        ? "just now"
+        : ago < 60
+          ? `${ago} min ago`
+          : ago < 60 * 24
+            ? `${Math.floor(ago / 60)} hr ago`
+            : `${Math.floor(ago / (60 * 24))} days ago`;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-divider bg-surface px-4 py-3 text-sm">
+      <p className="tabular-nums">
+        <span className="font-semibold text-heart-ink">Today: </span>
+        {today.meters > 0 ? (
+          <>
+            <span className="font-semibold text-foreground">+{fmtMiles(mi(today.meters))} miles</span>
+            <span className="text-muted">
+              {" "}
+              ({today.people.map((p) => `${firstName(p.full_name)} ${fmtMiles(mi(p.meters))}`).join(", ")}), added to every
+              journey.
+            </span>
+          </>
+        ) : (
+          <span className="text-muted">no miles yet. They show up here once Strava syncs.</span>
+        )}
+      </p>
+      {checked && <p className="text-xs text-muted">Strava last checked {checked}.</p>}
+    </div>
   );
 }
