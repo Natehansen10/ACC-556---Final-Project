@@ -173,7 +173,7 @@ Warm neutrals, one charcoal action ramp, and one olive for success. Token names 
 - **Focus** (#4a4741): the 2px focus outline on every control (8.2:1 on the page, 9.1:1 on surface).
 
 ### Secondary
-- **Olive** (the `success-*` ramp): `success-100` #eef0e4 (done row tint, "All done today" chip), `success-500` #5c6f5d (brand mark), `success-600` #4f6150 (fills behind white checks, 6.65:1), `success-700` #34432f (text on the tint, 9.2:1).
+- **Olive** (the `success-*` ramp): `success-100` #eef0e4 (done row tint, "All done today" chip), `success-500` #5c6f5d (hover tints), `success-600` #4f6150 (brand mark, fills behind white checks, 6.65:1), `success-700` #34432f (text on the tint, 9.2:1).
 
 ### Tertiary
 - **Strava Orange** (#c93b00, text #b33400): darkened from the brand orange so white text passes AA (5.1:1). Only on Strava's own controls. Unchanged.
@@ -247,6 +247,9 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Goal rings | Each ring draws itself around when Goals opens. | 1100ms | `--ease-out-expo` |
 | Trends | Monthly lines are revealed left to right; bubbles and chain links pop in; weekday columns grow from the floor; flames on live streaks flicker. | 480 to 1400ms | `--ease-out-expo`, `--ease-spring` |
 | Journey surprises | Each Journey picture hides one, started by clicking a landmark or the traveller: fireworks on Everest, a record on the track, a roar from the cougar, a visitor past the globe, a whale in the Atlantic, a cow over the Moon. About 3 seconds each. The runner's legs swing, and the airplane turns to face the way it flies. | about 3s | mixed |
+| Launch | The first page load of a visit (a new tab, or opening the installed app), on any page. Full screen on the page color, so it continues from the phone's own splash. The brand mark pops in, its check draws itself and throws one soft ripple, and "Family Health Tracker" rises word by word. Then the mark flies up and lands exactly on the header's mark while the page fades in underneath (signed in, where the header has no mark, it fades in place). Later loads in the same visit skip it. It is CSS, so it starts at first paint, and it never waits on data. Reduced motion: the mark and name are simply there for 700ms, then the screen fades. | 1.95s in all: 520ms pop, 420ms check, 750ms ripple, 550ms flight | `--ease-spring` (pop), `--ease-out-expo`, cubic-bezier(0.5, 0, 0.1, 1) (flight) |
+| Login entrance | The login page, after Launch when that plays. The headline rises word by word from behind an invisible edge, then the intro line, the sign-in card and the example week fade up (Rise). The example week fills in left to right, a beat per day, and one "today" ring gets its check. Once, never looping. Reduced motion: everything is in place, with the ring already checked. | 650ms per word, 70ms apart; 420ms per mark, 80ms per day; about 2.5s in all | `--ease-out-expo`, `--ease-spring` (marks) |
+| Waiting spinner | The Sign in button while the server answers: a small ring turns beside "Signing in…". Hidden under reduced motion (the words still change). | 700ms a turn | linear |
 | Haptics | A short buzz on check-in, cheer, finishing the day, and each reveal step, on phones that support it (Android). | 8 to 60ms | n/a |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
@@ -321,11 +324,11 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 ### Sign-in page (front door)
 - Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
 - The example board reuses the day-dot marks, is `aria-hidden` and uses generic goal names only. No real names, stats, or quotes.
-- Signed out, the header shows the brand mark (an olive circle with a white check: the app icon without its charcoal tile) beside "Family Health Tracker".
+- Signed out, the header shows the brand mark (an olive circle with a white check: the app icon without its cream tile) beside "Family Health Tracker".
 
 ### Icons and link card
-- `app/icon.svg`: charcoal tile (#222428), olive circle (#5c6f5d), white check. `app/apple-icon.png` and `app/favicon.ico` are rendered from it. `app/opengraph-image.png` is a 1200x630 screenshot of `design/link-card.html`.
-- Install to home screen: `app/manifest.ts` (served as `/manifest.webmanifest`) names the app "Family Health Tracker" (short name "Family Health"), opens it standalone, and uses the page color #f7f1e8 for the splash and theme. Its icons are in `public/icons`, rendered from `app/icon.svg`: `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` (the charcoal fills the whole square and the mark stays inside the middle 80%, so Android can crop it to any shape). `appleWebApp` in `app/layout.tsx` does the same for iPhone. `proxy.ts` lets `.webmanifest` and `.png` load when signed out.
+- `app/icon.svg`: cream tile (#f7f1e8, the page color), olive circle (#4f6150), white check. The cream tile matches the app and stands out on dark and colored wallpapers. `app/apple-icon.png` and `app/favicon.ico` are rendered from it. `app/opengraph-image.png` is a 1200x630 screenshot of `design/link-card.html`.
+- Install to home screen: `app/manifest.ts` (served as `/manifest.webmanifest`) names the app "Family Health Tracker" (short name "Family Health"), opens it standalone, and uses the page color #f7f1e8 for the splash and theme. Its icons are in `public/icons`, rendered from `app/icon.svg`: `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` (the cream fills the whole square and the mark stays inside the middle 80%, so Android can crop it to any shape). `appleWebApp` in `app/layout.tsx` does the same for iPhone. `proxy.ts` lets `.webmanifest` and `.png` load when signed out.
 
 ## Do's and Don'ts
 

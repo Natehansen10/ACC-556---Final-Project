@@ -1,24 +1,36 @@
 import { signIn } from "@/app/actions";
 import { LoginForm } from "@/components/forms";
+import { Words } from "@/components/splash";
 import { Card, CheckIcon, titleClass } from "@/components/ui";
 
 // The front door: proxy.ts sends every signed-out visitor here.
 // Phones: short intro, then the form (above the fold), then the example board.
 // Desktop (lg+): intro and example board on the left, the sign-in card on the right.
+// Entrance (DESIGN.md, Motion, "Login entrance"): the headline rises word by word, the cards
+// fade up after it, and the example week fills in. All of it waits for the launch moment
+// (var(--launch), see globals.css) when that is playing.
+const HEADLINE = "Small daily habits, done together.";
+const after = (ms: number) => ({ animationDelay: `calc(var(--launch) + ${ms}ms)` });
+
 export default function LoginPage() {
   return (
     <div className="mx-auto grid max-w-4xl gap-5 sm:py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto] lg:min-h-[calc(100dvh-12rem)] lg:content-center lg:gap-x-14 lg:gap-y-8 lg:py-6">
       <div className="lg:col-start-1 lg:row-start-1">
-        <h1 className="font-display text-[2.25rem] leading-[1.08] text-balance sm:text-[2.75rem] lg:text-[3.25rem]">
-          Small daily habits, done together.
+        <h1
+          aria-label={HEADLINE}
+          className="font-display text-[2.25rem] leading-[1.08] text-balance sm:text-[2.75rem] lg:text-[3.25rem]"
+        >
+          <span aria-hidden>
+            <Words text={HEADLINE} step={70} afterLaunch />
+          </span>
         </h1>
-        <p className="mt-3 max-w-[60ch] text-sm text-muted text-pretty sm:text-base lg:mt-4">
+        <p style={after(380)} className="rise mt-3 max-w-[60ch] text-sm text-muted text-pretty sm:text-base lg:mt-4">
           Everyone sets a daily health goal, checks in each day, and sees the whole
           family&apos;s progress on one board.
         </p>
       </div>
 
-      <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+      <div style={after(260)} className="rise lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
         <Card>
           <h2 className={titleClass}>Sign in</h2>
           <p className="mt-1 mb-4 text-sm text-muted text-pretty">
@@ -28,7 +40,7 @@ export default function LoginPage() {
         </Card>
       </div>
 
-      <div className="mt-3 lg:col-start-1 lg:row-start-2 lg:mt-0">
+      <div style={after(480)} className="rise mt-3 lg:col-start-1 lg:row-start-2 lg:mt-0">
         <ExampleBoard />
       </div>
     </div>
@@ -43,18 +55,22 @@ const TODAY = 4; // Thursday
 const COLS =
   "grid grid-cols-[minmax(0,1fr)_repeat(4,1.75rem)_2.5rem_repeat(2,1.75rem)] items-center gap-x-1 sm:grid-cols-[minmax(0,1fr)_repeat(7,2.25rem)]";
 
-type Mark = "done" | "missed" | "today" | "upcoming";
+type Mark = "done" | "missed" | "today" | "upcoming" | "checking";
 const d: Mark = "done";
 const m: Mark = "missed";
 const t: Mark = "today";
 const u: Mark = "upcoming";
+const c: Mark = "checking"; // a "today" ring that gets checked while you watch
 
 const ROWS: { label: string; marks: Mark[] }[] = [
   { label: "Walk 30 min", marks: [d, d, m, d, d, u, u] },
-  { label: "Weigh-in", marks: [d, d, d, d, t, u, u] },
+  { label: "Weigh-in", marks: [d, d, d, d, c, u, u] },
   { label: "Take meds", marks: [d, d, d, d, d, u, u] },
   { label: "Drink water", marks: [m, d, d, m, t, u, u] },
 ];
+
+const BOARD_START = 800; // ms after the page starts: the card has risen by then
+const CHECK_AT = BOARD_START + 1300; // the "checking" ring gets its check
 
 function ExampleBoard() {
   return (
@@ -73,12 +89,13 @@ function ExampleBoard() {
           ))}
         </div>
         <ul className="divide-y divide-divider">
-          {ROWS.map((row) => (
+          {ROWS.map((row, r) => (
             <li key={row.label} className={`${COLS} min-h-11`}>
               <span className="min-w-0 truncate text-sm font-medium">{row.label}</span>
               {row.marks.map((mark, i) => (
                 <span key={i} className="flex justify-center">
-                  <Dot mark={mark} />
+                  {/* The week fills in left to right, a beat per day. */}
+                  <Dot mark={mark} delay={BOARD_START + i * 80 + r * 35} />
                 </span>
               ))}
             </li>
@@ -101,17 +118,28 @@ function ExampleBoard() {
 }
 
 // Same marks as DayDots on Today (app/(today)/page.tsx).
-function Dot({ mark }: { mark: Mark }) {
+// With a `delay` (the example week) done and missed marks pop in; the legend's stay still.
+function Dot({ mark, delay }: { mark: Mark; delay?: number }) {
+  const pop = delay === undefined ? "" : "dot-in";
+  const style = delay === undefined ? undefined : after(delay);
+  const done = "flex h-6 w-6 items-center justify-center rounded-full bg-success-600 text-white";
   return (
-    <span className="flex h-6 w-6 items-center justify-center">
+    <span className="relative flex h-6 w-6 items-center justify-center">
       {mark === "done" ? (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-success-600 text-white">
+        <span style={style} className={`${done} ${pop}`}>
           <CheckIcon className="h-3.5 w-3.5" />
         </span>
       ) : mark === "today" ? (
         <span className="h-6 w-6 rounded-full border-2 border-accent-700" />
+      ) : mark === "checking" ? (
+        <>
+          <span className="h-6 w-6 rounded-full border-2 border-accent-700" />
+          <span style={after(CHECK_AT)} className={`demo-check absolute inset-0 ${done}`}>
+            <CheckIcon className="h-3.5 w-3.5" />
+          </span>
+        </>
       ) : mark === "missed" ? (
-        <span className="h-2 w-2 rounded-full bg-faint" />
+        <span style={style} className={`h-2 w-2 rounded-full bg-faint ${pop}`} />
       ) : (
         <span className="h-6 w-6 rounded-full border border-dashed border-upcoming" />
       )}
