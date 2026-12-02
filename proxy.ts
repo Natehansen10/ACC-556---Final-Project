@@ -4,9 +4,10 @@ import { NextResponse, type NextRequest } from "next/server";
 // Runs before every page. It refreshes the login cookie and sends anyone
 // who isn't signed in to /login. (Next.js 16 calls this file "proxy";
 // older versions called it "middleware".)
-// Pages a signed-out visitor may open (/reset sends them on to /forgot with an "expired" note). /api/strava/webhook (called by Strava) and /api/cron
+// Pages a signed-out visitor may open (/reset sends them on to /forgot with an "expired" note;
+// /join/<code> is an invite link). /api/strava/webhook (called by Strava) and /api/cron
 // (called by Vercel) check their own secrets, so the login check is skipped for them entirely.
-const SIGNED_OUT_PAGES = ["/login", "/forgot", "/reset", "/auth/confirm"];
+const SIGNED_OUT_PAGES = ["/login", "/forgot", "/reset", "/auth/confirm", "/join/"];
 const MACHINE_ROUTES = ["/api/strava/webhook", "/api/cron/"];
 
 export async function proxy(request: NextRequest) {

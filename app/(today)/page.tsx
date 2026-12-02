@@ -67,7 +67,7 @@ type Goal = { goal_id: string; title: string; frequency_per_week: number; days: 
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ strava?: string; password?: string }>;
+  searchParams: Promise<{ strava?: string; password?: string; joined?: string }>;
 }) {
   const me = await requireMember();
   // Pull new Strava activities first (at most every 10 minutes), so auto check-ins show below.
@@ -77,7 +77,9 @@ export default async function TodayPage({
   const notice =
     params.password === "updated"
       ? { ok: true, text: "Password updated. Use the new one next time you sign in." }
-      : STRAVA_NOTICES[params.strava ?? ""];
+      : params.joined === "1"
+        ? { ok: true, text: `Welcome to ${me.family_name}. Add your first goal to get started.` }
+        : STRAVA_NOTICES[params.strava ?? ""];
 
   // On the 1st, yesterday belongs to last month. If that month's prize is already awarded, it is
   // closed, so the "yesterday" buttons are not offered.
@@ -187,11 +189,27 @@ export default async function TodayPage({
         {stravaConfigured() && <StravaPanel memberId={me.id} hasGoals={myGoals.length > 0} />}
       </Card>
 
+      {others.length === 0 && (
+        <Card className="rise [animation-delay:160ms]">
+          <h2 className={titleClass}>Invite your family</h2>
+          <p className="mt-1 mb-4 text-sm text-muted text-pretty">
+            It&apos;s just you so far. Send the invite link and everyone&apos;s progress shows up here.
+          </p>
+          <Link href="/family" className={buttonClass}>
+            Get the invite link
+          </Link>
+        </Card>
+      )}
       {others.length > 0 && (
         <section aria-labelledby="family-heading" className="flex flex-col gap-3">
-          <h2 id="family-heading" className={titleClass}>
-            Family
-          </h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="family-heading" className={titleClass}>
+              Family
+            </h2>
+            <Link href="/family" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-accent-700 press hover:bg-accent-100">
+              Invite
+            </Link>
+          </div>
           {/* One tile per person: their circle fills as they check in today, their week is the
               row of dots, and the heart cheers their latest check-in. Pictures first, few words. */}
           <ul className="rise grid gap-3 sm:grid-cols-2 [animation-delay:160ms]">
