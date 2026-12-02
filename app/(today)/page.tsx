@@ -124,7 +124,7 @@ export default async function TodayPage({
         peopleWithGoals={withGoals.size}
         peopleCheckedIn={checkedIn.size}
         everyoneDone={everyoneDone}
-        refresh={me.role === "admin" && stravaConfigured() ? <PulseRefresh action={refreshFamilyPulse} /> : undefined}
+        refresh={stravaConfigured() ? <PulseRefresh action={refreshFamilyPulse} /> : undefined}
       />
 
       {/* On a laptop: your goals on the left, the family on the right. Stacked on phones. */}

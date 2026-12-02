@@ -259,7 +259,7 @@ export function ActionButton({
   );
 }
 
-// The small round refresh button in the Family pulse header (family admin only): syncs
+// The small round refresh button in the Family pulse header: syncs
 // everyone's Strava. The icon turns while it works; the result sits on its own line under the
 // heading. "contents" makes the button and the message direct children of the header row.
 export function PulseRefresh({ action }: { action: ButtonAction }) {

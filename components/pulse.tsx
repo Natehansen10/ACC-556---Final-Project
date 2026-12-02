@@ -83,7 +83,7 @@ export function Pulse({
   peopleWithGoals: number;
   peopleCheckedIn: number;
   everyoneDone: boolean;
-  refresh?: ReactNode; // the Strava refresh button (family admin only), at the end of the header
+  refresh?: ReactNode; // the Strava refresh button, at the end of the header
 }) {
   // Place the beats, nudging any that would overlap the one before.
   const placed = placeBeats(beats);

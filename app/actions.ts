@@ -527,13 +527,12 @@ export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionStat
   }
 }
 
-// Today, the refresh button on the Family pulse (family admin only): pull this month's Strava
+// Today, the refresh button on the Family pulse (anyone in the family): pull this month's Strava
 // activities for everyone who connected, so their check-ins show on the pulse without each
 // person opening the app. Skips the past-year import that "Sync everyone" on Volume does.
 export async function refreshFamilyPulse(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
-  if (me.role !== "admin") return { ok: false, message: "Only a family admin can refresh everyone." };
   try {
     const r = await syncFamilyStrava(me.family_id, false);
     refresh();
