@@ -46,7 +46,7 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div style={after(260)} className="rise relative lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+      <div style={after(260)} className="rise relative isolate lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
         <Crown />
         <Card>
           <h2 className={titleClass}>Sign in</h2>
@@ -64,17 +64,54 @@ export default function LoginPage() {
   );
 }
 
-// The Leaderboard's crown (components/podium.tsx), floating down to sit tilted on the sign-in
-// card's top right corner: a hint that there are rankings inside. Decorative only.
+// A crown, in the Leaderboard's gold, floats down like a feather and comes to rest around the
+// sign-in card's top right corner: a hint that there are rankings inside. Decorative only.
+//
+// "Around" is done with two drawings that move together. The back wall of the crown sits
+// behind the card and the front band sits in front of it, so the card's corner pokes up
+// through the ring. When it lands it gives a small hop and throws a few specks (a cheer).
+const CROWN_AT = 900; // ms: when the crown starts to fall
+const CROWN_LANDS = CROWN_AT + 2160; // it touches the corner 90% of the way through 2400ms
+const CROWN_BOX = "pointer-events-none absolute -top-[4.5px] -right-[8px]";
+const CHEER = [
+  // angle from straight up (clockwise), how far it flies, color
+  [-78, 26, "#d9b23c"],
+  [-54, 36, "var(--heart)"],
+  [-31, 42, "#d9b23c"],
+  [-10, 46, "var(--color-success-600)"],
+  [10, 40, "#d9b23c"],
+  [27, 34, "var(--heart)"],
+  [45, 23, "#d9b23c"],
+  [68, 17, "var(--color-success-600)"],
+] as const;
+
 function Crown() {
+  const svg = "crown-land block h-[29px] w-[44px] overflow-visible";
   return (
-    <span aria-hidden className="pointer-events-none absolute -top-[16px] -right-[6px] z-10">
-      <svg viewBox="-1 -1 42 23" style={after(1200)} className="crown-land block h-[24px] w-[42px]">
-        <path d="M4 20 L2 6 L12 13 L20 2 L28 13 L38 6 L36 20 Z" fill="#d9b23c" stroke="#b8922a" strokeWidth="1.2" strokeLinejoin="round" />
-        <circle cx="2" cy="6" r="2" fill="#d9b23c" />
-        <circle cx="20" cy="2" r="2" fill="#d9b23c" />
-        <circle cx="38" cy="6" r="2" fill="#d9b23c" />
-      </svg>
+    <span aria-hidden>
+      <span className={`${CROWN_BOX} -z-10`}>
+        <svg viewBox="0 3 50 33" style={after(CROWN_AT)} className={svg}>
+          {/* The far side of the ring, seen from a little above. */}
+          <path d="M4 17 Q25 4 46 17 L44 27 Q25 20 6 27 Z" fill="#a8811f" stroke="#8f6d18" strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <span className={`${CROWN_BOX} z-10`}>
+        <svg viewBox="0 3 50 33" style={after(CROWN_AT)} className={svg}>
+          <path d="M6 27 L3 11 L15 21 L25 6 L35 21 L47 11 L44 27 Q25 35 6 27 Z" fill="#d9b23c" stroke="#b8922a" strokeWidth="1.2" strokeLinejoin="round" />
+          <circle cx="3" cy="11" r="2.2" fill="#d9b23c" />
+          <circle cx="25" cy="6" r="2.2" fill="#d9b23c" />
+          <circle cx="47" cy="11" r="2.2" fill="#d9b23c" />
+        </svg>
+      </span>
+      <span className="cheer pointer-events-none absolute top-[6px] right-[6px] z-10 h-0 w-0">
+        {CHEER.map(([a, d, color], i) => (
+          <span
+            key={a}
+            className="absolute -top-[3px] -left-[3px] h-1.5 w-1.5 rounded-full"
+            style={{ "--a": `${a}deg`, "--d": `${d}px`, background: color, ...after(CROWN_LANDS + (i % 3) * 40) } as React.CSSProperties}
+          />
+        ))}
+      </span>
     </span>
   );
 }

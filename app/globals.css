@@ -947,32 +947,62 @@ html[data-launch] .splash {
 .demo-check {
   animation: check-pop 420ms var(--ease-out-expo) both;
 }
-/* Login: the crown floats down, swaying, and settles tilted on the sign-in card's corner.
-   It turns about the middle of its base, which is the point that rests on the corner. */
+/* Login: the crown falls like a feather: it swings side to side, less each time, tipping
+   into each swing, then touches the corner, gives one small hop and settles. It turns about
+   the middle of its ring, which is where the card's corner ends up. It only ever swings to
+   the left of where it lands, so it never crosses the edge of a phone screen. */
 .crown-land {
-  transform-origin: 50% 92%;
-  transform: rotate(32deg);
-  animation: crown-land 1300ms cubic-bezier(0.45, 0, 0.55, 1) both;
+  transform-origin: 50% 63.6%;
+  transform: rotate(40deg);
+  animation: crown-land 2400ms cubic-bezier(0.37, 0, 0.63, 1) both;
 }
 @keyframes crown-land {
   0% {
     opacity: 0;
-    transform: translate(-26px, -84px) rotate(-6deg);
+    transform: translate(-64px, -150px) rotate(-20deg);
   }
-  14% {
+  7% {
     opacity: 1;
   }
-  38% {
-    transform: translate(-4px, -50px) rotate(30deg);
+  20% {
+    transform: translate(-12px, -122px) rotate(26deg);
   }
-  66% {
-    transform: translate(-13px, -16px) rotate(16deg);
+  40% {
+    transform: translate(-58px, -88px) rotate(-14deg);
   }
-  86% {
-    transform: translate(0, 1.5px) rotate(35deg);
+  58% {
+    transform: translate(-8px, -54px) rotate(38deg);
+  }
+  75% {
+    transform: translate(-30px, -24px) rotate(12deg);
+  }
+  90% {
+    transform: translate(0, 0) rotate(43deg);
+    animation-timing-function: var(--ease-out-expo);
+  }
+  95% {
+    transform: translate(-1px, -5px) rotate(35deg);
+    animation-timing-function: ease-in;
   }
   100% {
-    transform: translate(0, 0) rotate(32deg);
+    transform: translate(0, 0) rotate(40deg);
+  }
+}
+/* The cheer when it lands: a few specks fly up and out from the corner, once. */
+.cheer > span {
+  animation: cheer 900ms var(--ease-out-expo) both;
+}
+@keyframes cheer {
+  0% {
+    transform: rotate(var(--a)) translateY(0) scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(0.35);
+    opacity: 0;
   }
 }
 /* The spinner in a button that is waiting on the server. */
@@ -1066,6 +1096,7 @@ html[data-launch] .splash {
     stroke-dashoffset: 0;
   }
   .splash-ring,
+  .cheer,
   .spin {
     display: none;
   }
