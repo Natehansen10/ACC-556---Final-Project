@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 // Trends charts. Plain HTML/CSS bars drawn on the server from the rows the report's SQL returned:
@@ -40,6 +41,8 @@ export function Tip({
   align = "center",
   className = "",
   style,
+  href,
+  current,
   children,
 }: {
   value: string;
@@ -49,14 +52,19 @@ export function Tip({
   align?: "center" | "left" | "right";
   className?: string;
   style?: React.CSSProperties;
+  href?: string; // with a link, the mark is also something you can click, tap, or press Enter on
+  current?: boolean; // this mark is the one the page is showing
   children: ReactNode;
 }) {
+  const Mark = href ? Link : "div";
   return (
-    <div
-      tabIndex={0}
+    <Mark
+      href={href as string}
+      tabIndex={href ? undefined : 0}
       style={style}
       aria-label={label ?? `${value}, ${detail}`}
-      className={`group relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}
+      aria-current={current ? "true" : undefined}
+      className={`group relative block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}
     >
       {children}
       <span
@@ -72,7 +80,7 @@ export function Tip({
           </>
         )}
       </span>
-    </div>
+    </Mark>
   );
 }
 

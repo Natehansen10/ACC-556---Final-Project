@@ -315,6 +315,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 
 ### Workout cards
 - Hover cards use the charcoal tooltip (`Tip` with a `card`), 15rem wide: the workout's title in semibold, then one line of numbers ("Run · 5 mi · 40m · 152 bpm"), then the goal or the note. Several workouts are split by a hairline, newest first. They open on hover, on tap, and on keyboard focus, on the Pulse's beats, the 26-week grid's squares, and the arrow on each Today tile. On a phone the tile arrow's first tap shows the card and the second opens the page.
+- A square in the 26-week grid that has a workout is a link: it opens that day in the workout card above ("Past workout", the date, and "Back to today"), with the same heartbeat and map. The day being shown gets a dark ring (`accent-900`). Squares with no workout stay hover cards only.
 - "Today's workout" (person page): the heartbeat line with the bpm number beside it (under it on phones), then each workout: title, one muted line (sport, start time, goal), a map of the route (h-56, h-72 from `sm`; the Journey map's tiles, border, and radius), then the numbers as tint tiles (the deep dive's tile). The route is a heart line 4px wide over a faint stone line, and nothing within 200 metres of its start or finish is ever drawn. One finger scrolls the page, not the map. A route too short to hide its ends is a small sketch on the right instead. Everywhere else a route is a sketch with no map behind it.
 
 ### Sign-in page (front door)

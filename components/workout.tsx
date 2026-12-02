@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { RouteMap } from "@/components/route-map";
 import { RouteSketch } from "@/components/together";
 import { Card, HeartIcon, titleClass } from "@/components/ui";
@@ -136,24 +137,40 @@ function RestingLine() {
 }
 
 // ------------------------------------------------------------
-// "Today's workout": one person, today only. Nothing is stored: it is drawn from today's rows,
-// so tomorrow it starts empty again on its own.
+// "Today's workout": one person, one day. It opens on today. Picking a day in the 26-week grid
+// below it shows that day here instead (the page passes `day`), with a link back to today.
+// Nothing is stored: it is drawn from that day's rows, so tomorrow it starts empty on its own.
 // ------------------------------------------------------------
 export function TodayWorkout({
   workouts,
+  day,
   today,
+  backHref,
   first,
   isMe,
 }: {
-  workouts: Workout[]; // this person's workouts today, newest first
+  workouts: Workout[]; // this person's workouts on `day`, newest first
+  day: string; // the day being shown
   today: string;
+  backHref: string; // this page showing today again
   first: string;
   isMe: boolean;
 }) {
+  const past = day !== today;
   const heading = (
     <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
-      <h2 className={titleClass}>Today&rsquo;s workout</h2>
-      <p className="text-sm text-muted">{formatDay(today)}</p>
+      <h2 className={titleClass}>{past ? "Past workout" : <>Today&rsquo;s workout</>}</h2>
+      <p className="text-sm text-muted">
+        {formatDay(day)}
+        {past && (
+          <>
+            {" · "}
+            <Link href={backHref} className="inline-flex min-h-11 items-center font-semibold text-accent-700 underline decoration-divider underline-offset-4 hover:text-accent-900">
+              Back to today
+            </Link>
+          </>
+        )}
+      </p>
     </div>
   );
 

@@ -37,11 +37,11 @@ export default async function PersonPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ range?: string }>;
+  searchParams: Promise<{ range?: string; day?: string }>;
 }) {
   const me = await requireMember();
   const { id } = await params;
-  const { range: rangeParam } = await searchParams;
+  const { range: rangeParam, day: dayParam } = await searchParams;
   const range = DEEP_DIVE_RANGES.find((r) => r.key === rangeParam)?.key ?? "all";
   if (!UUID_RE.test(id)) notFound();
   const person = await getPerson(me.family_id, id);
@@ -52,16 +52,20 @@ export default async function PersonPage({
   // The grid ends on this week's Saturday, so today sits in the last column.
   const dow = new Date(`${me.today}T00:00:00Z`).getUTCDay();
   const gridDays = WEEKS * 7 - (6 - dow);
+  const gridList = lastDays(me.today, gridDays);
+  // The day the workout card shows: today, unless the link asks for a day inside the grid
+  // (?day=2026-11-14, what a grid square links to). Anything else falls back to today.
+  const askedDay = dayParam && gridList.includes(dayParam) ? dayParam : me.today;
 
   const [workouts, streaks, records, trophies, fans, recent, goals, deepDive] = await Promise.all([
-    // Every workout in the grid's window, newest first. The route line comes back for today
-    // only (the Today's workout card draws it on a map).
+    // Every workout in the grid's window, newest first. The route line comes back for one day
+    // only: the day the workout card is showing, which draws it on a map.
     getWorkouts(me.family_id, {
       personId: person.id,
-      from: lastDays(me.today, gridDays)[0],
+      from: gridList[0],
       to: me.today,
       timezone: me.timezone,
-      routeDay: me.today,
+      routeDay: askedDay,
     }),
     runReport(findReport("streaks"), me.family_id, person.id, me.today),
     getRecords(person.id, me.month),
@@ -73,6 +77,16 @@ export default async function PersonPage({
       ? getDeepDive(me.family_id, person.id, rangeStart(range, me.today))
       : Promise.resolve(null),
   ]);
+
+  // A past day with no workout has nothing to show, so the card stays on today.
+  const shownDay = workouts.some((w) => w.day === askedDay) ? askedDay : me.today;
+  // Links that pick a day keep the deep dive's range. `key` on the card restarts its motion.
+  const dayHref = (day: string) => {
+    const q = new URLSearchParams();
+    if (day !== me.today) q.set("day", day);
+    if (range !== "all") q.set("range", range);
+    return `/people/${person.id}${q.size ? `?${q}` : ""}#today`;
+  };
 
   const streakRows = streaks.rows.map((r) => ({
     goal: String(r.goal),
@@ -146,14 +160,23 @@ export default async function PersonPage({
         ))}
       </dl>
 
-      <TodayWorkout workouts={workouts.filter((w) => w.day === me.today)} today={me.today} first={first} isMe={isMe} />
+      <TodayWorkout
+        key={shownDay}
+        workouts={workouts.filter((w) => w.day === shownDay)}
+        day={shownDay}
+        today={me.today}
+        backHref={dayHref(me.today)}
+        first={first}
+        isMe={isMe}
+      />
 
       <Card className="rise [animation-delay:80ms]">
         <h2 className={`${titleClass} mb-1`}>Last {WEEKS} weeks</h2>
         <p className="mb-4 text-sm text-muted text-pretty">
-          One square per day. Darker means more check-ins that day. Point at, tap, or tab to a day to see the workout.
+          One square per day. Darker means more check-ins that day. Point at or tab to a day to see the workout.
+          Click or tap a day with a workout to open it above, with its route on a map.
         </p>
-        <YearGrid workouts={workouts} today={me.today} days={gridDays} />
+        <YearGrid workouts={workouts} today={me.today} days={gridDays} shown={shownDay} dayHref={dayHref} />
       </Card>
 
       {theirGoals.length > 0 && (
@@ -294,8 +317,21 @@ export default async function PersonPage({
 
 // 26 columns (weeks, oldest on the left), 7 rows (Sunday on top). Olive = check-ins that day.
 // Each square's card says what the workout was that day: every check-in's goal, and for a
-// Strava one the activity's name, sport, distance, time, and heart rate.
-function YearGrid({ workouts, today, days }: { workouts: Workout[]; today: string; days: number }) {
+// Strava one the activity's name, sport, distance, time, and heart rate. A day with a workout
+// is a link: it opens that day in the workout card above the grid.
+function YearGrid({
+  workouts,
+  today,
+  days,
+  shown,
+  dayHref,
+}: {
+  workouts: Workout[];
+  today: string;
+  days: number;
+  shown: string; // the day the workout card is showing
+  dayHref: (day: string) => string;
+}) {
   // The rows arrive newest first, so each day's list is already in that order.
   const byDay = new Map<string, Workout[]>();
   for (const w of workouts) byDay.set(w.day, [...(byDay.get(w.day) ?? []), w]);
@@ -329,7 +365,7 @@ function YearGrid({ workouts, today, days }: { workouts: Workout[]; today: strin
       <div
         // While the mouse is over the grid, a square that kept focus from an earlier click
         // hides its card, so two cards never overlap.
-        className="mt-1 grid grid-flow-col gap-[3px] [&:hover>div:focus:not(:hover)>[role=tooltip]]:hidden"
+        className="mt-1 grid grid-flow-col gap-[3px] [&:hover>:focus:not(:hover)>[role=tooltip]]:hidden"
         style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)" }}
         role="img"
         aria-label={`${total} check-ins on ${active} days in the last ${WEEKS} weeks`}
@@ -346,7 +382,9 @@ function YearGrid({ workouts, today, days }: { workouts: Workout[]; today: strin
               key={day}
               value={count}
               detail={formatDay(day)}
-              label={`${formatDay(day)}: ${dayWorkouts.length === 0 ? "no workout" : dayWorkouts.map(workoutSentence).join("; ")}`}
+              label={`${formatDay(day)}: ${dayWorkouts.length === 0 ? "no workout" : `${dayWorkouts.map(workoutSentence).join("; ")}. Open this day.`}`}
+              href={dayWorkouts.length > 0 ? dayHref(day) : undefined}
+              current={day === shown}
               card={
                 <>
                   <span className="block text-white/80">
@@ -363,7 +401,7 @@ function YearGrid({ workouts, today, days }: { workouts: Workout[]; today: strin
                 </>
               }
               align={i < cells.length / 3 ? "left" : i > (2 * cells.length) / 3 ? "right" : "center"}
-              className={`aspect-square !rounded-[3px] sm:!rounded-[5px] ${cls} ${day === today ? "ring-2 ring-accent-700 ring-offset-1 ring-offset-surface" : ""}`}
+              className={`aspect-square !rounded-[3px] sm:!rounded-[5px] ${cls} ${day === shown ? "ring-2 ring-accent-900 ring-offset-2 ring-offset-surface" : day === today ? "ring-2 ring-accent-700 ring-offset-1 ring-offset-surface" : ""}`}
             >
               <span className="sr-only">{formatDay(day)}</span>
             </Tip>
