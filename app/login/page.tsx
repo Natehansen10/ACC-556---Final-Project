@@ -9,7 +9,7 @@ import { Card, CheckIcon, titleClass } from "@/components/ui";
 // Entrance (DESIGN.md, Motion, "Login entrance"): the headline rises word by word, the cards
 // fade up after it, and the example week fills in. All of it waits for the launch moment
 // (var(--launch), see globals.css) when that is playing.
-const HEADLINE = "Small daily habits, done together.";
+const HEADLINE = "Health, done together";
 const after = (ms: number) => ({ animationDelay: `calc(var(--launch) + ${ms}ms)` });
 
 export default function LoginPage() {
@@ -25,8 +25,7 @@ export default function LoginPage() {
           </span>
         </h1>
         <p style={after(380)} className="rise mt-3 max-w-[60ch] text-sm text-muted text-pretty sm:text-base lg:mt-4">
-          Everyone sets a daily health goal, checks in each day, and sees the whole
-          family&apos;s progress on one board.
+          See the whole family&apos;s progress on one board.
         </p>
       </div>
 
