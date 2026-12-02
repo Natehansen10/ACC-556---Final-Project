@@ -527,6 +527,36 @@ export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionStat
   }
 }
 
+// Today, the refresh button on the Family pulse (family admin only): pull this month's Strava
+// activities for everyone who connected, so their check-ins show on the pulse without each
+// person opening the app. Skips the past-year import that "Sync everyone" on Volume does.
+export async function refreshFamilyPulse(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return { ok: false, message: "Only a family admin can refresh everyone." };
+  try {
+    const r = await syncFamilyStrava(me.family_id, false);
+    refresh();
+    if (r.people === 0) return { ok: false, message: "No one has connected Strava yet." };
+    if (r.failed.length > 0) {
+      return {
+        ok: false,
+        message: `Couldn't reach Strava for ${formatNames(r.failed)}. They may need to connect again.`,
+      };
+    }
+    return {
+      ok: true,
+      message:
+        r.checkedIn === 0
+          ? "Up to date. No new check-ins from Strava."
+          : `${r.checkedIn} new check-in${r.checkedIn === 1 ? "" : "s"} from Strava.`,
+    };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, message: "Couldn't reach Strava. Try again in a minute." };
+  }
+}
+
 // Journey page, family admin only: add a family journey (a shared distance goal).
 // The family can track several at once (up to 8); each counts miles from its own start date.
 export async function setJourney(_prev: ActionState, formData: FormData): Promise<ActionState> {

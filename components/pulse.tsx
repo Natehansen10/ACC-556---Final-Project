@@ -1,4 +1,5 @@
 import { hoursMinutes, sportName, workoutDistance } from "@/lib/format";
+import type { ReactNode } from "react";
 import type { PulseBeat } from "@/lib/queries";
 import { Tip } from "./charts";
 
@@ -74,6 +75,7 @@ export function Pulse({
   peopleWithGoals,
   peopleCheckedIn,
   everyoneDone,
+  refresh,
 }: {
   beats: PulseBeat[];
   nowMinute: number;
@@ -81,6 +83,7 @@ export function Pulse({
   peopleWithGoals: number;
   peopleCheckedIn: number;
   everyoneDone: boolean;
+  refresh?: ReactNode; // the Strava refresh button (family admin only), at the end of the header
 }) {
   // Place the beats, nudging any that would overlap the one before.
   const placed = placeBeats(beats);
@@ -96,8 +99,8 @@ export function Pulse({
 
   return (
     <section aria-labelledby="pulse-heading" className="rise rounded-[28px] border border-divider bg-surface p-4 sm:rounded-[32px] sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 id="pulse-heading" className="font-display text-xl leading-6 sm:text-[1.375rem] sm:leading-7">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="pulse-heading" className="mr-auto font-display text-xl leading-6 sm:text-[1.375rem] sm:leading-7">
           Family pulse
         </h2>
         {everyoneDone ? (
@@ -111,6 +114,7 @@ export function Pulse({
             </p>
           )
         )}
+        {refresh}
       </div>
 
       {/* While the mouse is over the line, a beat that kept focus from an earlier click hides

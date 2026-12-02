@@ -3,13 +3,14 @@ import {
   cheer,
   disconnectStrava,
   logCheckin,
+  refreshFamilyPulse,
   syncStravaNow,
   thankCheers,
   uncheer,
   undoCheckin,
 } from "@/app/actions";
 import { DayRing } from "@/components/feel";
-import { ActionButton, CheckRow, NoteCheckinForm } from "@/components/forms";
+import { ActionButton, CheckRow, NoteCheckinForm, PulseRefresh } from "@/components/forms";
 import { Pulse } from "@/components/pulse";
 import { CheerButton, ThanksButton } from "@/components/social";
 import { RouteSketch } from "@/components/together";
@@ -54,6 +55,10 @@ const STRAVA_NOTICES: Record<string, { ok: boolean; text: string }> = {
   failed: { ok: false, text: "Couldn't connect to Strava. Try again in a minute." },
   "not-configured": { ok: false, text: "Strava isn't set up for this app yet (missing API keys)." },
 };
+
+// The refresh button on the Family pulse talks to Strava once per connected person, so give it
+// up to a minute.
+export const maxDuration = 60;
 
 type Goal = { goal_id: string; title: string; frequency_per_week: number; days: TodayCell[] };
 
@@ -119,6 +124,7 @@ export default async function TodayPage({
         peopleWithGoals={withGoals.size}
         peopleCheckedIn={checkedIn.size}
         everyoneDone={everyoneDone}
+        refresh={me.role === "admin" && stravaConfigured() ? <PulseRefresh action={refreshFamilyPulse} /> : undefined}
       />
 
       {/* On a laptop: your goals on the left, the family on the right. Stacked on phones. */}

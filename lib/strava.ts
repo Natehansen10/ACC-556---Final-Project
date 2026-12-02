@@ -279,9 +279,12 @@ export async function importStravaHistory(me: CurrentMember): Promise<number | n
 // It is exactly what each person's own "Sync now" and "Import my past year" would do, using
 // the tokens they stored when they connected. One person failing (say they revoked access on
 // strava.com) doesn't stop the others; their name comes back in "failed".
-export type FamilySyncResult = { people: number; imported: number; failed: string[] };
+//
+// history = false skips step 4 (the past year): the refresh button on the Family pulse only
+// needs this month's activities and the check-ins they make, so it stays quick.
+export type FamilySyncResult = { people: number; imported: number; checkedIn: number; failed: string[] };
 
-export async function syncFamilyStrava(familyId: string): Promise<FamilySyncResult> {
+export async function syncFamilyStrava(familyId: string, history = true): Promise<FamilySyncResult> {
   // Each connected person, with "today" and "this month" in their own time zone
   // (the same columns getCurrentMember returns for the logged-in person).
   const members = await sql<CurrentMember[]>`
@@ -304,14 +307,16 @@ export async function syncFamilyStrava(familyId: string): Promise<FamilySyncResu
   const results = await Promise.allSettled(
     members.map(async (m) => {
       const synced = await syncStrava(m, true);
-      const history = await importStravaHistory(m);
-      return (synced?.imported ?? 0) + (history ?? 0);
+      const past = history ? await importStravaHistory(m) : 0;
+      return { imported: (synced?.imported ?? 0) + (past ?? 0), checkedIn: synced?.checkedIn ?? 0 };
     }),
   );
-  const out: FamilySyncResult = { people: members.length, imported: 0, failed: [] };
+  const out: FamilySyncResult = { people: members.length, imported: 0, checkedIn: 0, failed: [] };
   results.forEach((r, i) => {
-    if (r.status === "fulfilled") out.imported += r.value;
-    else {
+    if (r.status === "fulfilled") {
+      out.imported += r.value.imported;
+      out.checkedIn += r.value.checkedIn;
+    } else {
       console.error(`Strava sync failed for ${members[i].full_name}:`, r.reason);
       out.failed.push(members[i].full_name);
     }
