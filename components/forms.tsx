@@ -46,6 +46,11 @@ export function LoginForm({ action }: { action: FormAction }) {
         />
       </label>
       <button type="submit" disabled={pending} className={`${buttonClass} mt-1`}>
+        {pending && (
+          <svg viewBox="0 0 20 20" className="spin h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden>
+            <path d="M10 3a7 7 0 1 1-7 7" />
+          </svg>
+        )}
         {pending ? "Signing in…" : "Sign in"}
       </button>
       {state && !state.ok && <Alert ok={false}>{state.message}</Alert>}

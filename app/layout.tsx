@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { TabBar, TopNav } from "@/components/nav";
+import { Splash } from "@/components/splash";
 import { getCurrentMember } from "@/lib/auth";
 import "./globals.css";
 
@@ -90,12 +91,13 @@ async function Header() {
   );
 }
 
-// The app icon (app/icon.svg) without its charcoal tile: an olive circle with a check.
-// Shown beside the product name when signed out.
+// The app icon (app/icon.svg) without its cream tile: an olive circle with a check.
+// Shown beside the product name when signed out. The launch moment (components/splash.tsx)
+// finds it by data-brand-mark and lands its big mark exactly on top of it.
 function BrandMark() {
   return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden>
-      <circle cx="12" cy="12" r="10" className="fill-success-500" />
+    <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden data-brand-mark>
+      <circle cx="12" cy="12" r="10" className="fill-success-600" />
       <path
         d="M7.5 12.25l3 3 6-6.5"
         fill="none"
@@ -108,10 +110,18 @@ function BrandMark() {
   );
 }
 
+// Runs before the first paint. The first page load of a visit (a new tab, or opening the
+// installed app) gets data-launch on <html>, which switches on the launch moment in
+// globals.css. Later loads in the same visit (a refresh, coming back from Strava) skip it.
+const launchScript = `try{if(!sessionStorage.getItem("fht-launched")){sessionStorage.setItem("fht-launched","1");document.documentElement.setAttribute("data-launch","")}}catch(e){}`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
+    // suppressHydrationWarning: the script above may add data-launch before React starts.
+    <html lang="en" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
+        <script dangerouslySetInnerHTML={{ __html: launchScript }} />
+        <Splash />
         <Suspense fallback={<header className="min-h-14 border-b border-divider bg-background" />}>
           <Header />
         </Suspense>
