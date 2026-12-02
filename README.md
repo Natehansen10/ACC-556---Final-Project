@@ -42,6 +42,7 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
 | `sql/15_demo_family.sql` | "The Demo Family": 5 fictional people, their goals, check-ins, and cheers for the last two months up to today, for the professor's access. Safe to re-run (it rebuilds itself and never touches The Hansen Family). Part 2 adds the professor's login. |
 | `sql/16_strava_deep_dive.sql` | **Run before deploying the deep dive.** Adds Strava's Relative Effort and start point to `strava_activities`, and the view `v_strava_activity_metrics` (miles, mph, pace, route key per activity) that the Strava deep dive on each person's page reads. Then tap **Sync everyone** on Volume to fill the new columns. |
+| `sql/21_goal_kinds_and_challenges.sql` | **Run before deploying the pushup challenge.** Adds goal kinds (`habit`, `count`, `distance`), `goal_sets` (each logged set of reps), `checkins.amount`, and `challenges` (family challenges like "100 pushups a day"). Every existing goal becomes a `habit` and works as before. Deletes nothing; safe to re-run. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
 | `lib/auth.ts` | Who is logged in → their profile → their family, in one SQL lookup. |

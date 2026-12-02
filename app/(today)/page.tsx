@@ -12,6 +12,7 @@ import {
 import { DayRing } from "@/components/feel";
 import { ActionButton, CheckRow, NoteCheckinForm, PulseRefresh } from "@/components/forms";
 import { Pulse } from "@/components/pulse";
+import { ChallengeCard, RepGoalRow } from "@/components/challenges";
 import { CheerButton, ThanksButton } from "@/components/social";
 import { RouteSketch } from "@/components/together";
 import { WorkoutTipLines, workoutSentence } from "@/components/workout";
@@ -30,6 +31,7 @@ import {
   titleClass,
 } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
+import { getActiveChallenges, getMyRepGoals, type RepGoal } from "@/lib/challenges";
 import { formatDay, formatNames, formatWeekday, weekDays } from "@/lib/format";
 import {
   getFamilyMembers,
@@ -85,13 +87,16 @@ export default async function TodayPage({
   const yesterdayClosed =
     yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
 
-  const [members, cells, pulse, newCheers, workouts] = await Promise.all([
+  const [members, cells, pulse, newCheers, workouts, repGoals, challenges] = await Promise.all([
     getFamilyMembers(me.family_id),
     getTodayBoard(me.family_id, me.today, me.id),
     getPulse(me.family_id, me.today, me.timezone),
     getNewCheers(me.id),
     // Everyone's workouts today, for the card on each tile's arrow.
     getWorkouts(me.family_id, { from: me.today, to: me.today, timezone: me.timezone }),
+    // Count goals (100 pushups a day) and family challenges (sql/21).
+    getMyRepGoals(me.id, me.today, me.month),
+    getActiveChallenges(me.family_id, me.id, me.today),
   ]);
   // This week, Sunday to Saturday. The board query returns the last 7 days, which always
   // covers Sunday through today; later days this week are drawn as empty slots.
@@ -130,6 +135,15 @@ export default async function TodayPage({
         everyoneDone={everyoneDone}
         refresh={stravaConfigured() ? <PulseRefresh action={refreshFamilyPulse} /> : undefined}
       />
+
+      {/* Family challenges: join one, or see the family's total for the one you're in. */}
+      {challenges.length > 0 && (
+        <div className="flex flex-col gap-3">
+          {challenges.map((c) => (
+            <ChallengeCard key={c.id} challenge={c} today={me.today} />
+          ))}
+        </div>
+      )}
 
       {/* On a laptop: your goals on the left, the family on the right. Stacked on phones. */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
@@ -178,7 +192,14 @@ export default async function TodayPage({
           <ul className="flex flex-col gap-4">
             {myGoals.map((g) => (
               <li key={g.goal_id}>
-                <MyGoal goal={g} days={days} today={me.today} yesterday={me.yesterday} yesterdayClosed={yesterdayClosed} />
+                <MyGoal
+                  goal={g}
+                  rep={repGoals.find((r) => r.goal_id === g.goal_id)}
+                  days={days}
+                  today={me.today}
+                  yesterday={me.yesterday}
+                  yesterdayClosed={yesterdayClosed}
+                />
               </li>
             ))}
           </ul>
@@ -296,12 +317,14 @@ export default async function TodayPage({
 // smaller actions (yesterday, note).
 function MyGoal({
   goal: g,
+  rep,
   days,
   today,
   yesterday,
   yesterdayClosed,
 }: {
   goal: Goal;
+  rep?: RepGoal; // set for a count goal (100 pushups a day): drawn as the rep pill instead
   days: string[];
   today: string;
   yesterday: string;
@@ -321,6 +344,18 @@ function MyGoal({
         </div>
         <DayDots goal={g} days={days} today={today} />
       </div>
+    );
+  }
+
+  if (rep) {
+    return (
+      <RepGoalRow
+        goal={rep}
+        today={today}
+        yesterday={yesterday}
+        yesterdayOpen={!!y?.counts && !yesterdayClosed}
+        dots={<DayDots goal={g} days={days} today={today} />}
+      />
     );
   }
 
