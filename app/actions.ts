@@ -530,13 +530,17 @@ export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionStat
 // Today, the refresh button on the Family pulse (anyone in the family): pull this month's Strava
 // activities for everyone who connected, so their check-ins show on the pulse without each
 // person opening the app. Skips the past-year import that "Sync everyone" on Volume does.
+// Cooldown: anyone synced in the last 30 seconds is left out, so spamming the button does nothing.
+const PULSE_COOLDOWN_SECONDS = 30;
+
 export async function refreshFamilyPulse(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
   try {
-    const r = await syncFamilyStrava(me.family_id, false);
+    const r = await syncFamilyStrava(me.family_id, { history: false, cooldownSeconds: PULSE_COOLDOWN_SECONDS });
     refresh();
     if (r.people === 0) return { ok: false, message: "No one has connected Strava yet." };
+    if (r.fresh === r.people) return { ok: true, message: "Just refreshed. Try again in a few seconds." };
     if (r.failed.length > 0) {
       return {
         ok: false,

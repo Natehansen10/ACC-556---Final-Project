@@ -282,12 +282,19 @@ export async function importStravaHistory(me: CurrentMember): Promise<number | n
 //
 // history = false skips step 4 (the past year): the refresh button on the Family pulse only
 // needs this month's activities and the check-ins they make, so it stays quick.
-export type FamilySyncResult = { people: number; imported: number; checkedIn: number; failed: string[] };
+//
+// cooldownSeconds leaves out anyone whose Strava was synced that recently (by this button, by
+// their own "Sync now", or by opening the app), so tapping the button again and again doesn't
+// spend the app's Strava request limit. They are counted in "fresh".
+export type FamilySyncResult = { people: number; fresh: number; imported: number; checkedIn: number; failed: string[] };
 
-export async function syncFamilyStrava(familyId: string, history = true): Promise<FamilySyncResult> {
+export async function syncFamilyStrava(
+  familyId: string,
+  { history = true, cooldownSeconds = 0 }: { history?: boolean; cooldownSeconds?: number } = {},
+): Promise<FamilySyncResult> {
   // Each connected person, with "today" and "this month" in their own time zone
   // (the same columns getCurrentMember returns for the logged-in person).
-  const members = await sql<CurrentMember[]>`
+  const connected = await sql<(CurrentMember & { fresh: boolean })[]>`
     SELECT p.id,
            p.full_name,
            p.role,
@@ -296,13 +303,15 @@ export async function syncFamilyStrava(familyId: string, history = true): Promis
            p.timezone,
            (now() AT TIME ZONE p.timezone)::date::text                    AS today,
            ((now() AT TIME ZONE p.timezone)::date - 1)::text              AS yesterday,
-           date_trunc('month', now() AT TIME ZONE p.timezone)::date::text AS month
+           date_trunc('month', now() AT TIME ZONE p.timezone)::date::text AS month,
+           COALESCE(sc.last_synced_at > now() - make_interval(secs => ${cooldownSeconds}), false) AS fresh
     FROM public.profiles p
     JOIN public.families f            ON f.id = p.family_id
     JOIN public.strava_connections sc ON sc.profile_id = p.id
     WHERE p.family_id = ${familyId}
     ORDER BY p.full_name
   `;
+  const members = connected.filter((m) => !m.fresh);
   // All at once, not one after another, so seven people take a few seconds, not thirty.
   const results = await Promise.allSettled(
     members.map(async (m) => {
@@ -311,7 +320,13 @@ export async function syncFamilyStrava(familyId: string, history = true): Promis
       return { imported: (synced?.imported ?? 0) + (past ?? 0), checkedIn: synced?.checkedIn ?? 0 };
     }),
   );
-  const out: FamilySyncResult = { people: members.length, imported: 0, checkedIn: 0, failed: [] };
+  const out: FamilySyncResult = {
+    people: connected.length,
+    fresh: connected.length - members.length,
+    imported: 0,
+    checkedIn: 0,
+    failed: [],
+  };
   results.forEach((r, i) => {
     if (r.status === "fulfilled") {
       out.imported += r.value.imported;
