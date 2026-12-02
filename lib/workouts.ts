@@ -15,7 +15,7 @@ import { sql } from "./db";
 // family_id, which comes from their login. Another family finds no rows.
 //
 // The start point (start_lat, start_lng) is never selected. The route line is returned only
-// when asked for (today, on a person's page). The page unpacks it on the server and cuts off
+// when asked for (one day, on a person's page: the day its workout card is showing). The page unpacks it on the server and cuts off
 // everything near its start and finish before the map gets it (components/workout.tsx), so the packed route and the
 // places a workout started and ended never reach the browser.
 
@@ -39,7 +39,7 @@ export type Workout = {
 
 // One read for every screen that shows workouts:
 //   Today page   the whole family, today only          (personId = null, from = to = today)
-//   Person page  one person, the grid's 26 weeks       (routeDay = today, for the Today's workout card)
+//   Person page  one person, the grid's 26 weeks       (routeDay = the day the workout card shows)
 //
 //   UNION ALL        check-ins first, then the Strava activities no check-in points at.
 //   LEFT JOIN a      keeps hand check-ins (no activity) with NULL activity columns.
