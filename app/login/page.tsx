@@ -13,8 +13,7 @@ export default function LoginPage() {
           Health, done together
         </h1>
         <p className="mt-3 max-w-[60ch] text-sm text-muted text-pretty sm:text-base lg:mt-4">
-          Everyone sets a daily health goal, checks in each day, and sees the whole
-          family&apos;s progress on one board.
+          See the whole family&apos;s progress on one board.
         </p>
       </div>
 
