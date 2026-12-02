@@ -10,7 +10,7 @@ export default function LoginPage() {
     <div className="mx-auto grid max-w-4xl gap-5 sm:py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto] lg:min-h-[calc(100dvh-12rem)] lg:content-center lg:gap-x-14 lg:gap-y-8 lg:py-6">
       <div className="lg:col-start-1 lg:row-start-1">
         <h1 className="font-display text-[2.25rem] leading-[1.08] text-balance sm:text-[2.75rem] lg:text-[3.25rem]">
-          Small daily habits, done together.
+          Health, done together
         </h1>
         <p className="mt-3 max-w-[60ch] text-sm text-muted text-pretty sm:text-base lg:mt-4">
           Everyone sets a daily health goal, checks in each day, and sees the whole
