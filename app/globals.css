@@ -190,6 +190,20 @@ summary::-webkit-details-marker {
 .pulse-draw {
   animation: pulse-draw 1400ms cubic-bezier(0.45, 0, 0.2, 1) both;
 }
+/* A dot that rides the head of a line drawn by .pulse-draw (same time, same easing). Put the
+   class on a box as wide as the line, with the dot at its right edge. */
+@keyframes head-run {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+}
+.head-run {
+  animation: head-run 1400ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
 /* The "now" dot: a soft ring that grows and fades, about once a second (a resting heartbeat). */
 @keyframes pulse-ping {
   0% {
@@ -1007,6 +1021,7 @@ html[data-launch] .splash {
   html[data-launch] .splash {
     animation: splash-calm 300ms ease-out 700ms forwards;
   }
+  .head-run,
   .splash-bg,
   .splash-line,
   .splash-fly,
