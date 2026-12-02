@@ -310,6 +310,26 @@ about 40 to 80 KB in `profile_photos`. It is served by `/api/photo/<id>`, which,
 only answers people in the same family. Each new photo gets a new address (`?v=<time>`), so phones
 can keep it cached. Run `sql/20_profiles.sql` before deploying.
 
+## Big families on Today
+
+Up to 8 other people, Today shows a full tile for each. From 9, the Family section becomes a
+grid of faces (newest check-in first, then people still to go, then people with no goals today).
+The ring around each face fills as they check in; a check badge means done for the day. Filter
+chips switch between All, Checked in, and Not yet. Tap a face and their full tile (goals, week,
+cheer, workout) slides up in a sheet. **Pin** up to 6 people to keep their full tile above the
+grid. Pins are saved in a cookie on that phone or laptop, not in the database, so there is no SQL
+to run and each device keeps its own.
+
+On a busy day (more than 24 check-ins), beats on the Family pulse that land within about 35
+minutes of each other share one taller spike, and its card lists who checked in.
+
+## Add to Home Screen
+
+On an iPhone or iPad, Today shows a small "Put it on your home screen" card until the app is
+opened from the home screen. **Show me** opens a three-step guide (Share, Add to Home Screen,
+Add). On Android and desktop Chrome the card appears only when the browser offers to install,
+and its **Install** button opens that prompt. **Not now** hides the card on that device for 14 days.
+
 ## Password reset
 
 **Forgot your password?** on the sign-in card opens `/forgot`. Supabase emails a link; the link

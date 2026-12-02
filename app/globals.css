@@ -189,6 +189,73 @@ summary::-webkit-details-marker {
   animation: photo-in 400ms var(--ease-out-expo) both;
 }
 
+/* Today's face grid (big families): faces pop in one after another; the person sheet slides up
+   from the bottom on phones and fades up in the middle on wider screens. */
+@keyframes face-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+.face-in {
+  animation: face-in 420ms var(--ease-out-expo) both;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+.sheet-in[open] {
+  animation: sheet-up 380ms var(--ease-out-expo);
+}
+.sheet-in[open]::backdrop {
+  animation: backdrop-in 300ms ease-out;
+}
+@media (min-width: 40rem) {
+  .sheet-in[open] {
+    animation-name: sheet-pop;
+  }
+}
+
+/* The Add to Home Screen guide: the share icon and "Add" nudge up like a tap, and the menu row
+   glows, a few times and then rest. */
+@keyframes install-nudge {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-4px);
+  }
+}
+.install-nudge {
+  animation: install-nudge 1.4s ease-in-out 0.6s 3;
+}
+@keyframes install-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, #0a84ff 35%, transparent);
+  }
+}
+.install-glow {
+  animation: install-glow 1.4s ease-in-out 0.8s 3;
+}
+
 /* The Pulse: the line is revealed left to right once, like a monitor drawing it. */
 @keyframes pulse-draw {
   from {
@@ -1028,6 +1095,11 @@ html[data-launch] .splash {
 
 @media (prefers-reduced-motion: reduce) {
   .photo-in,
+  .face-in,
+  .install-nudge,
+  .install-glow,
+  .sheet-in[open],
+  .sheet-in[open]::backdrop,
   .bubble-in,
   .tower,
   .flicker,
