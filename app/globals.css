@@ -774,7 +774,7 @@ summary::-webkit-details-marker {
   --launch: 0ms;
 }
 html[data-launch] {
-  --launch: 1450ms;
+  --launch: 1600ms;
 }
 .splash {
   display: none;
@@ -785,7 +785,8 @@ html[data-launch] .splash {
   z-index: 60;
   display: grid;
   place-items: center;
-  animation: splash-gone 1ms linear 1950ms forwards;
+  overflow: hidden;
+  animation: splash-gone 1ms linear 2100ms forwards;
 }
 @keyframes splash-gone {
   to {
@@ -796,7 +797,7 @@ html[data-launch] .splash {
   position: absolute;
   inset: 0;
   background: var(--background);
-  animation: splash-fade 450ms ease-out 1400ms forwards;
+  animation: splash-fade 450ms ease-out 1550ms forwards;
 }
 @keyframes splash-fade {
   to {
@@ -820,15 +821,38 @@ html[data-launch] .splash {
   transform: translate(calc(var(--tx, 0px) * var(--fly)), calc(var(--ty, 0px) * var(--fly)))
     scale(calc(1 + (var(--s, 0.92) - 1) * var(--fly)));
   opacity: calc(1 - (1 - var(--o, 0)) * var(--fly));
-  animation: splash-fly 550ms cubic-bezier(0.5, 0, 0.1, 1) 1350ms forwards;
+  animation: splash-fly 550ms cubic-bezier(0.5, 0, 0.1, 1) 1500ms forwards;
 }
 @keyframes splash-fly {
   to {
     --fly: 1;
   }
 }
+/* The heartbeat line: a strip across the middle of the screen, drawn left to right like the
+   Family pulse (pulse-draw), with a beat either side of the mark. The mark pops in as the
+   line reaches the middle. The svg is 1200px wide and centered, so beats keep their shape
+   on any screen; .ecg fades the strip out at both edges. */
+.splash-line {
+  position: absolute;
+  top: calc(50% - 44px);
+  right: 0;
+  left: 0;
+  height: 88px;
+  overflow: hidden;
+  animation:
+    pulse-draw 650ms cubic-bezier(0.45, 0, 0.2, 1) both,
+    splash-fade 200ms ease-in 1450ms forwards;
+}
+.splash-line > svg {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 600px);
+  width: 1200px;
+  max-width: none;
+  height: 88px;
+}
 .splash-pop {
-  animation: splash-pop 520ms var(--ease-spring) both;
+  animation: splash-pop 520ms var(--ease-spring) 220ms both;
 }
 @keyframes splash-pop {
   from {
@@ -842,7 +866,7 @@ html[data-launch] .splash {
 .splash-check {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: splash-check 420ms var(--ease-out-expo) 260ms forwards;
+  animation: splash-check 420ms var(--ease-out-expo) 480ms forwards;
 }
 @keyframes splash-check {
   to {
@@ -856,7 +880,7 @@ html[data-launch] .splash {
   border-radius: 9999px;
   background: var(--color-success-600);
   opacity: 0;
-  animation: splash-ring 750ms var(--ease-out-expo) 600ms forwards;
+  animation: splash-ring 750ms var(--ease-out-expo) 820ms forwards;
 }
 @keyframes splash-ring {
   from {
@@ -874,7 +898,7 @@ html[data-launch] .splash {
   right: 0;
   left: 0;
   text-align: center;
-  animation: splash-fade 200ms ease-in 1300ms forwards;
+  animation: splash-fade 200ms ease-in 1450ms forwards;
 }
 
 /* Text reveal: each word rises from behind an invisible edge (Words in splash.tsx).
@@ -984,6 +1008,7 @@ html[data-launch] .splash {
     animation: splash-calm 300ms ease-out 700ms forwards;
   }
   .splash-bg,
+  .splash-line,
   .splash-fly,
   .splash-pop,
   .splash-check,
