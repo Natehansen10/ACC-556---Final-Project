@@ -1,5 +1,13 @@
 # SQL study guide for the presentation
 
+> **Read this first.** This guide was written on Nov 30, 2026, before the app grew. It is still
+> right about the ideas (section 2), the target view, Leaderboard, Today, Goals, Trends, and Volume.
+> It does **not** cover what was added after: cheers, Pulse, person pages, the family Journey,
+> the monthly page, the Strava deep dive, or the demo family. The database is now 11 tables and
+> 2 views, not the smaller set in section 1.
+> For the current, complete picture use `docs/SQL_BREAKDOWN.md` and the runnable queries in
+> `sql/18_app_queries.sql`. Use this guide for the concept review and the drill table.
+
 How to use this: read section 1 once, then drill section 2 (the ideas) until you can say each one out loud without looking. Sections 3 to 8 go screen by screen. If the professor points at a screen, find its section and use the "Say this" line.
 
 Every query lives in one of four files:
@@ -15,7 +23,7 @@ Every query lives in one of four files:
 
 ## 1. The database in one minute
 
-Seven tables and one view. Say them in this order, because each one hangs off the one before it.
+The core tables, as of Nov 30 (the app now has 11 tables and 2 views; see `docs/SQL_BREAKDOWN.md` for the full list). Say them in this order, because each one hangs off the one before it.
 
 | Table | One row is | Points to |
 | --- | --- | --- |
