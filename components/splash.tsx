@@ -2,9 +2,11 @@
 
 import { useEffect, useRef } from "react";
 
-// The launch moment: once per app launch, the brand mark pops in on the oatmeal page, its
-// check draws itself, the name rises word by word, and then the mark flies up into the header
-// (where the same mark sits when signed out) while the page fades in underneath.
+// The launch moment: once per app launch, a heartbeat line (the same one as the Family pulse)
+// draws across the oatmeal page. The brand mark pops in where the line crosses the middle, as
+// if it were the next beat; its check draws itself and the name rises word by word. Then the
+// mark flies up into the header (where the same mark sits when signed out) while the page
+// fades in underneath.
 //
 // It is plain CSS (app/globals.css, "Launch"), so it plays from the first paint, before any
 // JavaScript loads. The small script in app/layout.tsx switches it on by putting data-launch
@@ -53,6 +55,9 @@ export function Splash() {
   return (
     <div ref={ref} className="splash" aria-hidden>
       <div className="splash-bg" />
+      <div className="splash-line ecg">
+        <HeartLine beats={[505, 695]} width={1200} height={88} base={44} rise={30} dip={16} />
+      </div>
       <div className="splash-fly">
         <span className="splash-ring" />
         <svg viewBox="0 0 24 24" className="splash-pop relative block h-full w-full">
@@ -70,9 +75,56 @@ export function Splash() {
         </svg>
       </div>
       <p className="splash-name font-display text-xl">
-        <Words text="Family Health Tracker" start={480} step={70} />
+        <Words text="Family Health Tracker" start={650} step={70} />
       </p>
     </div>
+  );
+}
+
+// A heartbeat line (an electrocardiogram strip) in the heart color: flat, with one beat at
+// each x in `beats`. The beat has the same shape as the Family pulse's (components/pulse.tsx):
+// a small bump, a tall spike, a dip, and a second small bump. Sizes are in pixels.
+export function HeartLine({
+  beats,
+  width,
+  height,
+  base, // y of the flat line
+  rise, // how far the spike goes above it
+  dip, // how far the dip goes below it
+  className = "",
+}: {
+  beats: number[];
+  width: number;
+  height: number;
+  base: number;
+  rise: number;
+  dip: number;
+  className?: string;
+}) {
+  const k = rise / 60; // the Family pulse's beat is about 60 tall; scale the bumps to match
+  const beat = (x: number) =>
+    [
+      `L ${x - 13} ${base}`,
+      `Q ${x - 9.5} ${base - 9 * k} ${x - 6} ${base}`,
+      `L ${x - 3} ${base}`,
+      `L ${x} ${base - rise}`,
+      `L ${x + 3} ${base + dip}`,
+      `L ${x + 5.5} ${base}`,
+      `L ${x + 8} ${base}`,
+      `Q ${x + 12} ${base - 12 * k} ${x + 16} ${base}`,
+    ].join(" ");
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className={className} aria-hidden>
+      <path
+        d={`M 0 ${base} ${beats.map(beat).join(" ")} L ${width} ${base}`}
+        fill="none"
+        stroke="var(--heart)"
+        strokeWidth={2.25}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 
