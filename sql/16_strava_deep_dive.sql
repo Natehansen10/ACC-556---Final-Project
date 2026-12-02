@@ -77,14 +77,13 @@ COMMIT;
 -- ============================================================
 
 -- 1. Per sport: how many, how far, how fast on average, and the best single efforts.
---    Average mph is total miles / total hours (time-weighted), not an average of averages,
---    so one short sprint can't skew it.
+--    Average mph is the average of each activity's own speed, so every activity counts the
+--    same however long it was. AVG skips activities with no distance.
 SELECT m.sport_group,
        COUNT(*)                                                     AS activities,
        ROUND(SUM(m.miles), 1)                                       AS total_miles,
        ROUND(SUM(m.moving_time_s) / 3600.0, 1)                      AS hours,
-       ROUND(SUM(m.miles) FILTER (WHERE m.mph IS NOT NULL)
-             / NULLIF(SUM(m.moving_time_s) FILTER (WHERE m.mph IS NOT NULL) / 3600.0, 0), 1) AS avg_mph,
+       ROUND(AVG(m.mph), 1)                                         AS avg_mph,
        ROUND(MAX(m.miles), 1)                                       AS longest_miles,
        ROUND(MAX(m.moving_time_s) / 60.0)                           AS longest_minutes,
        ROUND(SUM(m.climb_ft))                                       AS feet_climbed

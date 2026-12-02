@@ -23,8 +23,10 @@ export type SportSummary = {
   climb_ft: number;
 };
 
-// Average mph = total miles / total hours of the activities that have a distance
-// (time-weighted, so a 2-minute sprint can't drag the average around).
+// Average mph = the average of each activity's own speed: AVG(m.mph). Every activity counts
+// the same, however long it was, so a short fast run moves the average as much as a long slow
+// one. AVG skips activities with no speed (no distance), so they don't count as zero.
+// Before Dec 2026 this was total miles / total hours, which weights long activities more.
 export async function getSportSummary(familyId: string, personId: string, from: string | null): Promise<SportSummary[]> {
   await connection();
   return sql<SportSummary[]>`
@@ -32,8 +34,7 @@ export async function getSportSummary(familyId: string, personId: string, from: 
            COUNT(*)::int                                         AS activities,
            SUM(m.moving_time_s)::int                             AS seconds,
            COALESCE(SUM(m.miles), 0)::float8                     AS miles,
-           (SUM(m.miles) FILTER (WHERE m.mph IS NOT NULL)
-            / NULLIF(SUM(m.moving_time_s) FILTER (WHERE m.mph IS NOT NULL) / 3600.0, 0))::float8 AS avg_mph,
+           AVG(m.mph)::float8                                    AS avg_mph,
            MAX(m.miles) FILTER (WHERE m.miles > 0)::float8       AS longest_miles,
            MAX(m.moving_time_s)::int                             AS longest_s,
            COALESCE(SUM(m.climb_ft), 0)::float8                  AS climb_ft
