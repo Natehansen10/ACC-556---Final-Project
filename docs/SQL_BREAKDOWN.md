@@ -187,6 +187,32 @@ ON CONFLICT DO NOTHING;
 
 File: `lib/strava.ts`.
 
+**What a workout was (shared inside the family)**
+
+```sql
+SELECT w.day, w.goal, w.note, a.name, a.sport_type, a.distance_m, a.moving_time_s,
+       a.average_heartrate, a.suffer_score
+FROM (
+  SELECT g.user_id AS member_id, c.checkin_date AS day, g.title AS goal, c.note,
+         c.strava_activity_id AS activity_id
+  FROM checkins c JOIN goals g ON g.id = c.goal_id
+  UNION ALL
+  SELECT sa.profile_id, sa.activity_date, NULL, NULL, sa.id
+  FROM strava_activities sa
+  WHERE NOT EXISTS (SELECT 1 FROM checkins c WHERE c.strava_activity_id = sa.id)
+) w
+JOIN profiles p ON p.id = w.member_id
+LEFT JOIN strava_activities a ON a.id = w.activity_id
+WHERE p.family_id = $family AND w.day BETWEEN $from AND $to;
+```
+
+- A workout is a check-in. `LEFT JOIN` keeps hand check-ins: their activity columns are NULL, so the card shows the goal and the note.
+- `UNION ALL` adds Strava activities that never became a check-in (a second run that day).
+- One query feeds the Pulse's hover cards, the Today tile arrows, the 26-week grid, and "Today's workout". Nothing is stored for "today": it reads today's rows.
+- The family shares workout details with each other (past Strava's API terms, a family decision). The fence is `p.family_id`: another family gets no rows. The start point is never selected, and the route only leaves the server as a small sketch.
+
+File: `lib/workouts.ts`.
+
 ## 10. Volume and Journey
 
 **Volume buckets**

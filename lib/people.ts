@@ -43,22 +43,6 @@ export async function getPerson(familyId: string, personId: string): Promise<Per
   return row ?? null;
 }
 
-// The grid: how many check-ins on each day, for the last `days` days. Days with none have no row.
-export type DayCount = { day: string; n: number };
-
-export async function getDayCounts(personId: string, today: string, days: number): Promise<DayCount[]> {
-  await connection();
-  return sql<DayCount[]>`
-    SELECT c.checkin_date::text AS day, COUNT(*)::int AS n
-    FROM public.checkins c
-    JOIN public.goals g ON g.id = c.goal_id
-    WHERE g.user_id = ${personId}
-      AND c.checkin_date >  ${today}::date - ${days}::int
-      AND c.checkin_date <= ${today}::date
-    GROUP BY c.checkin_date
-  `;
-}
-
 // Records. Three "best of" questions, each answered with ORDER BY ... LIMIT 1.
 //   best_week:    the Sunday-to-Saturday week with the most check-ins.
 //   best_month:   the finished month with the highest completion rate (same math as the Leaderboard).

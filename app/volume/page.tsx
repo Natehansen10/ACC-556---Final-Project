@@ -81,8 +81,8 @@ const SPORTS = [
 ] as const;
 
 // Volume: how far each person ran, rode, swam, and walked, added up from their Strava activities.
-// Only people who connected Strava appear. The page shows totals only: never an activity's
-// name, date, or single distance (those stay private to their owner, on Today).
+// Only people who connected Strava appear. This page shows totals only. Each single workout
+// (the family shares those too) is on Today and on the person's page.
 export default async function VolumePage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const me = await requireMember();
   const params = await searchParams;
@@ -164,8 +164,8 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                 <div>
                   <h2 className="font-semibold">Add your volume</h2>
                   <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">
-                    Connect Strava and your run, ride, swim, and walk totals show here for the family. Your
-                    activities themselves stay private to you.
+                    Connect Strava and your run, ride, swim, and walk totals show here for the family. The
+                    family also sees each workout on Today and on your page.
                   </p>
                 </div>
                 {/* A plain link, not a form: the route redirects to strava.com. */}

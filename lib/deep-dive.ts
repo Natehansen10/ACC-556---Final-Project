@@ -5,9 +5,12 @@ import { sql } from "./db";
 // The Strava deep dive on each person's page. Every query reads v_strava_activity_metrics
 // (sql/16_strava_deep_dive.sql), which turns each activity into miles, mph, pace, and a route key.
 //
+//   familyId  the VIEWER's family, from their login. Every query joins profiles and filters on
+//             it, so a person id from another family finds nothing.
 //   from      first day to include (NULL = all time). The page's range filter sets it.
-//   showNames activity names are shown only to their owner (Strava's terms, see README).
-//             Everyone else sees the sport and the date. Start points are never returned.
+//
+// The family shares workout details with each other (README, Strava rules), so activity names
+// are returned for everyone in the family, not only the owner. Start points are never returned.
 
 export type SportSummary = {
   sport: string; // 'Run', 'Ride', 'Walk', 'Swim', or Strava's own name (Pickleball, Yoga...)
@@ -22,7 +25,7 @@ export type SportSummary = {
 
 // Average mph = total miles / total hours of the activities that have a distance
 // (time-weighted, so a 2-minute sprint can't drag the average around).
-export async function getSportSummary(personId: string, from: string | null): Promise<SportSummary[]> {
+export async function getSportSummary(familyId: string, personId: string, from: string | null): Promise<SportSummary[]> {
   await connection();
   return sql<SportSummary[]>`
     SELECT m.sport_group                                         AS sport,
@@ -35,7 +38,9 @@ export async function getSportSummary(personId: string, from: string | null): Pr
            MAX(m.moving_time_s)::int                             AS longest_s,
            COALESCE(SUM(m.climb_ft), 0)::float8                  AS climb_ft
     FROM public.v_strava_activity_metrics m
+    JOIN public.profiles p ON p.id = m.profile_id
     WHERE m.profile_id = ${personId}
+      AND p.family_id = ${familyId}
       AND (${from}::date IS NULL OR m.activity_date >= ${from}::date)
     GROUP BY m.sport_group
     ORDER BY seconds DESC
@@ -47,7 +52,7 @@ export type RecordKind = "fastest" | "longest" | "climb" | "hardest";
 export type DeepDiveRecord = {
   kind: RecordKind;
   sport: string;
-  name: string | null; // NULL unless showNames
+  name: string;
   activity_date: string;
   miles: number;
   mph: number | null;
@@ -65,16 +70,18 @@ export type DeepDiveRecord = {
 //   climb    the most feet climbed in one activity, any sport.
 //   hardest  the highest Strava Relative Effort; without one, heart rate x minutes.
 export async function getDeepDiveRecords(
+  familyId: string,
   personId: string,
   from: string | null,
-  showNames: boolean,
 ): Promise<DeepDiveRecord[]> {
   await connection();
   return sql<DeepDiveRecord[]>`
     WITH mine AS (
         SELECT m.*
         FROM public.v_strava_activity_metrics m
+        JOIN public.profiles p ON p.id = m.profile_id
         WHERE m.profile_id = ${personId}
+          AND p.family_id = ${familyId}
           AND (${from}::date IS NULL OR m.activity_date >= ${from}::date)
     ),
     fastest AS (
@@ -121,7 +128,7 @@ export async function getDeepDiveRecords(
     )
     SELECT kind,
            sport_group                           AS sport,
-           CASE WHEN ${showNames} THEN name END  AS name,
+           name,
            activity_date::text,
            COALESCE(miles, 0)::float8            AS miles,
            mph::float8,
@@ -137,7 +144,7 @@ export async function getDeepDiveRecords(
 
 export type FavoriteRoute = {
   sport: string;
-  name: string | null; // the name used most often on it, owner only
+  name: string | null; // the name used most often on it
   times: number;
   miles: number;
   best_mph: number | null;
@@ -148,22 +155,23 @@ export type FavoriteRoute = {
 // Routes done at least twice: same sport, same start (about 100 m), same distance (half a mile).
 // MODE() picks the name used most often on that route.
 export async function getFavoriteRoutes(
+  familyId: string,
   personId: string,
   from: string | null,
-  showNames: boolean,
 ): Promise<FavoriteRoute[]> {
   await connection();
   return sql<FavoriteRoute[]>`
     SELECT m.sport_group                                         AS sport,
-           CASE WHEN ${showNames}
-                THEN MODE() WITHIN GROUP (ORDER BY m.name) END   AS name,
+           MODE() WITHIN GROUP (ORDER BY m.name)                 AS name,
            COUNT(*)::int                                         AS times,
            AVG(m.miles)::float8                                  AS miles,
            MAX(m.mph)::float8                                    AS best_mph,
            MIN(m.pace_s_per_mi)::float8                          AS best_pace_s,
            MAX(m.activity_date)::text                            AS last_date
     FROM public.v_strava_activity_metrics m
+    JOIN public.profiles p ON p.id = m.profile_id
     WHERE m.profile_id = ${personId}
+      AND p.family_id = ${familyId}
       AND m.route_key IS NOT NULL
       AND (${from}::date IS NULL OR m.activity_date >= ${from}::date)
     GROUP BY m.route_key, m.sport_group
@@ -181,12 +189,12 @@ export type DeepDive = {
   routes: FavoriteRoute[];
 } | null;
 
-export async function getDeepDive(personId: string, from: string | null, showNames: boolean): Promise<DeepDive> {
+export async function getDeepDive(familyId: string, personId: string, from: string | null): Promise<DeepDive> {
   try {
     const [sports, records, routes] = await Promise.all([
-      getSportSummary(personId, from),
-      getDeepDiveRecords(personId, from, showNames),
-      getFavoriteRoutes(personId, from, showNames),
+      getSportSummary(familyId, personId, from),
+      getDeepDiveRecords(familyId, personId, from),
+      getFavoriteRoutes(familyId, personId, from),
     ]);
     return { sports, records, routes };
   } catch (err) {

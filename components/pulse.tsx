@@ -1,3 +1,4 @@
+import { hoursMinutes, sportName, workoutDistance } from "@/lib/format";
 import type { PulseBeat } from "@/lib/queries";
 import { Tip } from "./charts";
 
@@ -39,6 +40,22 @@ function beatPath(x: number, height: number) {
 }
 
 type Placed = PulseBeat & { x: number; height: number };
+
+// What the workout was, for a beat's hover card. A Strava check-in: the activity's name, then
+// its sport, distance, moving time, and average heart rate. A hand check-in: the note, if any.
+function beatWorkout(b: PulseBeat): { title: string | null; line: string } {
+  if (b.activity_name === null) return { title: null, line: b.note ? `\u201c${b.note}\u201d` : "Checked in by hand" };
+  const type = b.sport_type ?? "";
+  const line = [
+    sportName(type),
+    workoutDistance(type, b.distance_m),
+    b.moving_time_s ? hoursMinutes(b.moving_time_s) : "",
+    b.heartrate !== null ? `${b.heartrate} bpm` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return { title: b.activity_name, line };
+}
 
 function placeBeats(beats: PulseBeat[]): Placed[] {
   const out: Placed[] = [];
@@ -96,7 +113,9 @@ export function Pulse({
         )}
       </div>
 
-      <div className="relative mt-2 h-28 select-none sm:h-32">
+      {/* While the mouse is over the line, a beat that kept focus from an earlier click hides
+          its card, so two cards never overlap. */}
+      <div className="relative mt-2 h-28 select-none sm:h-32 [&:hover>div:focus:not(:hover)>[role=tooltip]]:hidden">
         <div className="pulse-draw absolute inset-0">
           <svg viewBox={`0 0 ${W} 130`} preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label={summary}>
             {/* The rest of the day: a dotted flat line. */}
@@ -133,18 +152,34 @@ export function Pulse({
         </span>
 
         {/* One focusable target per beat: hover, tap, or tab to see who it was. */}
-        {placed.map((b, i) => (
+        {placed.map((b, i) => {
+          const who = b.member_id === meId ? "You" : b.first_name;
+          const workout = beatWorkout(b);
+          const spoken = `${b.first_name}: ${b.title}, ${b.at}. ${workout.title ? `${workout.title}, ` : ""}${workout.line}`;
+          return (
           <Tip
             key={`${b.member_id}-${b.title}-${i}`}
-            value={b.member_id === meId ? "You" : b.first_name}
+            value={who}
             detail={`${b.title}, ${b.at}`}
-            align={b.x < 250 ? "left" : b.x > 750 ? "right" : "center"}
+            label={spoken}
+            card={
+              <>
+                <span className="block">
+                  <span className="font-semibold">{who}</span>
+                  <span className="text-white/80"> · {b.title}, {b.at}</span>
+                </span>
+                <span className="mt-1.5 block border-t border-white/20 pt-1.5">
+                  {workout.title && <span className="block font-semibold break-words">{workout.title}</span>}
+                  <span className="block text-white/80 tabular-nums break-words">{workout.line}</span>
+                </span>
+              </>
+            }
+            // The card is 15rem wide, so it opens inward from the outer 40% of the line.
+            align={b.x < 400 ? "left" : b.x > 600 ? "right" : "center"}
             className="!absolute inset-y-0 w-9 -translate-x-1/2"
             style={{ left: pct(b.x) }}
           >
-            <span className="sr-only">
-              {b.first_name}: {b.title}, {b.at}
-            </span>
+            <span className="sr-only">{spoken}</span>
             <span
               aria-hidden
               className={`beat-in absolute left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
@@ -153,7 +188,8 @@ export function Pulse({
               style={{ top: `${((BASE - b.height) / 130) * 100}%`, animationDelay: `${Math.min(i * 60, 600) + 500}ms` }}
             />
           </Tip>
-        ))}
+          );
+        })}
         <ol aria-hidden className="absolute inset-x-0 bottom-0 h-4 text-xs text-muted">
           {[
             [6 * 60, "6 AM"],

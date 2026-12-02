@@ -29,9 +29,14 @@ function edge(i: number, n: number): "left" | "center" | "right" {
 }
 
 // A focusable hit area with a tooltip. The value leads, the detail follows.
+// It opens on hover, on tap (a tap focuses it), and on keyboard focus.
+// `card` swaps the one line for richer content (the workout cards): pass spans, not blocks.
+// `label` is what a screen reader hears when the card says more than value and detail.
 export function Tip({
   value,
   detail,
+  card,
+  label,
   align = "center",
   className = "",
   style,
@@ -39,6 +44,8 @@ export function Tip({
 }: {
   value: string;
   detail: string;
+  card?: ReactNode;
+  label?: string;
   align?: "center" | "left" | "right";
   className?: string;
   style?: React.CSSProperties;
@@ -48,18 +55,22 @@ export function Tip({
     <div
       tabIndex={0}
       style={style}
-      aria-label={`${value}, ${detail}`}
+      aria-label={label ?? `${value}, ${detail}`}
       className={`group relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}
     >
       {children}
       <span
         role="tooltip"
-        className={`pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-[16rem] rounded-lg bg-accent-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-[0_4px_12px_rgb(28_27_26/0.08)] group-hover:block group-focus:block ${
-          align === "left" ? "left-0" : align === "right" ? "right-0" : "left-1/2 -translate-x-1/2"
-        }`}
+        className={`pointer-events-none absolute bottom-full z-20 mb-1.5 hidden rounded-lg bg-accent-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-[0_4px_12px_rgb(28_27_26/0.08)] group-hover:block group-focus:block ${
+          card ? "w-60 text-left" : "w-max max-w-[16rem]"
+        } ${align === "left" ? "left-0" : align === "right" ? "right-0" : "left-1/2 -translate-x-1/2"}`}
       >
-        <span className="font-semibold">{value}</span>
-        <span className="text-white/80"> · {detail}</span>
+        {card ?? (
+          <>
+            <span className="font-semibold">{value}</span>
+            <span className="text-white/80"> · {detail}</span>
+          </>
+        )}
       </span>
     </div>
   );
