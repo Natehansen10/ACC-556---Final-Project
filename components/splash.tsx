@@ -45,7 +45,7 @@ export function Splash() {
     aim();
 
     // After this, pages opened in the same visit start their entrances right away.
-    const done = setTimeout(() => root.removeAttribute("data-launch"), 6000);
+    const done = setTimeout(() => root.removeAttribute("data-launch"), 8000);
     return () => {
       clearTimeout(retry);
       clearTimeout(done);
