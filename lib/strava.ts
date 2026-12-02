@@ -387,3 +387,90 @@ export async function disconnectStrava(memberId: string): Promise<void> {
     await tx`DELETE FROM public.strava_connections WHERE profile_id = ${memberId}`;
   });
 }
+
+// ------------------------------------------------------------
+// Webhooks: Strava tells us when something changes, so new workouts arrive (and check in their
+// goals) within seconds, even if nobody opens the app. Set up once with
+// scripts/strava-webhook.mjs (README, Strava webhooks). The route is app/api/strava/webhook.
+// ------------------------------------------------------------
+
+// The family member behind a Strava athlete id, with "today" and "this month" in their time zone
+// (the same columns getCurrentMember returns). recent = synced in the last 20 seconds, so a burst
+// of events for one upload (create, then a title edit) costs one Strava call, not three.
+async function memberForAthlete(athleteId: number) {
+  const [row] = await sql<(CurrentMember & { recent: boolean })[]>`
+    SELECT p.id,
+           p.full_name,
+           p.role,
+           p.family_id,
+           f.name AS family_name,
+           p.timezone,
+           (now() AT TIME ZONE p.timezone)::date::text                    AS today,
+           ((now() AT TIME ZONE p.timezone)::date - 1)::text              AS yesterday,
+           date_trunc('month', now() AT TIME ZONE p.timezone)::date::text AS month,
+           COALESCE(sc.last_synced_at > now() - INTERVAL '20 seconds', false) AS recent
+    FROM public.strava_connections sc
+    JOIN public.profiles p ON p.id = sc.profile_id
+    JOIN public.families f ON f.id = p.family_id
+    WHERE sc.athlete_id = ${athleteId}
+  `;
+  return row ?? null;
+}
+
+// One event, as Strava sends it:
+// { object_type: "activity" | "athlete", object_id, aspect_type: "create" | "update" | "delete",
+//   owner_id (athlete id), subscription_id, event_time, updates: { title?, type?, private?, authorized? } }
+export type StravaWebhookEvent = {
+  object_type: string;
+  object_id: number;
+  aspect_type: string;
+  owner_id: number;
+  subscription_id: number;
+  event_time: number;
+  updates?: Record<string, string>;
+};
+
+export async function handleStravaEvent(e: StravaWebhookEvent): Promise<string> {
+  const member = await memberForAthlete(e.owner_id);
+  if (!member) return "unknown athlete";
+
+  // The person removed the app on strava.com: forget their tokens and activities, as
+  // Disconnect does. Their check-ins stay.
+  if (e.object_type === "athlete" && e.updates?.authorized === "false") {
+    await sql.begin(async (tx) => {
+      await tx`DELETE FROM public.strava_activities WHERE profile_id = ${member.id}`;
+      await tx`DELETE FROM public.strava_connections WHERE profile_id = ${member.id}`;
+    });
+    return "deauthorized";
+  }
+  if (e.object_type !== "activity") return "ignored";
+
+  // Deleted on Strava: delete it here too. A check-in it made stays (strava_activity_id becomes
+  // NULL), the same as Disconnect, so the month's record doesn't change behind anyone's back.
+  if (e.aspect_type === "delete") {
+    await sql`DELETE FROM public.strava_activities WHERE id = ${e.object_id} AND profile_id = ${member.id}`;
+    return "deleted";
+  }
+
+  // Created or edited: run the normal sync for this person. It reads this month's activities in
+  // one call, saves the new ones, and checks in matching goals (same rules as opening Today).
+  if (member.recent) return "recent";
+  const r = await syncStrava(member, true);
+  return `synced ${r?.imported ?? 0} new, ${r?.checkedIn ?? 0} check-ins`;
+}
+
+// Every connected person in every family, for the nightly safety sync (app/api/cron/strava).
+// It catches anything a webhook missed. Anyone synced in the last 6 hours is skipped.
+export async function syncAllFamilies(): Promise<FamilySyncResult[]> {
+  const families = await sql<{ family_id: string }[]>`
+    SELECT DISTINCT p.family_id
+    FROM public.strava_connections sc
+    JOIN public.profiles p ON p.id = sc.profile_id
+    WHERE p.family_id IS NOT NULL
+  `;
+  const out: FamilySyncResult[] = [];
+  for (const f of families) {
+    out.push(await syncFamilyStrava(f.family_id, { history: false, cooldownSeconds: 6 * 3600 }));
+  }
+  return out;
+}

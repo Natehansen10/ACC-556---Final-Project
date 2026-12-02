@@ -67,13 +67,17 @@ type Goal = { goal_id: string; title: string; frequency_per_week: number; days: 
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ strava?: string }>;
+  searchParams: Promise<{ strava?: string; password?: string }>;
 }) {
   const me = await requireMember();
   // Pull new Strava activities first (at most every 10 minutes), so auto check-ins show below.
   // A Strava outage must never break the page, so errors are only logged.
   await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
-  const notice = STRAVA_NOTICES[(await searchParams).strava ?? ""];
+  const params = await searchParams;
+  const notice =
+    params.password === "updated"
+      ? { ok: true, text: "Password updated. Use the new one next time you sign in." }
+      : STRAVA_NOTICES[params.strava ?? ""];
 
   // On the 1st, yesterday belongs to last month. If that month's prize is already awarded, it is
   // closed, so the "yesterday" buttons are not offered.

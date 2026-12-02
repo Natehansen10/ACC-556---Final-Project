@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentMember } from "@/lib/auth";
 import { PG_UNDEFINED_COLUMN, PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
@@ -66,6 +67,56 @@ export async function signOut() {
   const supabase = await createSupabase();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+// ------------------------------------------------------------
+// Password reset, in two steps:
+//   1. /forgot: Supabase emails a reset link. The answer is the same whether or not the email has
+//      an account, so the form can't be used to find out who has one.
+//   2. The link opens /auth/confirm, which signs the person in for this one purpose and sends them
+//      to /reset, where they pick a new password (updatePassword below).
+// The emails only reach family members once Supabase has a custom SMTP sender (README, Password reset).
+// ------------------------------------------------------------
+export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const email = text(formData, "email");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "Enter the email you sign in with." };
+
+  // Where the email link comes back to: this same site (localhost, a preview, or production).
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const supabase = await createSupabase();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${proto}://${host}/auth/confirm?next=/reset`,
+  });
+  if (error) {
+    // Rate limits and "email not authorized" (no custom SMTP yet) land here. Log the real reason,
+    // but tell the person only what they can act on.
+    console.error("Password reset email failed:", error.message);
+    if (error.status === 429) return { ok: false, message: "Too many reset emails. Wait a few minutes and try again." };
+  }
+  return { ok: true, message: "If that email has an account, a reset link is on its way. Check your inbox (and spam)." };
+}
+
+export async function updatePassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const password = typeof formData.get("password") === "string" ? String(formData.get("password")) : "";
+  const confirm = typeof formData.get("confirm") === "string" ? String(formData.get("confirm")) : "";
+  if (password.length < 8) return { ok: false, message: "Use at least 8 characters." };
+  if (password !== confirm) return { ok: false, message: "The two passwords don't match." };
+
+  const supabase = await createSupabase();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "That reset link has expired. Ask for a new one." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (error.code === "same_password") return { ok: false, message: "That's your current password. Pick a new one." };
+    if (error.code === "weak_password") return { ok: false, message: "That password is too easy to guess. Try a longer one." };
+    console.error("Password update failed:", error.message);
+    return { ok: false, message: "Couldn't save the new password. Try again." };
+  }
+  redirect("/?password=updated");
 }
 
 // ------------------------------------------------------------

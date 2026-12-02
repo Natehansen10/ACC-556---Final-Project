@@ -167,8 +167,9 @@ What's left after that is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Known limits (honest list)
 
-- Accounts are created by hand in the Supabase dashboard; there's no invite email, password reset,
-  or change-password page.
+- Accounts are created by hand in the Supabase dashboard; there's no sign-up or invite yet.
+  Password reset works once Supabase has a custom email sender (see Password reset); a signed-in
+  person can change their password at `/reset`.
 - Real data starts in November 2026, so there is no earlier history, and the first prize can be
   awarded on Dec 1.
 - The demo family has no Strava data, so the professor sees Volume and Journey empty.
@@ -189,7 +190,9 @@ automatically ("Run" goals count Strava runs, "Daily walk" counts walks).
 
 1. **Connect** (Today page, your card): you approve the app on strava.com. Strava sends back a
    one-time code; the server trades it for tokens and saves them in `strava_connections`.
-2. **Sync**: when you open Today (at most every 10 minutes) or tap **Sync now**, the server asks
+2. **Sync**: when Strava's webhook says something changed (seconds after an upload), when you
+   open Today (at most every 10 minutes), when you tap **Sync now**, or in the nightly safety sync
+   (3 AM Utah time, for anyone not synced in 6 hours), the server asks
    Strava for this month's activities and inserts the new ones into `strava_activities`
    (`ON CONFLICT (id) DO NOTHING` on Strava's own activity id, so nothing imports twice).
 3. **Auto check-in**: each new activity whose type matches a goal's "Counts from Strava" setting
@@ -231,3 +234,53 @@ automatically ("Run" goals count Strava runs, "Daily walk" counts walks).
   the server reads them, but a production app would encrypt them.
 - Strava's brand guidelines ask for their official "Connect with Strava" button and a "Powered by
   Strava" mark; this version uses a plain orange button.
+
+## Strava webhooks and the nightly sync
+
+Strava calls `/api/strava/webhook` whenever a connected person uploads, edits, or deletes an
+activity, or removes the app on strava.com. The app answers at once and then runs that person's
+normal sync, so the workout and its check-in show up without anyone opening the app. A deleted
+activity is deleted here too (its check-in stays). Removing the app on strava.com forgets the
+person's tokens and activities, the same as **Disconnect**.
+
+Strava does not sign its events, so an event is only a hint: the sync always reads the facts from
+Strava with the person's own token, and events from any other subscription are ignored.
+
+`vercel.json` also runs `/api/cron/strava` once a night (10:00 UTC, 3 AM in Utah). It syncs anyone
+not synced in the last 6 hours, in case a webhook was missed.
+
+**Setup (once)**
+
+1. Make two random strings (for example `openssl rand -hex 16`, twice). In Vercel > Settings >
+   Environment Variables add `STRAVA_WEBHOOK_VERIFY_TOKEN` (the first) and `CRON_SECRET` (the
+   second). Deploy.
+2. On your laptop, with the same values as Vercel:
+   `STRAVA_CLIENT_ID=... STRAVA_CLIENT_SECRET=... STRAVA_WEBHOOK_VERIFY_TOKEN=... node scripts/strava-webhook.mjs create https://<your-app>.vercel.app`
+   Strava checks the address right away; a `201` with an `id` means it worked.
+3. Add `STRAVA_WEBHOOK_SUBSCRIPTION_ID` (that id) in Vercel and redeploy.
+4. Check: upload or edit a Strava activity, then look for `Strava webhook activity ...` in Vercel's
+   logs. `node scripts/strava-webhook.mjs view` shows the subscription; `delete <id>` removes it.
+
+## Password reset
+
+**Forgot your password?** on the sign-in card opens `/forgot`. Supabase emails a link; the link
+opens `/auth/confirm`, which signs the person in for that one purpose and sends them to `/reset`
+to pick a new password (at least 8 characters, typed twice). The answer on `/forgot` is the same
+whether or not the email has an account.
+
+**Setup (once, in Supabase)**
+
+1. Authentication > URL Configuration: set **Site URL** to the production address, and add
+   `https://<your-app>.vercel.app/auth/confirm` (and `http://localhost:3000/auth/confirm` for local
+   testing) to **Redirect URLs**.
+2. **Custom SMTP (required for the family).** Supabase's built-in sender only delivers to members of
+   the Supabase project's team, at about 2 emails an hour
+   ([Supabase docs](https://supabase.com/docs/guides/auth/auth-smtp)). So until this step only your
+   own email gets reset links. Set up a sender (Resend's free plan works: verify a domain you own,
+   then follow [Resend's Supabase guide](https://resend.com/docs/send-with-supabase-smtp)) and enter
+   it under Authentication > Emails > SMTP Settings.
+3. **Recommended:** in Authentication > Emails > Reset Password, change the link to
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset`.
+   With Supabase's default template the link only works in the same browser that asked for it;
+   this one works anywhere, including when the email is opened on a phone and the app lives on the
+   home screen. (`/auth/confirm` handles both kinds of link.)
