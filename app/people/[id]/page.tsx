@@ -55,7 +55,7 @@ export default async function PersonPage({
 
   const [workouts, streaks, records, trophies, fans, recent, goals, deepDive] = await Promise.all([
     // Every workout in the grid's window, newest first. The route line comes back for today
-    // only (the Today's workout card draws it as a sketch).
+    // only (the Today's workout card draws it on a map).
     getWorkouts(me.family_id, {
       personId: person.id,
       from: lastDays(me.today, gridDays)[0],

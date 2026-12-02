@@ -1,5 +1,7 @@
+import { RouteMap } from "@/components/route-map";
 import { RouteSketch } from "@/components/together";
 import { Card, HeartIcon, titleClass } from "@/components/ui";
+import { decodePolyline, trimEnds } from "@/lib/geo";
 import { feet, formatDay, hoursMinutes, paceOrSpeed, sportName, workoutDistance } from "@/lib/format";
 import { hardestWithHeartRate, type Workout } from "@/lib/workouts";
 
@@ -7,8 +9,12 @@ import { hardestWithHeartRate, type Workout } from "@/lib/workouts";
 //   workoutSummary   one line of text (tooltips and screen readers)
 //   WorkoutTipLines  the inside of a small hover card (Pulse beats, the 26-week grid, the tile arrow)
 //   TodayWorkout     the "Today's workout" card on a person's page, with the heartbeat line
-// Everything here is drawn on the server. The family shares workout details with each other
-// (README, Strava rules), so the same card is shown on your own page and on anyone else's.
+// Everything here is drawn on the server except the route map, which runs in the browser
+// (components/route-map.tsx). The family shares workout details with each other (README,
+// Strava rules), so the same card is shown on your own page and on anyone else's.
+
+// How far around a route's start and finish stays off the map: 0.125 miles is about 200 metres.
+const HIDDEN_ENDS_MILES = 0.125;
 
 // "Run · 5.0 mi · 40m · 152 bpm" for a Strava workout; "Checked in by hand" for the rest.
 export function workoutSummary(w: Workout): string {
@@ -236,6 +242,10 @@ function WorkoutDetails({ w }: { w: Workout }) {
     { label: "Avg heart rate", value: w.heartrate !== null ? `${w.heartrate} bpm` : "Not recorded" },
     { label: "Relative Effort", value: w.suffer_score !== null ? String(w.suffer_score) : "" },
   ].filter((s) => s.value);
+  // The route for the map: unpacked here on the server, with everything near its start and
+  // finish cut off. A route too
+  // short for that falls back to the small sketch, which shows a shape and no place.
+  const onMap = w.route ? trimEnds(decodePolyline(w.route), HIDDEN_ENDS_MILES) : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -248,13 +258,14 @@ function WorkoutDetails({ w }: { w: Workout }) {
             {w.goal ? ` · counted for ${w.goal}` : " · not linked to a goal"}
           </p>
         </div>
-        {w.route && (
+        {w.route && !onMap && (
           <span className="shrink-0">
             <RouteSketch route={w.route} className="h-16 w-24 sm:h-20 sm:w-28" />
             <span className="sr-only">Route sketch</span>
           </span>
         )}
       </div>
+      {onMap && <RouteMap points={onMap} label={`Map of the route: ${workoutTitle(w)}`} />}
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {stats.map((s) => (
           <div key={s.label} className="rounded-[16px] bg-track/60 px-3 py-2.5">

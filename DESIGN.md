@@ -180,7 +180,7 @@ Warm neutrals, one charcoal action ramp, and one olive for success. Token names 
 - **Error** (red-800 #991b1b on red-50 #fef2f2, 7.6:1): failed actions only. Unchanged.
 
 ### Heart
-- **Heart** `--heart` #b05a48, text `--heart-ink` #8a3f30, tint `--heart-100` #f6e8e2. Only for the family pulse line, the heartbeat line on "Today's workout", cheers, and the family journey trail. Never for errors or missed days. A day with no workout is drawn in stone (`accent-500`), not in heart: resting, not an alarm.
+- **Heart** `--heart` #b05a48, text `--heart-ink` #8a3f30, tint `--heart-100` #f6e8e2. Only for the family pulse line, the heartbeat line and the route on "Today's workout", cheers, and the family journey trail. Never for errors or missed days. A day with no workout is drawn in stone (`accent-500`), not in heart: resting, not an alarm.
 
 ### Chart palette (Trends only)
 - **Series Ochre** `--viz-1` #9a6417 (4.9:1 on surface), **Track** `--viz-track` #efe0c2 with a `--viz-track-edge` #9a6417 outline, month ramp oldest to newest `--viz-month-1` #b8893f, `--viz-month-2` #9a6417, `--viz-month-3` #6b4510, gridlines `--viz-grid` #e1dcd3, marks and goal ticks `--viz-ink` #1c1b1a. Text never uses series colors.
@@ -235,6 +235,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Rise | Cards fade up 8px when a page opens, staggered by 40 to 80ms. | 500ms | `--ease-out-expo` |
 | Pulse draw | The family pulse line is revealed left to right once; a dot lands on each beat after the line passes. The "now" dot has a soft ring that breathes about once a second. | 1400ms, then 420ms per dot | ease in-out, `--ease-spring` |
 | Workout heartbeat | "Today's workout" on a person's page. The heartbeat line is revealed left to right and slides one beat per heartbeat at the workout's real average heart rate (150 bpm = one beat every 400ms), with a small heart beating in time; it runs about six seconds, then rests. The bpm number fades in, then the workout's details. No heart rate recorded: one beat a second, and no number. No workout: three small beats that settle into a level stone line, drawn once, then one line of text. Reduced motion: no movement, and the details are simply there. | 1400ms reveal, about 6s of beats, 600ms fades (2600ms for the resting line) | linear (the beats), `--ease-out-expo` |
+| Workout route | The map on "Today's workout". After the details fade in and the map is on screen, the route draws itself from start to finish at a steady speed with a dot at its head, over a faint line of the whole route, then stays. "Replay route" runs it again. The map itself does not move. Reduced motion: the whole route is there from the start and Replay is hidden. | 5s, after a 1.7s wait | linear |
 | Grow | Progress bars, share bars, and journey bars grow from the left on load. | 700ms | `--ease-out-expo` |
 | Day ring | The ring on "Your goals" fills as you check in. On the tap that finishes the day it turns olive and throws ten small specks, once. | 700ms fill, 900ms burst | `--ease-out-expo` |
 | Cheer pop | The heart fills and pops when you cheer. | 420ms | `--ease-out-expo` |
@@ -314,7 +315,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 
 ### Workout cards
 - Hover cards use the charcoal tooltip (`Tip` with a `card`), 15rem wide: the workout's title in semibold, then one line of numbers ("Run · 5 mi · 40m · 152 bpm"), then the goal or the note. Several workouts are split by a hairline, newest first. They open on hover, on tap, and on keyboard focus, on the Pulse's beats, the 26-week grid's squares, and the arrow on each Today tile. On a phone the tile arrow's first tap shows the card and the second opens the page.
-- "Today's workout" (person page): the heartbeat line with the bpm number beside it (under it on phones), then each workout: title, one muted line (sport, start time, goal), the numbers as tint tiles (the deep dive's tile), and the route sketch on the right. A route is always a sketch with no map behind it.
+- "Today's workout" (person page): the heartbeat line with the bpm number beside it (under it on phones), then each workout: title, one muted line (sport, start time, goal), a map of the route (h-56, h-72 from `sm`; the Journey map's tiles, border, and radius), then the numbers as tint tiles (the deep dive's tile). The route is a heart line 4px wide over a faint stone line, and nothing within 200 metres of its start or finish is ever drawn. One finger scrolls the page, not the map. A route too short to hide its ends is a small sketch on the right instead. Everywhere else a route is a sketch with no map behind it.
 
 ### Sign-in page (front door)
 - Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
