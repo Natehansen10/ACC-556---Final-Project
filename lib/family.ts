@@ -52,11 +52,17 @@ export async function familyForCode(code: string): Promise<InviteFamily | null> 
   return row ?? null;
 }
 
-export type FamilyPerson = { id: string; full_name: string; role: "admin" | "member"; created_at: string };
+export type FamilyPerson = {
+  id: string;
+  full_name: string;
+  role: "admin" | "member";
+  created_at: string;
+  avatar_url: string | null;
+};
 
 export async function getFamilyPeople(familyId: string): Promise<FamilyPerson[]> {
   return sql<FamilyPerson[]>`
-    SELECT id, full_name, role, created_at::text
+    SELECT id, full_name, role, created_at::text, avatar_url
     FROM public.profiles
     WHERE family_id = ${familyId}
     ORDER BY (role = 'admin') DESC, full_name

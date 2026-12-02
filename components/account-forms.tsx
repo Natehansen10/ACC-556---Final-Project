@@ -207,3 +207,101 @@ export function FamilyNameForm({ action, name }: { action: FormAction; name: str
     </form>
   );
 }
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// A text field with a live "12 / 160" count, so the limit is never a surprise.
+function CountedField({
+  name,
+  label,
+  hint,
+  max,
+  value,
+  multiline = false,
+  placeholder,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  max: number;
+  value: string;
+  multiline?: boolean;
+  placeholder?: string;
+}) {
+  const [n, setN] = useState(value.length);
+  const props = {
+    name,
+    maxLength: max,
+    defaultValue: value,
+    placeholder,
+    onChange: (e: { target: { value: string } }) => setN(e.target.value.length),
+  };
+  return (
+    <label className="grid gap-1.5 text-sm">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="font-medium">{label}</span>
+        <span className={`tabular-nums text-xs ${n > max - 10 ? "text-foreground" : "text-muted"}`}>
+          {n} / {max}
+        </span>
+      </span>
+      {multiline ? <textarea {...props} rows={3} className={`${inputClass} py-2.5`} /> : <input {...props} className={inputClass} />}
+      {hint && <span className="text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+export function ProfileForm({
+  action,
+  values,
+}: {
+  action: FormAction;
+  values: {
+    full_name: string;
+    bio: string;
+    training_for: string;
+    favorite_workout: string;
+    fun_fact: string;
+    birthday_md: string;
+  };
+}) {
+  const [state, formAction, pending] = useActionState(action, null);
+  const [bm, bd] = values.birthday_md ? values.birthday_md.split("-").map(Number) : [0, 0];
+  return (
+    <form action={formAction} className="grid gap-4">
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Name</span>
+        <input name="full_name" required maxLength={60} defaultValue={values.full_name} autoComplete="name" className={inputClass} />
+      </label>
+      <CountedField name="bio" label="Bio" max={160} value={values.bio} multiline placeholder="A line or two about you." />
+      <CountedField name="training_for" label="Training for" max={80} value={values.training_for} placeholder="My first half marathon" />
+      <CountedField name="favorite_workout" label="Favorite workout" max={80} value={values.favorite_workout} placeholder="Early morning trail runs" />
+      <CountedField name="fun_fact" label="Fun fact" max={120} value={values.fun_fact} placeholder="I've hiked every peak over 13,000 ft in Utah" />
+      <fieldset className="grid gap-1.5 text-sm">
+        <legend className="mb-1.5 font-medium">Birthday (optional)</legend>
+        <span className="grid grid-cols-[2fr_1fr] gap-2">
+          <select name="birthday_month" defaultValue={bm || ""} aria-label="Birthday month" className={inputClass}>
+            <option value="">Month</option>
+            {MONTHS.map((m, i) => (
+              <option key={m} value={i + 1}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select name="birthday_day" defaultValue={bd || ""} aria-label="Birthday day" className={inputClass}>
+            <option value="">Day</option>
+            {Array.from({ length: 31 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1}
+              </option>
+            ))}
+          </select>
+        </span>
+        <span className="text-muted">Month and day only. Something fun happens on the day.</span>
+      </fieldset>
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+      {state && <Alert ok={state.ok}>{state.message}</Alert>}
+    </form>
+  );
+}

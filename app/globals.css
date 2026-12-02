@@ -178,6 +178,17 @@ summary::-webkit-details-marker {
   animation: rise 500ms var(--ease-out-expo) both;
 }
 
+/* A profile photo fades in over the initial as it loads. */
+@keyframes photo-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+.photo-in {
+  animation: photo-in 400ms var(--ease-out-expo) both;
+}
+
 /* The Pulse: the line is revealed left to right once, like a monitor drawing it. */
 @keyframes pulse-draw {
   from {
@@ -1016,6 +1027,7 @@ html[data-launch] .splash {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .photo-in,
   .bubble-in,
   .tower,
   .flicker,

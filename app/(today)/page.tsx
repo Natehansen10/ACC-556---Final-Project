@@ -229,6 +229,7 @@ export default async function TodayPage({
                     <Avatar
                       id={m.id}
                       name={m.full_name}
+                      photo={m.avatar_url}
                       size={48}
                       ring={active.length > 0 ? done / active.length : 0}
                       done={allDoneToday}

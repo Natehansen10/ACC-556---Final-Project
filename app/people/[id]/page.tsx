@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Tip } from "@/components/charts";
 import { DEEP_DIVE_RANGES, StravaDeepDive, rangeStart } from "@/components/deep-dive";
-import { Card, ChevronIcon, HeartIcon, ProgressBar, titleClass } from "@/components/ui";
+import { Avatar, Card, ChevronIcon, HeartIcon, ProgressBar, titleClass } from "@/components/ui";
 import { TodayWorkout, WorkoutTipLines, workoutSentence } from "@/components/workout";
 import { requireMember } from "@/lib/auth";
 import {
@@ -133,13 +133,17 @@ export default async function PersonPage({
           Family
         </Link>
         <div className="mt-1 flex items-center gap-4">
-          <span
-            aria-hidden
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-success-100 font-display text-2xl text-success-700"
-          >
-            {first[0]}
-          </span>
-          <div className="min-w-0">
+          {person.avatar_url ? (
+            <Avatar id={person.id} name={person.full_name} size={72} photo={person.avatar_url} />
+          ) : (
+            <span
+              aria-hidden
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-success-100 font-display text-2xl text-success-700"
+            >
+              {first[0]}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
             <h1 className="font-display text-[2rem] leading-[1.1] break-words sm:text-[2.25rem]">
               {person.full_name}
               {isMe && <span className="ml-2 align-middle text-sm font-medium text-muted">You</span>}
@@ -149,6 +153,28 @@ export default async function PersonPage({
             </p>
           </div>
         </div>
+        {person.bio && <p className="rise mt-3 max-w-[60ch] text-pretty">{person.bio}</p>}
+        {(person.training_for || person.favorite_workout || person.fun_fact) && (
+          <dl className="rise mt-3 flex flex-wrap gap-2 text-sm">
+            {[
+              ["Training for", person.training_for],
+              ["Favorite workout", person.favorite_workout],
+              ["Fun fact", person.fun_fact],
+            ]
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k} className="rounded-2xl border border-divider bg-surface px-3 py-2">
+                  <dt className="text-xs text-muted">{k}</dt>
+                  <dd className="font-medium text-pretty">{v}</dd>
+                </div>
+              ))}
+          </dl>
+        )}
+        {isMe && (
+          <Link href="/profile" className="mt-3 inline-flex min-h-11 items-center rounded-full border border-accent-700 px-4 text-sm font-medium press hover:bg-accent-100">
+            {person.avatar_url || person.bio ? "Edit profile" : "Add a photo and bio"}
+          </Link>
+        )}
       </div>
 
       <dl className="rise grid grid-cols-2 gap-3 sm:grid-cols-4">

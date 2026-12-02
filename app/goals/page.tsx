@@ -97,7 +97,7 @@ export default async function GoalsPage() {
               return (
                 <li key={m.id} className="rounded-[24px] border border-divider bg-surface p-3.5">
                   <Link href={`/people/${m.id}`} className="group -m-1 mb-2 flex items-center gap-3 rounded-2xl p-1">
-                    <Avatar id={m.id} name={m.full_name} size={40} />
+                    <Avatar id={m.id} name={m.full_name} size={40} photo={m.avatar_url} />
                     <span className="min-w-0 flex-1 truncate font-semibold group-hover:underline">{m.full_name}</span>
                     <ChevronIcon className="h-4 w-4 shrink-0 text-muted" />
                   </Link>

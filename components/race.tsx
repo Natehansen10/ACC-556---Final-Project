@@ -95,7 +95,7 @@ export function Race({
                     align={x(p) > 60 ? "right" : "left"}
                     className="-translate-x-1/2 -translate-y-1/2 !rounded-full"
                   >
-                    <Avatar id={r.id} name={r.full_name} size={38} done={won} />
+                    <Avatar id={r.id} name={r.full_name} size={38} done={won} photo={r.avatar_url} />
                   </Tip>
                 </span>
               </div>

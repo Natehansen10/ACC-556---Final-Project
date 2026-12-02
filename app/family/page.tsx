@@ -63,7 +63,7 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
             const isMe = p.id === me.id;
             return (
               <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
-                <Avatar id={p.id} name={p.full_name} size={40} />
+                <Avatar id={p.id} name={p.full_name} size={40} photo={p.avatar_url} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">
                     {p.full_name}

@@ -239,6 +239,94 @@ export async function joinFamily(_prev: ActionState, formData: FormData): Promis
 }
 
 // ------------------------------------------------------------
+// Profile (/profile): photo, name, a short bio, three prompts, birthday.
+// ------------------------------------------------------------
+const MAX_PHOTO_BYTES = 400_000; // the browser makes a 512 x 512 JPEG, usually 40 to 80 KB
+
+export async function savePhoto(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  const file = formData.get("photo");
+  if (!(file instanceof Blob) || file.size === 0) return { ok: false, message: "Pick a photo first." };
+  if (file.size > MAX_PHOTO_BYTES) return { ok: false, message: "That photo is too large. Try another one." };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  // A JPEG starts with FF D8 FF. Anything else didn't come from the photo picker.
+  if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    return { ok: false, message: "That file isn't a photo the app can use." };
+  }
+  await sql.begin(async (tx) => {
+    await tx`
+      INSERT INTO public.profile_photos (profile_id, image)
+      VALUES (${me.id}, ${bytes})
+      ON CONFLICT (profile_id) DO UPDATE SET image = EXCLUDED.image, updated_at = now()
+    `;
+    await tx`
+      UPDATE public.profiles
+      SET avatar_url = '/api/photo/' || id::text || '?v=' || floor(extract(epoch FROM now()))::bigint::text
+      WHERE id = ${me.id}
+    `;
+  });
+  refresh();
+  return { ok: true, message: "Photo saved." };
+}
+
+export async function removePhoto(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  await sql.begin(async (tx) => {
+    await tx`DELETE FROM public.profile_photos WHERE profile_id = ${me.id}`;
+    await tx`UPDATE public.profiles SET avatar_url = NULL WHERE id = ${me.id}`;
+  });
+  refresh();
+  return { ok: true, message: "Photo removed." };
+}
+
+// Optional text: trimmed, inner runs of spaces collapsed, empty becomes NULL.
+function optional(formData: FormData, key: string, max: number): string | null | UserError {
+  const v = text(formData, key).replace(/\s+/g, " ");
+  if (v.length > max) return new UserError(`Keep that to ${max} characters.`);
+  return v || null;
+}
+
+export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  const name = text(formData, "full_name").replace(/\s+/g, " ");
+  if (!name || name.length > 60) return { ok: false, message: "Enter your name (60 characters at most)." };
+  const fields = {
+    bio: optional(formData, "bio", 160),
+    training_for: optional(formData, "training_for", 80),
+    favorite_workout: optional(formData, "favorite_workout", 80),
+    fun_fact: optional(formData, "fun_fact", 120),
+  };
+  for (const v of Object.values(fields)) if (v instanceof UserError) return { ok: false, message: v.message };
+  // Birthday: a month and a day from two selects, or neither.
+  const month = text(formData, "birthday_month");
+  const day = text(formData, "birthday_day");
+  let birthday: string | null = null;
+  if (month || day) {
+    const m = Number(month), d = Number(day);
+    const daysIn = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1 || d > daysIn[m - 1]) {
+      return { ok: false, message: "Pick both a month and a day for your birthday, or neither." };
+    }
+    birthday = `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  await sql`
+    UPDATE public.profiles
+    SET full_name        = ${name},
+        bio              = ${fields.bio as string | null},
+        training_for     = ${fields.training_for as string | null},
+        favorite_workout = ${fields.favorite_workout as string | null},
+        fun_fact         = ${fields.fun_fact as string | null},
+        birthday_md      = ${birthday}
+    WHERE id = ${me.id}
+  `;
+  refresh();
+  return { ok: true, message: "Saved." };
+}
+
+// ------------------------------------------------------------
 // Family page (/family). Admins manage; anyone can leave.
 // ------------------------------------------------------------
 const ADMINS_ONLY: ActionState = { ok: false, message: "Only a family admin can do that." };

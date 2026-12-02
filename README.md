@@ -43,6 +43,7 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/15_demo_family.sql` | "The Demo Family": 5 fictional people, their goals, check-ins, and cheers for the last two months up to today, for the professor's access. Safe to re-run (it rebuilds itself and never touches The Hansen Family). Part 2 adds the professor's login. |
 | `sql/16_strava_deep_dive.sql` | **Run before deploying the deep dive.** Adds Strava's Relative Effort and start point to `strava_activities`, and the view `v_strava_activity_metrics` (miles, mph, pace, route key per activity) that the Strava deep dive on each person's page reads. Then tap **Sync everyone** on Volume to fill the new columns. |
 | `sql/19_accounts.sql` | **Run before deploying sign-up.** Adds `families.invite_code` (the invite link) and an index on `profiles.family_id`. Deletes nothing. |
+| `sql/20_profiles.sql` | **Run before deploying profiles.** Adds the bio, prompts, and birthday columns to `profiles`, and `profile_photos` (one small photo per person). Deletes nothing. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
 | `lib/auth.ts` | Who is logged in → their profile → their family, in one SQL lookup. |
@@ -295,6 +296,19 @@ least one admin.
    invite link. Turn it back on once custom SMTP is set up.
 4. In URL Configuration, keep `https://<your-app>.vercel.app/auth/confirm` in Redirect URLs (the
    confirmation link uses it too).
+
+
+## Profiles
+
+Everyone has a profile page (`/profile`, **Edit profile** on your own page): a photo, your name, a
+160-character bio, three short prompts (training for, favorite workout, fun fact), and an optional
+birthday (month and day only). The family sees them at the top of your page. The photo replaces
+your initial everywhere a circle with your name shows (Today, Goals, the race, Family, the header).
+
+The photo is cropped in the browser (drag to move, slide to zoom) and saved as a 512 x 512 JPEG of
+about 40 to 80 KB in `profile_photos`. It is served by `/api/photo/<id>`, which, like every page,
+only answers people in the same family. Each new photo gets a new address (`?v=<time>`), so phones
+can keep it cached. Run `sql/20_profiles.sql` before deploying.
 
 ## Password reset
 
