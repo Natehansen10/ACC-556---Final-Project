@@ -1,0 +1,173 @@
+import type { PulseBeat } from "@/lib/queries";
+import { Tip } from "./charts";
+
+// The Pulse: today's check-ins across the family, drawn as a heartbeat line.
+// The line runs left to right from 4 AM to midnight. It is flat until someone checks in; each
+// check-in is one beat at the time it happened. The solid line stops at "now"; the dotted part
+// is the rest of the day. Drawn on the server as one SVG path: no chart library.
+//
+// Each person has their own beat height (from their id), so the same person always looks the same.
+
+const START = 4 * 60; // 4:00 AM, in minutes after midnight
+const END = 24 * 60;
+const W = 1000; // the SVG's own width units
+const BASE = 96; // y of the flat line
+const MIN_GAP = 30; // beats closer than this are nudged apart so each one is readable
+
+const xOf = (minute: number) => ((Math.min(Math.max(minute, START), END) - START) / (END - START)) * W;
+
+// A stable number 0..1 from a person's id.
+function seed(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  return h / 997;
+}
+
+// One heartbeat centered on x: a small bump, a tall spike, a dip, and a second small bump.
+function beatPath(x: number, height: number) {
+  const top = BASE - height;
+  return [
+    `L ${x - 13} ${BASE}`,
+    `Q ${x - 9.5} ${BASE - 9} ${x - 6} ${BASE}`,
+    `L ${x - 3} ${BASE}`,
+    `L ${x} ${top}`,
+    `L ${x + 3} ${BASE + 16}`,
+    `L ${x + 5.5} ${BASE}`,
+    `L ${x + 8} ${BASE}`,
+    `Q ${x + 12} ${BASE - 12} ${x + 16} ${BASE}`,
+  ].join(" ");
+}
+
+type Placed = PulseBeat & { x: number; height: number };
+
+function placeBeats(beats: PulseBeat[]): Placed[] {
+  const out: Placed[] = [];
+  for (const b of beats) {
+    const before = out.length ? out[out.length - 1].x : -Infinity;
+    const x = Math.min(Math.max(xOf(b.minute), before + MIN_GAP, 16), W - 20);
+    out.push({ ...b, x, height: 52 + Math.round(seed(b.member_id) * 26) });
+  }
+  return out;
+}
+
+export function Pulse({
+  beats,
+  nowMinute,
+  meId,
+  peopleWithGoals,
+  peopleCheckedIn,
+  everyoneDone,
+}: {
+  beats: PulseBeat[];
+  nowMinute: number;
+  meId: string;
+  peopleWithGoals: number;
+  peopleCheckedIn: number;
+  everyoneDone: boolean;
+}) {
+  // Place the beats, nudging any that would overlap the one before.
+  const placed = placeBeats(beats);
+  const nowX = Math.max(xOf(nowMinute), placed.length ? placed[placed.length - 1].x + 22 : 0, 6);
+  const line = `M 0 ${BASE} ${placed.map((b) => beatPath(b.x, b.height)).join(" ")} L ${Math.min(nowX, W)} ${BASE}`;
+  const latest = beats[beats.length - 1];
+  const pct = (x: number) => `${(x / W) * 100}%`;
+
+  const summary =
+    beats.length === 0
+      ? "Quiet so far today. The first check-in starts the pulse."
+      : `${beats.length} check-in${beats.length === 1 ? "" : "s"} today from ${peopleCheckedIn} of ${peopleWithGoals} people. Latest: ${latest.first_name}, ${latest.at}.`;
+
+  return (
+    <section aria-labelledby="pulse-heading" className="rise rounded-[28px] border border-divider bg-surface p-4 sm:rounded-[32px] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id="pulse-heading" className="font-display text-xl leading-6 sm:text-[1.375rem] sm:leading-7">
+          Family pulse
+        </h2>
+        {everyoneDone ? (
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-heart-100 px-2.5 py-1 text-sm font-semibold text-heart-ink">
+            Whole family day
+          </p>
+        ) : (
+          peopleWithGoals > 0 && (
+            <p className="text-sm text-muted tabular-nums">
+              {peopleCheckedIn} of {peopleWithGoals} checked in
+            </p>
+          )
+        )}
+      </div>
+
+      <div className="relative mt-2 h-28 select-none sm:h-32">
+        <div className="pulse-draw absolute inset-0">
+          <svg viewBox={`0 0 ${W} 130`} preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label={summary}>
+            {/* The rest of the day: a dotted flat line. */}
+            <line
+              x1={Math.min(nowX, W)}
+              x2={W}
+              y1={BASE}
+              y2={BASE}
+              stroke="var(--upcoming)"
+              strokeWidth={2}
+              strokeDasharray="2 6"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d={line}
+              fill="none"
+              stroke="var(--heart)"
+              strokeWidth={2.25}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </div>
+
+        {/* "Now": a dot at the end of the solid line, with a soft ring that breathes. */}
+        <span
+          aria-hidden
+          className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-heart"
+          style={{ left: pct(Math.min(nowX, W)), top: `${(BASE / 130) * 100}%` }}
+        >
+          <span className="pulse-ping absolute inset-0 rounded-full bg-heart" />
+        </span>
+
+        {/* One focusable target per beat: hover, tap, or tab to see who it was. */}
+        {placed.map((b, i) => (
+          <Tip
+            key={`${b.member_id}-${b.title}-${i}`}
+            value={b.member_id === meId ? "You" : b.first_name}
+            detail={`${b.title}, ${b.at}`}
+            align={b.x < 250 ? "left" : b.x > 750 ? "right" : "center"}
+            className="!absolute inset-y-0 w-9 -translate-x-1/2"
+            style={{ left: pct(b.x) }}
+          >
+            <span className="sr-only">
+              {b.first_name}: {b.title}, {b.at}
+            </span>
+            <span
+              aria-hidden
+              className={`beat-in absolute left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                b.member_id === meId ? "bg-heart-ink" : "bg-heart"
+              }`}
+              style={{ top: `${((BASE - b.height) / 130) * 100}%`, animationDelay: `${Math.min(i * 60, 600) + 500}ms` }}
+            />
+          </Tip>
+        ))}
+        <ol aria-hidden className="absolute inset-x-0 bottom-0 h-4 text-xs text-muted">
+          {[
+            [6 * 60, "6 AM"],
+            [12 * 60, "Noon"],
+            [18 * 60, "6 PM"],
+          ].map(([m, label]) => (
+            <li key={label} className="absolute -translate-x-1/2" style={{ left: pct(xOf(m as number)) }}>
+              {label}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <p className="mt-2 text-sm text-muted text-pretty">{summary}</p>
+    </section>
+  );
+}

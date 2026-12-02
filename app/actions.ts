@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentMember } from "@/lib/auth";
-import { PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
+import { PG_UNDEFINED_COLUMN, PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
 import { PRIZE_PCT, formatNames } from "@/lib/format";
 import { memberProgress } from "@/lib/queries";
 import {
@@ -69,16 +69,21 @@ export async function signOut() {
 }
 
 // ------------------------------------------------------------
-// Check-ins (Today page). Rule: only today or yesterday, only your own goals.
+// Check-ins (Today page). Rule: only today or yesterday, only your own goals, and never in a
+// month whose prize has already been awarded.
 // ------------------------------------------------------------
 async function checkDay(memberId: string, goalId: string, date: string) {
   const [goal] = await sql<
-    { start_date: string; end_date: string | null; paused: boolean; today: string; yesterday: string }[]
+    { start_date: string; end_date: string | null; paused: boolean; awarded: boolean; today: string; yesterday: string }[]
   >`
     SELECT g.start_date::text,
            g.end_date::text,
            EXISTS (SELECT 1 FROM public.goal_pauses gp
                    WHERE gp.goal_id = g.id AND gp.resumed_on IS NULL) AS paused,
+           -- Has the prize for this date's month already been awarded? Then the month is closed.
+           EXISTS (SELECT 1 FROM public.monthly_prizes pr
+                   WHERE pr.family_id = p.family_id
+                     AND pr.month = date_trunc('month', ${date}::date)::date) AS awarded,
            (now() AT TIME ZONE p.timezone)::date::text       AS today,
            ((now() AT TIME ZONE p.timezone)::date - 1)::text AS yesterday
     FROM public.goals g
@@ -90,6 +95,9 @@ async function checkDay(memberId: string, goalId: string, date: string) {
   if (date !== goal.today && date !== goal.yesterday) {
     return "You can only check in for today or yesterday.";
   }
+  // On the 1st, "yesterday" is last month. Once that month's prize is awarded it can't change,
+  // so the saved winners always match the board.
+  if (goal.awarded) return "That month's prize has been awarded, so it can't be changed.";
   if (date < goal.start_date) return `That goal starts on ${goal.start_date}.`;
   if (goal.end_date !== null && date > goal.end_date) return "That goal has ended.";
   return null;
@@ -148,6 +156,79 @@ export async function undoCheckin(
 }
 
 // ------------------------------------------------------------
+// Cheers (Today page). You cheer someone else's check-in, once.
+// ------------------------------------------------------------
+// The INSERT ... SELECT only finds the check-in when it belongs to someone ELSE in YOUR family,
+// so a made-up id, your own check-in, or another family's check-in inserts nothing.
+// ON CONFLICT DO NOTHING: tapping twice is harmless (the primary key allows one cheer each).
+export async function cheer(checkinId: string, _prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (!UUID_RE.test(checkinId)) return { ok: false, message: "Check-in not found." };
+  try {
+    const rows = await sql`
+      INSERT INTO public.cheers (checkin_id, from_user_id)
+      SELECT c.id, ${me.id}
+      FROM public.checkins c
+      JOIN public.goals g    ON g.id = c.goal_id
+      JOIN public.profiles p ON p.id = g.user_id
+      WHERE c.id = ${checkinId}
+        AND p.family_id = ${me.family_id}
+        AND g.user_id <> ${me.id}
+      ON CONFLICT DO NOTHING
+      RETURNING checkin_id
+    `;
+    if (rows.length === 0) {
+      // Either already cheered (fine) or not cheerable. Tell the two apart.
+      const [mine] = await sql`
+        SELECT 1 FROM public.cheers WHERE checkin_id = ${checkinId} AND from_user_id = ${me.id}
+      `;
+      if (!mine) return { ok: false, message: "That check-in was undone." };
+    }
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Cheered." };
+}
+
+export async function uncheer(checkinId: string, _prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (!UUID_RE.test(checkinId)) return { ok: false, message: "Check-in not found." };
+  try {
+    await sql`
+      DELETE FROM public.cheers WHERE checkin_id = ${checkinId} AND from_user_id = ${me.id}
+    `;
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Cheer removed." };
+}
+
+// "Thanks": marks every cheer on your own check-ins as seen, so the banner goes away.
+export async function thankCheers(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  try {
+    await sql`
+      UPDATE public.cheers ch
+      SET seen_at = now()
+      FROM public.checkins c
+      JOIN public.goals g ON g.id = c.goal_id
+      WHERE c.id = ch.checkin_id
+        AND g.user_id = ${me.id}
+        AND ch.seen_at IS NULL
+    `;
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Seen." };
+}
+
+// ------------------------------------------------------------
 // Goals (Goals page). Only your own.
 // ------------------------------------------------------------
 export async function createGoal(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -189,6 +270,35 @@ export async function createGoal(_prev: ActionState, formData: FormData): Promis
     ok: true,
     message: matched > 0 ? `Added "${title}" with ${matched} check-in${matched === 1 ? "" : "s"} from Strava.` : `Added "${title}".`,
   };
+}
+
+// Renaming changes only the goal's title. Its check-ins, target, and history stay exactly as
+// they are, because everything else points at the goal's id, not its name.
+export async function renameGoal(
+  goalId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
+  const title = text(formData, "title");
+  if (title.length < 2 || title.length > 80) {
+    return { ok: false, message: "Give the goal a name (2 to 80 characters)." };
+  }
+  try {
+    const rows = await sql`
+      UPDATE public.goals
+      SET title = ${title}
+      WHERE id = ${goalId} AND user_id = ${me.id}
+      RETURNING id
+    `;
+    if (rows.length === 0) return { ok: false, message: "Goal not found." };
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Renamed." };
 }
 
 // Ending a goal sets end_date to today. It still counts for this month and
@@ -417,6 +527,97 @@ export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionStat
   }
 }
 
+// Journey page, family admin only: add a family journey (a shared distance goal).
+// The family can track several at once (up to 8); each counts miles from its own start date.
+export async function setJourney(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return { ok: false, message: "Only a family admin can set the journey." };
+  const title = text(formData, "title");
+  const target = Number(text(formData, "target_miles"));
+  const start = text(formData, "start_date");
+  if (title.length < 2 || title.length > 60) {
+    return { ok: false, message: "Give the journey a name (2 to 60 characters)." };
+  }
+  if (!Number.isInteger(target) || target < 1 || target > 100000) {
+    return { ok: false, message: "Miles must be a whole number from 1 to 100,000." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start > me.today) {
+    return { ok: false, message: "Pick a start date that is today or earlier." };
+  }
+  const [{ n }] = await sql<{ n: number }[]>`
+    SELECT COUNT(*)::int AS n FROM public.family_journeys WHERE family_id = ${me.family_id}
+  `;
+  if (n >= 8) return { ok: false, message: "That's 8 journeys already. Delete one to add another." };
+
+  // From the map (optional): where it starts and ends, and the road between them.
+  // All four coordinates or none; anything off the globe is ignored rather than saved.
+  const coord = (key: string, max: number) => {
+    const raw = text(formData, key);
+    const v = Number(raw);
+    return raw !== "" && Number.isFinite(v) && Math.abs(v) <= max ? Math.round(v * 1e5) / 1e5 : null;
+  };
+  const startLat = coord("start_lat", 90);
+  const startLng = coord("start_lng", 180);
+  const endLat = coord("end_lat", 90);
+  const endLng = coord("end_lng", 180);
+  const onMap = startLat !== null && startLng !== null && endLat !== null && endLng !== null;
+  const routeRaw = text(formData, "route_polyline");
+  // An encoded polyline is plain printable text. Anything else, or anything huge, is dropped.
+  const route = onMap && routeRaw.length > 0 && routeRaw.length <= 20000 && /^[\x3f-\x7e]+$/.test(routeRaw) ? routeRaw : null;
+
+  try {
+    if (onMap) {
+      try {
+        await sql`
+          INSERT INTO public.family_journeys
+            (family_id, title, target_miles, start_date, created_by, start_lat, start_lng, end_lat, end_lng, route_polyline)
+          VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id},
+                  ${startLat}, ${startLng}, ${endLat}, ${endLng}, ${route})
+        `;
+      } catch (err) {
+        // sql/13_journey_map.sql hasn't been run yet: save the journey without its map.
+        if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN) throw err;
+        await sql`
+          INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
+          VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
+        `;
+      }
+    } else {
+      await sql`
+        INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
+        VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
+      `;
+    }
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: `Journey set: ${title}.` };
+}
+
+// Journey page, family admin only: stop tracking one journey.
+// Nobody's Strava activities or check-ins are touched: a journey is only a name, a distance,
+// a start date, and its route. The family_id check means an id from another family deletes nothing.
+export async function deleteJourney(journeyId: string, _prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return { ok: false, message: "Only a family admin can delete a journey." };
+  if (!UUID_RE.test(journeyId)) return { ok: false, message: "Journey not found." };
+  try {
+    const rows = await sql`
+      DELETE FROM public.family_journeys
+      WHERE id = ${journeyId} AND family_id = ${me.family_id}
+      RETURNING id
+    `;
+    if (rows.length === 0) return { ok: false, message: "That journey was already deleted." };
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  return { ok: true, message: "Journey deleted." };
+}
+
 export async function disconnectStrava(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
@@ -447,7 +648,7 @@ export async function awardPrize(month: string, _prev: ActionState): Promise<Act
   try {
     await sql.begin(async (tx) => {
       const [check] = await tx<{ ended: boolean }[]>`
-        SELECT (${month}::date + INTERVAL '1 month') <= current_date AS ended
+        SELECT (${month}::date + INTERVAL '1 month') <= ${me.today}::date AS ended
       `;
       if (!check.ended) throw new UserError("The month isn't over yet.");
 

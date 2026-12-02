@@ -4,6 +4,7 @@ import Form from "next/form";
 import { useActionState, useEffect, useRef } from "react";
 import type { ActionState } from "@/app/actions";
 import { STRAVA_SPORT_TYPES, stravaTypeLabel } from "@/lib/strava-types";
+import { buzz } from "./social";
 import {
   Alert,
   CheckIcon,
@@ -75,6 +76,7 @@ export function CheckRow({
         type="submit"
         disabled={pending}
         aria-pressed={shown}
+        onClick={() => buzz(shown ? 8 : 16)}
         className={`group flex min-h-16 w-full items-center gap-3 rounded-xl border-[1.5px] px-3 py-2.5 text-left press-lg ${
           shown
             ? "border-transparent bg-success-100"
@@ -92,7 +94,7 @@ export function CheckRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className={`block font-semibold text-pretty break-words ${shown ? "text-success-700" : ""}`}>{title}</span>
-          <span className="block text-sm text-muted tabular-nums">{detail}</span>
+          {detail && <span className="block text-sm text-muted tabular-nums">{detail}</span>}
         </span>
         <span
           className={`shrink-0 text-right text-sm font-medium whitespace-nowrap ${
@@ -105,7 +107,11 @@ export function CheckRow({
               <span className="block text-xs font-normal text-muted">tap to undo</span>
             </>
           ) : (
-            "Tap when done"
+            <>
+              {/* Phones: the short label leaves the goal name room for one or two lines. */}
+              <span className="sm:hidden">Tap</span>
+              <span className="hidden sm:inline">Tap when done</span>
+            </>
           )}
         </span>
       </button>
@@ -263,6 +269,46 @@ function StravaTypeOptions({ defaultValue, id }: { defaultValue: string; id?: st
         </option>
       ))}
     </select>
+  );
+}
+
+// Rename one of your goals (Goals page). The field starts with the current name.
+export function RenameGoalForm({
+  action,
+  title,
+  goalId,
+}: {
+  action: FormAction;
+  title: string;
+  goalId: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, null);
+  return (
+    <form action={formAction} className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+      <label htmlFor={`rename-${goalId}`} className="text-sm text-muted">
+        Name
+      </label>
+      {/* key: after a save the page sends the new name, and the field picks it up. */}
+      <input
+        key={title}
+        id={`rename-${goalId}`}
+        type="text"
+        name="title"
+        required
+        minLength={2}
+        maxLength={80}
+        defaultValue={title}
+        className={inputClass}
+      />
+      <button type="submit" disabled={pending} className={secondaryButtonClass}>
+        {pending ? "Saving…" : "Rename"}
+      </button>
+      {state && (
+        <p role={state.ok ? "status" : "alert"} className={`text-sm sm:col-span-3 ${state.ok ? "text-success-700" : "text-red-800"}`}>
+          {state.message}
+        </p>
+      )}
+    </form>
   );
 }
 

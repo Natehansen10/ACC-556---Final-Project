@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import type postgres from "postgres";
-import { sql } from "./db";
+import { PG_UNDEFINED_COLUMN, pgErrorCode, sql } from "./db";
 
 // Every read the app makes lives in this file, as plain SQL.
 // Dates come back as text (YYYY-MM-DD) and counts as int, so nothing here
@@ -54,7 +54,9 @@ export function memberProgress(db: Db, familyId: string, month: string) {
 // Navigation data
 // ------------------------------------------------------------
 // Months in which at least one of this family's goals was running, newest first.
-export async function getMonths(familyId: string): Promise<string[]> {
+// upTo = the member's current month. The view ends each running goal at CURRENT_DATE, which is the
+// database's date (UTC), so from 5 PM Mountain on a month's last day it already lists next month.
+export async function getMonths(familyId: string, upTo: string): Promise<string[]> {
   await connection();
   const rows = await sql<{ month: string }[]>`
     SELECT DISTINCT t.month::text AS month
@@ -62,6 +64,7 @@ export async function getMonths(familyId: string): Promise<string[]> {
     JOIN public.goals g    ON g.id = t.goal_id
     JOIN public.profiles p ON p.id = g.user_id
     WHERE p.family_id = ${familyId}
+      AND t.month <= ${upTo}::date
     ORDER BY month DESC
   `;
   return rows.map((r) => r.month);
@@ -150,16 +153,18 @@ export type PrizeStatus = {
   month_has_ended: boolean;
 };
 
+// today = the member's own date (lib/auth.ts), not the database's UTC date.
 export async function getPrizeStatus(
   familyId: string,
   month: string,
+  today: string,
 ): Promise<PrizeStatus> {
   await connection();
   const [row] = await sql<PrizeStatus[]>`
     SELECT (SELECT to_char(pr.awarded_at AT TIME ZONE 'UTC', 'Mon FMDD, YYYY')
             FROM public.monthly_prizes pr
             WHERE pr.family_id = ${familyId} AND pr.month = ${month}) AS awarded_at,
-           (${month}::date + INTERVAL '1 month') <= current_date AS month_has_ended
+           (${month}::date + INTERVAL '1 month') <= ${today}::date AS month_has_ended
   `;
   return row;
 }
@@ -191,12 +196,17 @@ export type TodayCell = {
   counts: boolean; // false = before the goal started, after it ended, or while it was paused
   done: boolean;
   note: string | null;
+  checkin_id: string | null; // the check-in's id, when done
+  cheered_by: string[]; // first names of everyone who cheered it, oldest first
+  cheered_by_me: boolean;
 };
 
 // generate_series makes one row per day (6 days ago through today).
 // CROSS JOIN pairs every goal with every day; LEFT JOIN checkins marks the
 // days that have a check-in. No check-in row = not done that day.
-export async function getTodayBoard(familyId: string, today: string): Promise<TodayCell[]> {
+// Cheers ride along: for each check-in, who cheered it (a small subquery per cell) and
+// whether the logged-in person is one of them.
+export async function getTodayBoard(familyId: string, today: string, meId: string): Promise<TodayCell[]> {
   await connection();
   return sql<TodayCell[]>`
     SELECT g.user_id AS member_id,
@@ -211,7 +221,14 @@ export async function getTodayBoard(familyId: string, today: string): Promise<To
                               AND gp.paused_on <= d.day::date
                               AND (gp.resumed_on IS NULL OR gp.resumed_on > d.day::date))) AS counts,
            (c.id IS NOT NULL) AS done,
-           c.note
+           c.note,
+           c.id AS checkin_id,
+           COALESCE((SELECT array_agg(split_part(cp.full_name, ' ', 1) ORDER BY ch.created_at)
+                     FROM public.cheers ch
+                     JOIN public.profiles cp ON cp.id = ch.from_user_id
+                     WHERE ch.checkin_id = c.id), '{}') AS cheered_by,
+           EXISTS (SELECT 1 FROM public.cheers ch
+                   WHERE ch.checkin_id = c.id AND ch.from_user_id = ${meId}) AS cheered_by_me
     FROM public.goals g
     JOIN public.profiles p ON p.id = g.user_id
     CROSS JOIN generate_series((${today}::date - 6)::timestamp,
@@ -307,6 +324,10 @@ export type MyStravaActivity = {
   activity_date: string;
   distance_km: number;
   minutes: number;
+  climb_m: number | null;
+  heartrate: number | null;
+  started: string | null; // "6:30 AM"
+  route: string | null; // encoded route line
   counted_for: string | null; // goal title, when it became a check-in
 };
 
@@ -319,6 +340,10 @@ export async function getMyStravaActivities(memberId: string, limit = 5): Promis
            a.activity_date::text,
            ROUND(a.distance_m / 1000.0, 1)::float8 AS distance_km,
            ROUND(a.moving_time_s / 60.0)::int      AS minutes,
+           a.elevation_gain_m::float8              AS climb_m,
+           ROUND(a.average_heartrate)::int         AS heartrate,
+           to_char(a.start_time, 'FMHH12:MI AM')   AS started,
+           a.summary_polyline                      AS route,
            g.title AS counted_for
     FROM public.strava_activities a
     LEFT JOIN public.checkins c ON c.strava_activity_id = a.id
@@ -354,6 +379,7 @@ export type VolumeRow = {
   activities: number;
   meters: number;
   seconds: number;
+  climb_m: number; // meters climbed (0 when Strava sent no elevation)
 };
 
 export async function getVolume(
@@ -378,7 +404,8 @@ export async function getVolume(
            b.last_day::text,
            COUNT(a.id)::int                          AS activities,
            COALESCE(SUM(a.distance_m), 0)::float8    AS meters,
-           COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds
+           COALESCE(SUM(a.moving_time_s), 0)::int    AS seconds,
+           COALESCE(SUM(a.elevation_gain_m), 0)::float8 AS climb_m
     FROM public.profiles p
     JOIN public.strava_connections sc ON sc.profile_id = p.id
     CROSS JOIN (VALUES ('Run', 1), ('Ride', 2), ('Swim', 3), ('Walk', 4), ('Pickleball', 5))
@@ -403,4 +430,258 @@ export async function getStravaHistoryStart(memberId: string): Promise<string | 
     WHERE profile_id = ${memberId}
   `;
   return row?.first_day ?? null;
+}
+
+// ------------------------------------------------------------
+// Cheers: the ones you haven't seen yet (Today page, top of your card)
+// ------------------------------------------------------------
+// One row per check-in of yours that has new cheers, with everyone who sent one.
+// seen_at IS NULL = you haven't tapped "Thanks" yet.
+export type NewCheer = { checkin_id: string; title: string; day: string; from_names: string[] };
+
+export async function getNewCheers(memberId: string): Promise<NewCheer[]> {
+  await connection();
+  return sql<NewCheer[]>`
+    SELECT c.id AS checkin_id,
+           g.title,
+           c.checkin_date::text AS day,
+           array_agg(split_part(p.full_name, ' ', 1) ORDER BY ch.created_at) AS from_names
+    FROM public.cheers ch
+    JOIN public.checkins c ON c.id = ch.checkin_id
+    JOIN public.goals g    ON g.id = c.goal_id
+    JOIN public.profiles p ON p.id = ch.from_user_id
+    WHERE g.user_id = ${memberId}
+      AND ch.seen_at IS NULL
+    GROUP BY c.id, g.title, c.checkin_date
+    ORDER BY c.checkin_date DESC, MAX(ch.created_at) DESC
+  `;
+}
+
+// ------------------------------------------------------------
+// The Pulse: today's check-ins across the family, in the order they happened
+// ------------------------------------------------------------
+// When it happened:
+//   * A check-in from Strava uses the activity's start time (strava_activities.start_time, the
+//     local clock time on the athlete's watch). Not when it was synced: "Sync everyone" at
+//     8 PM must not move a 6 AM run to 8 PM.
+//   * A check-in by hand uses checkins.created_at, the moment it was saved, turned into the
+//     viewer's clock time with AT TIME ZONE. Saved on another calendar day, it is drawn at the
+//     very start or end of today.
+// "minute" is minutes after midnight (0 to 1439), which is where the beat is drawn on the line.
+export type PulseBeat = {
+  member_id: string;
+  first_name: string;
+  title: string;
+  minute: number;
+  at: string; // "7:42 AM"
+};
+
+export async function getPulse(
+  familyId: string,
+  today: string,
+  timezone: string,
+): Promise<{ beats: PulseBeat[]; nowMinute: number }> {
+  await connection();
+  const beats = await sql<PulseBeat[]>`
+    SELECT g.user_id AS member_id,
+           split_part(p.full_name, ' ', 1) AS first_name,
+           g.title,
+           (CASE WHEN a.start_time IS NOT NULL
+                      THEN EXTRACT(HOUR FROM a.start_time) * 60 + EXTRACT(MINUTE FROM a.start_time)
+                 WHEN (c.created_at AT TIME ZONE ${timezone})::date < ${today}::date THEN 0
+                 WHEN (c.created_at AT TIME ZONE ${timezone})::date > ${today}::date THEN 1439
+                 ELSE EXTRACT(HOUR FROM c.created_at AT TIME ZONE ${timezone}) * 60
+                      + EXTRACT(MINUTE FROM c.created_at AT TIME ZONE ${timezone}) END)::int AS minute,
+           COALESCE(to_char(a.start_time, 'FMHH12:MI AM'),
+                    to_char(c.created_at AT TIME ZONE ${timezone}, 'FMHH12:MI AM')) AS at
+    FROM public.checkins c
+    JOIN public.goals g    ON g.id = c.goal_id
+    JOIN public.profiles p ON p.id = g.user_id
+    LEFT JOIN public.strava_activities a ON a.id = c.strava_activity_id   -- NULL for hand check-ins
+    WHERE p.family_id = ${familyId}
+      AND c.checkin_date = ${today}::date
+    ORDER BY minute, c.created_at
+  `;
+  const [now] = await sql<{ minute: number }[]>`
+    SELECT (EXTRACT(HOUR FROM now() AT TIME ZONE ${timezone}) * 60
+            + EXTRACT(MINUTE FROM now() AT TIME ZONE ${timezone}))::int AS minute
+  `;
+  return { beats, nowMinute: now.minute };
+}
+
+// ------------------------------------------------------------
+// The family journey: one shared distance goal, everyone's miles added together
+// ------------------------------------------------------------
+// The newest family_journeys row is the current journey. Progress is never stored: it is the
+// SUM of every connected person's Strava distance since start_date. Swims are left out (a mile
+// in the pool is not a mile on the road), and pickleball has no real distance.
+// LEFT JOIN keeps a connected person with no activities yet, as 0.
+export type Journey = {
+  id: string;
+  title: string;
+  target_miles: number;
+  start_date: string;
+  // Set when the journey was picked on the map (sql/13_journey_map.sql). NULL otherwise.
+  start_lat: number | null;
+  start_lng: number | null;
+  end_lat: number | null;
+  end_lng: number | null;
+  route_polyline: string | null;
+};
+export type JourneyShare = { member_id: string; full_name: string; meters: number };
+export type JourneyWithShares = Journey & { shares: JourneyShare[] };
+
+// Every journey the family is tracking, oldest first, each with what every connected person
+// has added since that journey's own start date. Every mile counts toward every journey.
+//   CROSS JOIN journeys x connected people = one row per (journey, person), even with no
+//   activities yet (LEFT JOIN keeps it as 0).
+const JOURNEY_COLUMNS_WITH_MAP = `j.start_lat::float8, j.start_lng::float8, j.end_lat::float8, j.end_lng::float8, j.route_polyline`;
+const JOURNEY_COLUMNS_NO_MAP = `NULL::float8 AS start_lat, NULL::float8 AS start_lng, NULL::float8 AS end_lat, NULL::float8 AS end_lng, NULL::text AS route_polyline`;
+
+export async function getJourneys(familyId: string): Promise<JourneyWithShares[]> {
+  await connection();
+  const read = (mapColumns: string) =>
+    sql<Journey[]>`
+      SELECT j.id, j.title, j.target_miles, j.start_date::text, ${sql.unsafe(mapColumns)}
+      FROM public.family_journeys j
+      WHERE j.family_id = ${familyId}
+      ORDER BY j.created_at
+    `;
+  let journeys: Journey[];
+  try {
+    journeys = await read(JOURNEY_COLUMNS_WITH_MAP);
+  } catch (err) {
+    // The map columns don't exist until sql/13_journey_map.sql has been run. Until then,
+    // read the journeys without them, so the page works either way.
+    if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN) throw err;
+    journeys = await read(JOURNEY_COLUMNS_NO_MAP);
+  }
+  if (journeys.length === 0) return [];
+  const shares = await sql<(JourneyShare & { journey_id: string })[]>`
+    SELECT j.id AS journey_id,
+           p.id AS member_id,
+           p.full_name,
+           COALESCE(SUM(a.distance_m), 0)::float8 AS meters
+    FROM public.family_journeys j
+    CROSS JOIN public.profiles p
+    JOIN public.strava_connections sc ON sc.profile_id = p.id
+    LEFT JOIN public.strava_activities a
+           ON a.profile_id = p.id
+          AND a.activity_date >= j.start_date
+          AND (a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+               OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike')
+    WHERE j.family_id = ${familyId}
+      AND p.family_id = ${familyId}
+    GROUP BY j.id, p.id, p.full_name
+    ORDER BY meters DESC, p.full_name
+  `;
+  return journeys.map((j) => ({ ...j, shares: shares.filter((s) => s.journey_id === j.id) }));
+}
+
+// The Journey page's "today" line: the run, ride, walk, and hike miles each person has added
+// today (the member's own date, Mountain time for this family), so the family can see the
+// journeys moving. Only people with miles today are listed, most first.
+//   synced_minutes_ago = how long since anyone's Strava was last checked (NULL = never), so the
+//   line can say how fresh it is. Strava syncs when each person opens the app (at most every 10 minutes).
+export type FamilyToday = { meters: number; people: { full_name: string; meters: number }[]; synced_minutes_ago: number | null };
+
+export async function getFamilyToday(familyId: string, today: string): Promise<FamilyToday> {
+  await connection();
+  const [people, [sync]] = await Promise.all([
+    sql<{ full_name: string; meters: number }[]>`
+      SELECT p.full_name, SUM(a.distance_m)::float8 AS meters
+      FROM public.strava_activities a
+      JOIN public.profiles p ON p.id = a.profile_id
+      WHERE p.family_id = ${familyId}
+        AND a.activity_date = ${today}::date
+        AND (a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+             OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike')
+      GROUP BY p.id, p.full_name
+      HAVING SUM(a.distance_m) > 0
+      ORDER BY meters DESC, p.full_name
+    `,
+    sql<{ synced_minutes_ago: number | null }[]>`
+      SELECT FLOOR(EXTRACT(EPOCH FROM now() - MAX(sc.last_synced_at)) / 60)::int AS synced_minutes_ago
+      FROM public.strava_connections sc
+      JOIN public.profiles p ON p.id = sc.profile_id
+      WHERE p.family_id = ${familyId}
+    `,
+  ]);
+  return {
+    meters: people.reduce((a, r) => a + r.meters, 0),
+    people,
+    synced_minutes_ago: sync?.synced_minutes_ago ?? null,
+  };
+}
+
+// The Journey page's "how far we've come" numbers: the family's Strava distance (run, ride,
+// walk, and hike) and feet climbed (every activity), since a date. since = NULL means all time
+// (everything imported: the past-year import goes back 12 months).
+export type FamilyDistance = { meters: number; climb_m: number; activities: number; first_day: string | null };
+
+export async function getFamilyDistance(familyId: string, since: string | null): Promise<FamilyDistance> {
+  await connection();
+  const [row] = await sql<FamilyDistance[]>`
+    SELECT COALESCE(SUM(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+                                               OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike'), 0)::float8 AS meters,
+           COALESCE(SUM(a.elevation_gain_m), 0)::float8 AS climb_m,
+           COUNT(a.id)::int AS activities,
+           MIN(a.activity_date)::text AS first_day
+    FROM public.strava_activities a
+    JOIN public.profiles p ON p.id = a.profile_id
+    WHERE p.family_id = ${familyId}
+      AND (${since}::date IS NULL OR a.activity_date >= ${since}::date)
+  `;
+  return row;
+}
+
+// The family's pace: how far everyone goes on an average day, from the last year of Strava.
+//   days = how many days the average is taken over: a full year, or (when the family's history
+//          is shorter than that) the days since their first activity in the year. That way a
+//          family that connected Strava two months ago isn't averaged over ten empty months.
+// Used to estimate how long each journey still takes at the current pace.
+export type FamilyPace = { meters_per_day: number; climb_m_per_day: number; days: number };
+
+export async function getFamilyPace(familyId: string, today: string): Promise<FamilyPace> {
+  await connection();
+  const [row] = await sql<FamilyPace[]>`
+    WITH year AS (
+        SELECT a.activity_date, a.distance_m, a.elevation_gain_m, a.sport_type
+        FROM public.strava_activities a
+        JOIN public.profiles p ON p.id = a.profile_id
+        WHERE p.family_id = ${familyId}
+          AND a.activity_date >  ${today}::date - 365
+          AND a.activity_date <= ${today}::date
+    ),
+    span AS (
+        SELECT GREATEST(COALESCE(${today}::date - MIN(activity_date) + 1, 1), 1) AS days FROM year
+    )
+    SELECT (COALESCE(SUM(y.distance_m) FILTER (WHERE y.sport_type LIKE '%Run' OR y.sport_type LIKE '%Ride'
+                                                OR y.sport_type LIKE '%Walk' OR y.sport_type = 'Hike'), 0)
+            / s.days)::float8 AS meters_per_day,
+           (COALESCE(SUM(y.elevation_gain_m), 0) / s.days)::float8 AS climb_m_per_day,
+           s.days::int AS days
+    FROM span s
+    LEFT JOIN year y ON TRUE
+    GROUP BY s.days
+  `;
+  return row ?? { meters_per_day: 0, climb_m_per_day: 0, days: 1 };
+}
+
+// ------------------------------------------------------------
+// Goals page: which days of the month each goal was checked in (the row of squares)
+// ------------------------------------------------------------
+export type GoalDay = { goal_id: string; day: string };
+
+export async function getGoalDays(familyId: string, month: string): Promise<GoalDay[]> {
+  await connection();
+  return sql<GoalDay[]>`
+    SELECT c.goal_id, c.checkin_date::text AS day
+    FROM public.checkins c
+    JOIN public.goals g    ON g.id = c.goal_id
+    JOIN public.profiles p ON p.id = g.user_id
+    WHERE p.family_id = ${familyId}
+      AND c.checkin_date >= ${month}::date
+      AND c.checkin_date <  (${month}::date + INTERVAL '1 month')::date
+  `;
 }

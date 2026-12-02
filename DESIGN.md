@@ -179,6 +179,9 @@ Warm neutrals, one charcoal action ramp, and one olive for success. Token names 
 - **Strava Orange** (#c93b00, text #b33400): darkened from the brand orange so white text passes AA (5.1:1). Only on Strava's own controls. Unchanged.
 - **Error** (red-800 #991b1b on red-50 #fef2f2, 7.6:1): failed actions only. Unchanged.
 
+### Heart
+- **Heart** `--heart` #b05a48, text `--heart-ink` #8a3f30, tint `--heart-100` #f6e8e2. Only for the family pulse line, cheers, and the family journey trail. Never for errors or missed days.
+
 ### Chart palette (Trends only)
 - **Series Ochre** `--viz-1` #9a6417 (4.9:1 on surface), **Track** `--viz-track` #efe0c2 with a `--viz-track-edge` #9a6417 outline, month ramp oldest to newest `--viz-month-1` #b8893f, `--viz-month-2` #9a6417, `--viz-month-3` #6b4510, gridlines `--viz-grid` #e1dcd3, marks and goal ticks `--viz-ink` #1c1b1a. Text never uses series colors.
 
@@ -213,7 +216,7 @@ Numbers stay `tabular-nums`. Long text uses `text-pretty`; explanatory paragraph
 
 ## Layout
 
-Single centered column, max width 56rem, 16px side gutter. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the five pages move into the header. Family lists are one card with dividers, never a card per person.
+Phones and tablets: a single centered column, max width 56rem, 16px side gutter. Laptops (1024px and up): every page uses the whole window less a 32px margin each side, up to 96rem. Today and Goals put your goals on the left and the family on the right; Journey shows two maps across and three pictures across. Sign in and Setup stay narrow. Sections stack with 24px gaps. Phones get a fixed bottom tab bar (64px plus the safe-area inset); from 640px the five pages move into the header. Each family member gets their own tile or card (Today, Goals, Volume), with their circle in their own color, so people are easy to tell apart.
 
 ## Elevation & Depth
 
@@ -221,7 +224,7 @@ Flat. Depth comes from surface color steps (oatmeal page, cream card, then a tin
 
 ## Motion
 
-Motion says "that worked" and "you are here". It never decorates, and nothing moves on page load. The allowed list:
+Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" release, pages also open with a short, quiet entrance. The allowed list:
 
 | Motion | Where | Duration | Easing |
 | --- | --- | --- | --- |
@@ -229,6 +232,20 @@ Motion says "that worked" and "you are here". It never decorates, and nothing mo
 | Sliding pill | One pill slides between tabs (TabBar, TopNav) and segments (SegmentedNav). It slides on tap, is placed without animation on first render and on resize, and retargets from wherever it is on rapid taps. | 450ms | `--ease-spring` |
 | Check-in pop | The check mark lands after a tap. | 420ms | `--ease-out-expo` |
 | Color changes | Hover, active tab label, done state. | 150 to 200ms | default |
+| Rise | Cards fade up 8px when a page opens, staggered by 40 to 80ms. | 500ms | `--ease-out-expo` |
+| Pulse draw | The family pulse line is revealed left to right once; a dot lands on each beat after the line passes. The "now" dot has a soft ring that breathes about once a second. | 1400ms, then 420ms per dot | ease in-out, `--ease-spring` |
+| Grow | Progress bars, share bars, and journey bars grow from the left on load. | 700ms | `--ease-out-expo` |
+| Day ring | The ring on "Your goals" fills as you check in. On the tap that finishes the day it turns olive and throws ten small specks, once. | 700ms fill, 900ms burst | `--ease-out-expo` |
+| Cheer pop | The heart fills and pops when you cheer. | 420ms | `--ease-out-expo` |
+| Prize reveal | Full screen. Each place slides up, its bar fills and its percent counts up; the winners' panel lands with confetti. | 600 to 1400ms per step | `--ease-out-expo` |
+| Journey pictures | Each traveller (bear, runner, cougar, airplane, boat, rocket) moves along its path to where the family is, once, when the page or range changes. The runner keeps lapping and the airplane keeps circling. Animals bob, the flame flickers, stars twinkle, the map's car bounces and its boat rocks. Reduced motion jumps each picture to its last frame. | 2.8 to 3.4s travel | ease in-out |
+| Podium | On the Leaderboard everyone stands on a light stage: first in the middle, then alternating left and right. Places 1 to 5 step down in height; sixth and lower share one step. The blocks rise from the floor, people step up from the lowest place to the highest, and the crown lands on first. Stage lights sway slowly. Medal colors (gold #d9b23c, silver #a9adb4, bronze #c0814a) ring the top three only. On phones the top five stand in one row and the rest in a second. Before anyone checks in that month the stage stays empty, with one line saying so. | 700ms each, staggered 140ms | `--ease-out-expo` |
+| Race | On the Leaderboard each person's circle runs along its lane to their rate. | 1500ms, staggered 70ms | `--ease-out-expo` |
+| Cheer burst | Tapping the heart: it swells and settles, and eight small hearts fly out. | 560ms pop, 900ms burst | `--ease-out-expo` |
+| Goal rings | Each ring draws itself around when Goals opens. | 1100ms | `--ease-out-expo` |
+| Trends | Monthly lines are revealed left to right; bubbles and chain links pop in; weekday columns grow from the floor; flames on live streaks flicker. | 480 to 1400ms | `--ease-out-expo`, `--ease-spring` |
+| Journey surprises | Each Journey picture hides one, started by clicking a landmark or the traveller: fireworks on Everest, a record on the track, a roar from the cougar, a visitor past the globe, a whale in the Atlantic, a cow over the Moon. About 3 seconds each. The runner's legs swing, and the airplane turns to face the way it flies. | about 3s | mixed |
+| Haptics | A short buzz on check-in, cheer, finishing the day, and each reveal step, on phones that support it (Android). | 8 to 60ms | n/a |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
 - **Durations:** 150 to 450ms for anything a tap causes.
@@ -251,11 +268,11 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 ### Header and navigation
 - Header: page color with a 1px hairline under it. Family name in the title style (Inter 600), ink. "Sign out" in muted sans, 14px/500.
 - Desktop (TopNav): muted text links; the current page is a charcoal pill with white text. Each link is a 44px target. One pill slides between the links (it measures the current link, since the links have different widths).
-- Phone (TabBar): surface background, hairline on top, 64px plus the safe-area inset. The current tab is a charcoal pill holding its white icon and label. Five tabs: Today, Goals, Leaders (short for Leaderboard, which doesn't fit at this width), Trends, Volume. One pill, a fifth of the bar wide, slides between them; the icon and label turn white over 200ms.
+- Phone (TabBar): surface background, hairline on top, 64px plus the safe-area inset. The current tab is a charcoal pill holding its white icon and label. Six tabs: Today, Goals, Leaders (short for Leaderboard, which doesn't fit at this width), Trends, Volume, Journey, with 11px labels. One pill, a sixth of the bar wide, slides between them; the icon and label turn white over 200ms.
 - Installed to the home screen, the header and tab bar pad themselves by the safe-area insets.
 
 ### Check-in button (CheckRow)
-- One per goal on Today. 64px tall, full width, 12px radius. 40px circle on the left, title and frequency in the middle, "Tap when done" or "Done / tap to undo" on the right.
+- One per goal on Today. 64px tall, full width, 12px radius. 40px circle on the left, title in the middle (with "5× a week" under it only when the goal's name doesn't already say how often), "Tap when done" ("Tap" on phones) or "Done / tap to undo" on the right.
 - Idle: page-color fill, 1.5px hairline border, circle with a 2px stone ring. Done: olive tint fill, no border, circle filled olive with a white check, title and status in dark olive.
 - Dips to 98% while held. Flips the moment it is tapped (optimistic), then the check lands with a 420ms ease-out "pop". The pop never plays on page load and is off under reduced motion.
 - `aria-pressed` carries the state.
@@ -273,7 +290,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Report and month pickers. A pill track (#ece4d6) with pill segments; the active one is cream with a hairline border and `aria-current`. Links, so every view is a shareable URL. One cream pill slides to the active segment the moment it is tapped.
 
 ### Chips and badges
-- Fully rounded. Olive tint with dark olive text for "All done today" and "Prize winner". The prize winner's place badge is solid olive with a white number; anyone above 90% before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Paused") are stone-200 with ink or muted text.
+- Fully rounded. Olive tint with dark olive text for "All done today", "Prize winner", and "Target reached" (with a check) on Goals. The prize winner's place badge is solid olive with a white number; anyone above 90% before the prize is awarded is the olive tint; other places and neutral tags ("Ended", "Paused") are stone-200 with ink or muted text.
 
 ### Disclosure
 - Every `<details>` uses the same 44px summary with a chevron that turns when open.
@@ -282,10 +299,11 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - 10px tall, fully rounded. Track #e6dfd3, stone fill (#4a4741), olive at 100%. Optional pace mark: a thin dark line at "complete days ÷ days in the month" with a 1px cream outline, so it reads on the track and on the charcoal fill (the outline is 9.1:1 against the fill).
 
 ### Charts (Trends)
+- Monthly: finished months are solid lines. From day 7 the month in progress is an open dot on a dashed step, placed where each person is on track to finish (rate so far ÷ share of the month counted), so a new month never reads as a drop. The top three at the right edge are full strength; the rest step back until pointed at. On phones the names sit under the chart.
 - Plain HTML/CSS bars, no browser JavaScript, in the ochre ramp. Every mark is a 44px focusable target with a charcoal tooltip on hover, tap, and keyboard focus. Under each chart: the rows as a table, one tap away. The app does not show SQL.
 
 ### Volume
-- One card for the chosen range. Each connected person gets up to five charts side by side on a laptop (two across on tablets, stacked on phones): Run, Ride, Swim, Walk and hike, Pickleball. From 1024px the chart card is wider than the page column: it fills the window less a 32px margin each side (96rem at most), centered, so the four charts have room. The title and range switcher stay in the normal column. Each has the total as a large number, the count and moving time under it, then a column chart of distance over time.
+- One card for the chosen range. Each connected person is a section of that card, split by a hairline (no card inside the card). Their charts are all the same width, at least 20rem, filling the row: three across on a laptop, two on a tablet, stacked on phones. Sports: Run, Ride, Swim, Walk and hike, Pickleball. Each has the total as a large number, the count and moving time under it, then a column chart of distance over time.
 - Columns: one per day (Week, Month), per week (3 mo, 6 mo), or per month (Year), oldest to newest, in the chart ochre. Each sport uses one scale for the whole family (the top value is labeled), so people can be compared by eye. Only some columns get a date label, so labels never touch.
 - Every column is focusable with the same charcoal tooltip as Trends: the distance, then the period, count, and time.
 - Runs, rides, and walks and hikes in miles, swims in yards, pickleball in hours on court (it has no real distance). The rows are one tap away as a table, like Trends.
@@ -311,5 +329,5 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - **Don't** add a second filled action color, or put a shadow on anything but a tooltip.
 - **Don't** add a chart, component, icon, or animation library. Icons are inline SVG on a 24px grid, 1.75 stroke.
 - **Don't** nest cards, or use unicode glyphs as icons.
-- **Don't** add motion that isn't on the allowed list in the Motion section.
+- **Don't** add motion that isn't on the allowed list in the Motion section. Every animation is switched off under `prefers-reduced-motion`.
 - **Don't** borrow Oura's logo, photos, product names, or blue.

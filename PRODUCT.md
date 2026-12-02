@@ -30,11 +30,11 @@ A private board for one family, built around one person's recovery. Not a fitnes
 
 ## Capabilities and Constraints
 
-- Screens: Sign in, Today, Goals, Leaderboard, Trends, Volume, Setup (signed in but not yet added to the family).
+- Screens: Sign in, Today (with the family pulse and cheers), Goals, Leaderboard, Trends, Volume, Journey (maps and distance pictures), a page per person, a page per month (with the prize reveal), Setup (signed in but not yet added to the family).
 - No sign-up. Accounts are created by the admin (Nate).
 - Goal frequency can't be edited; end the goal and add a new one. A goal can be paused and resumed (check-ins kept), ended (history kept), or deleted (check-ins removed).
 - Stack: Next.js 16 App Router, React Server Components, Server Actions, Tailwind v4, raw SQL via `postgres`. No chart library, component kit, or animation library: charts are plain HTML/CSS on purpose so they are explainable.
-- UI changes must not change SQL, schema, query text, auth, Strava logic, or Server Action behavior.
+- As of Nov 30, 2026 the presentation is about the finished app, not explaining each query, so new features may add tables, queries, SVG charts, and browser-side motion. Auth and the family-scoping rule (every query filters on the logged-in person's family) do not change.
 - Trends keeps the "Show as table" view. SQL and "how this is calculated" notes are not shown in the app.
 
 ## Brand Commitments

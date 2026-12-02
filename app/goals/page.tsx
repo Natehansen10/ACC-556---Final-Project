@@ -1,30 +1,51 @@
-import { createGoal, deleteGoal, endGoal, pauseGoal, resumeGoal, setGoalStrava } from "@/app/actions";
-import { ActionButton, GoalForm, StravaTypeForm } from "@/components/forms";
+import Link from "next/link";
+import { createGoal, deleteGoal, endGoal, pauseGoal, renameGoal, resumeGoal, setGoalStrava } from "@/app/actions";
+import { ActionButton, GoalForm, RenameGoalForm, StravaTypeForm } from "@/components/forms";
+import { Tip } from "@/components/charts";
 import {
+  Avatar,
   Card,
+  CheckIcon,
   ChevronIcon,
   EmptyState,
+  FlameIcon,
   PageHeader,
-  ProgressBar,
   buttonClass,
   summaryClass,
   titleClass,
 } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
-import { formatDay, formatMonth } from "@/lib/format";
-import { getFamilyGoals, getFamilyMembers, getStravaStatus, type FamilyGoal } from "@/lib/queries";
+import { formatDay, formatMonth, lastDays } from "@/lib/format";
+import { getFamilyGoals, getFamilyMembers, getGoalDays, getStravaStatus, type FamilyGoal } from "@/lib/queries";
+import { findReport, runReport } from "@/lib/reports";
 import { stravaConfigured } from "@/lib/strava";
-import { stravaTypeLabel } from "@/lib/strava-types";
 
 // Goals: yours first (add, pause, end, delete), then each family member's.
 // Progress is this month: check-ins so far / the month's target from the view.
 export default async function GoalsPage() {
   const me = await requireMember();
-  const [members, goals, strava] = await Promise.all([
+  const [members, goals, strava, goalDays, streakReport] = await Promise.all([
     getFamilyMembers(me.family_id),
     getFamilyGoals(me.family_id, me.month),
     stravaConfigured() ? getStravaStatus(me.id) : Promise.resolve({ connected: false, last_synced: null }),
+    getGoalDays(me.family_id, me.month),
+    runReport(findReport("streaks"), me.family_id, null, me.today),
   ]);
+  // What each goal card draws: the days checked in this month, and the current streak.
+  const monthDays = lastDays(
+    `${me.month.slice(0, 8)}${new Date(Date.UTC(Number(me.month.slice(0, 4)), Number(me.month.slice(5, 7)), 0)).getUTCDate()}`,
+    new Date(Date.UTC(Number(me.month.slice(0, 4)), Number(me.month.slice(5, 7)), 0)).getUTCDate(),
+  );
+  const nameOf = new Map(members.map((m) => [m.id, m.full_name]));
+  const view: GoalView = {
+    today: me.today,
+    monthDays,
+    doneDays: (goalId) => new Set(goalDays.filter((d) => d.goal_id === goalId).map((d) => d.day)),
+    streak: (g) =>
+      Number(
+        streakReport.rows.find((r) => r.goal === g.title && r.member === nameOf.get(g.user_id))?.current_streak ?? 0,
+      ),
+  };
   const myGoals = goals.filter((g) => g.user_id === me.id);
   const others = members.filter((m) => m.id !== me.id);
 
@@ -36,6 +57,8 @@ export default async function GoalsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Goals">Your progress for {formatMonth(me.month)}.</PageHeader>
 
+      {/* On a laptop: your goals on the left, the family on the right. Stacked on phones. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
       <Card>
         <h2 className={`${titleClass} mb-3`}>Your goals</h2>
         {myGoals.length === 0 ? (
@@ -44,7 +67,7 @@ export default async function GoalsPage() {
             description="Add your first goal below. You'll check in on it from Today, and your family will see your progress."
           />
         ) : (
-          <GoalList goals={myGoals} pace={pace} editable stravaConnected={strava.connected} />
+          <GoalList goals={myGoals} pace={pace} view={view} editable stravaConnected={strava.connected} />
         )}
 
         <details className="group/add mt-5 border-t border-divider pt-4" open={myGoals.length === 0}>
@@ -53,8 +76,8 @@ export default async function GoalsPage() {
             <div>
               <h3 className={titleClass}>Add a goal</h3>
               <p className="mt-1 text-sm text-muted text-pretty">
-                It counts from the 1st of this month. Times per week can&apos;t be changed later: to change
-                it, end the goal and add a new one.
+                It counts from the 1st of this month. You can rename it later. Times per week can&apos;t be changed: to
+                change it, end the goal and add a new one.
               </p>
             </div>
             <GoalForm action={createGoal} showStrava={strava.connected} />
@@ -67,86 +90,180 @@ export default async function GoalsPage() {
           <h2 id="family-goals" className={titleClass}>
             Family
           </h2>
-          <Card className="overflow-hidden !p-0">
-            <ul className="divide-y divide-divider">
-              {others.map((m) => {
-                const theirs = goals.filter((g) => g.user_id === m.id);
-                return (
-                  <li key={m.id} className="p-4 sm:p-5">
-                    <h3 className="mb-3 font-semibold break-words">{m.full_name}</h3>
-                    {theirs.length === 0 ? (
-                      <p className="text-sm text-muted">No goals yet.</p>
-                    ) : (
-                      <GoalList goals={theirs} pace={pace} />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
+          {/* One card per person, with their circle and each goal as a ring and a month of squares. */}
+          <ul className="rise grid gap-3 sm:grid-cols-2 [animation-delay:120ms]">
+            {others.map((m) => {
+              const theirs = goals.filter((g) => g.user_id === m.id);
+              return (
+                <li key={m.id} className="rounded-[24px] border border-divider bg-surface p-3.5">
+                  <Link href={`/people/${m.id}`} className="group -m-1 mb-2 flex items-center gap-3 rounded-2xl p-1">
+                    <Avatar id={m.id} name={m.full_name} size={40} />
+                    <span className="min-w-0 flex-1 truncate font-semibold group-hover:underline">{m.full_name}</span>
+                    <ChevronIcon className="h-4 w-4 shrink-0 text-muted" />
+                  </Link>
+                  {theirs.length === 0 ? (
+                    <p className="text-sm text-muted">No goals yet.</p>
+                  ) : (
+                    <GoalList goals={theirs} pace={pace} view={view} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
+      </div>
 
       <p className="text-sm text-muted text-pretty">
-        Monthly target = times per week × days in the month ÷ 7, rounded. Paused days are left out. The dark mark on each bar
-        is where an on-track goal would be after yesterday.
+        The ring is this month&apos;s check-ins out of the month&apos;s target (times per week × days in the month ÷ 7,
+        rounded; paused days are left out). &ldquo;On pace&rdquo; means on track after yesterday; &ldquo;2 to catch
+        up&rdquo; means two check-ins short of that.
       </p>
     </div>
+  );
+}
+
+// What a goal card needs besides the goal itself.
+type GoalView = {
+  today: string;
+  monthDays: string[]; // every day of this month
+  doneDays: (goalId: string) => Set<string>;
+  streak: (g: FamilyGoal) => number; // days in a row right now
+};
+
+// The ring: this month's check-ins as a share of the month's target.
+function Ring({ value, size }: { value: number | null; size: number }) {
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  const v = Math.min(Math.max(value ?? 0, 0), 100);
+  const done = (value ?? 0) >= 100;
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} aria-hidden>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
+        <circle cx="50" cy="50" r={r} fill="none" strokeWidth="10" className="stroke-accent-200" />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - v / 100)}
+          className={`ring-draw ${done ? "stroke-success-600" : "stroke-accent-700"}`}
+          style={{ "--c": c } as React.CSSProperties}
+        />
+      </svg>
+      {/* "100%" is one character wider than the rest, so it steps down a size to stay inside the ring. */}
+      <span
+        className={`font-display tabular-nums ${
+          size >= 80 ? (v >= 99.5 ? "text-lg" : "text-xl") : v >= 99.5 ? "text-xs" : "text-sm"
+        } ${done ? "text-success-700" : ""}`}
+      >
+        {value === null ? "–" : `${Math.round(value)}%`}
+      </span>
+    </span>
   );
 }
 
 function GoalList({
   goals,
   pace,
+  view,
   editable = false,
   stravaConnected = false,
 }: {
   goals: FamilyGoal[];
   pace: number;
+  view: GoalView;
   editable?: boolean;
   stravaConnected?: boolean;
 }) {
   return (
-    <ul className="flex flex-col gap-5">
+    <ul className="flex flex-col gap-4">
       {goals.map((g) => {
         const p =
           g.month_target && g.month_target > 0 ? (100 * g.month_checkins) / g.month_target : null;
         const ended = g.end_date !== null;
         const paused = !ended && g.paused_on !== null;
         const n = g.total_checkins;
+        const done = view.doneDays(g.id);
+        const streak = view.streak(g);
+        // How many check-ins short of where an on-track goal would be after yesterday.
+        const behind = g.month_target ? Math.max(1, Math.ceil((pace / 100) * g.month_target) - g.month_checkins) : 0;
         return (
-          <li key={g.id} className="flex flex-col gap-2">
-            <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-                <span className="break-words">{g.title}</span>
-                {ended && (
-                  <span className="rounded-full bg-accent-200 px-2 py-0.5 text-xs font-medium text-muted">
-                    Ended {formatDay(g.end_date!)}
-                  </span>
-                )}
-                {paused && (
-                  <span className="rounded-full bg-accent-200 px-2 py-0.5 text-xs font-medium text-muted">
-                    Paused {formatDay(g.paused_on!)}
-                  </span>
-                )}
-              </p>
-              <p className="text-sm text-muted text-pretty">
-                {g.frequency_per_week === 7 ? "Every day" : `${g.frequency_per_week}× a week`}
-                {g.category && ` · ${g.category}`}
-                {g.unit && ` · ${g.unit}`}
-                {g.strava_sport_type && ` · counts ${stravaTypeLabel(g.strava_sport_type)} from Strava`}
-              </p>
+          <li key={g.id} className={`flex flex-col gap-2 ${editable ? "rounded-[20px] border border-divider bg-background/60 p-3.5" : ""}`}>
+            <div className="flex items-center gap-3.5">
+              <Ring value={g.month_target === null ? null : p} size={editable ? 84 : 56} />
+              <div className="min-w-0 flex-1">
+                <p className={`font-semibold text-pretty break-words ${editable ? "text-lg leading-6" : ""}`}>{g.title}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                  {streak > 1 && !ended && !paused && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--viz-track)] px-2 py-0.5 text-[#6b4510] tabular-nums">
+                      <FlameIcon className="h-3.5 w-3.5 text-[var(--viz-1)]" />
+                      {streak} days
+                    </span>
+                  )}
+                  {ended && <span className="rounded-full bg-accent-200 px-2 py-0.5 text-muted">Ended {formatDay(g.end_date!)}</span>}
+                  {paused && <span className="rounded-full bg-accent-200 px-2 py-0.5 text-muted">Paused {formatDay(g.paused_on!)}</span>}
+                  {!ended && !paused && g.month_target !== null && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 ${
+                        p !== null && p >= 100
+                          ? "inline-flex items-center gap-1 bg-success-100 text-success-700"
+                          : p !== null && p >= pace
+                            ? "bg-success-100 text-success-700"
+                            : "bg-accent-100 text-muted"
+                      }`}
+                    >
+                      {p !== null && p >= 100 ? (
+                        <>
+                          <CheckIcon className="h-3 w-3" />
+                          Target reached
+                        </>
+                      ) : p !== null && p >= pace ? "On pace" : `${behind} to catch up`}
+                    </span>
+                  )}
+                </p>
+              </div>
             </div>
             {g.month_target === null ? (
               <p className="text-sm text-muted">
                 {paused ? "Paused, so it isn't tracked this month." : "Not tracked this month."}
               </p>
             ) : (
-              <div className="flex flex-col gap-1.5">
-                <ProgressBar value={p} pace={ended || paused ? undefined : pace} label={`${g.title}, this month`} />
-                <p className="text-sm text-muted tabular-nums">
-                  {g.month_checkins} of {g.month_target} check-ins this month
-                  {p !== null && p >= 100 && <span className="font-medium text-success-700"> · target reached</span>}
+              <div>
+                {/* This month, one square per day. Filled = checked in. */}
+                <div
+                  className="grid gap-[2px]"
+                  style={{ gridTemplateColumns: `repeat(${view.monthDays.length}, minmax(0, 1fr))` }}
+                  role="img"
+                  aria-label={`${g.month_checkins} of ${g.month_target} check-ins this month`}
+                >
+                  {view.monthDays.map((day, k) => {
+                    const hit = done.has(day);
+                    const future = day > view.today;
+                    return (
+                      <Tip
+                        key={day}
+                        value={future ? "Still to come" : hit ? "Checked in" : "No check-in"}
+                        detail={formatDay(day)}
+                        align={k < 8 ? "left" : k > view.monthDays.length - 9 ? "right" : "center"}
+                        className={`${editable ? "h-5" : "h-3.5"} !rounded-[3px] ${
+                          future
+                            ? "border border-dashed border-upcoming"
+                            : hit
+                              ? "bg-success-600"
+                              : "bg-accent-200/70"
+                        } ${day === view.today ? "ring-2 ring-accent-700 ring-offset-1 ring-offset-surface" : ""}`}
+                      >
+                        <span className="sr-only">{formatDay(day)}</span>
+                      </Tip>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 text-xs text-muted tabular-nums">
+                  {g.month_checkins} of {g.month_target} this month
                 </p>
               </div>
             )}
@@ -157,6 +274,7 @@ function GoalList({
                   Change this goal
                 </summary>
                 <div className="mt-1 flex flex-col gap-4 rounded-xl bg-background p-3">
+                  <RenameGoalForm action={renameGoal.bind(null, g.id)} title={g.title} goalId={g.id} />
                   {stravaConnected && !ended && !paused && (
                     <StravaTypeForm action={setGoalStrava.bind(null, g.id)} value={g.strava_sport_type} goalId={g.id} />
                   )}

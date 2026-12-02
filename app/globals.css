@@ -18,6 +18,14 @@
   --strava: #c93b00;
   --strava-ink: #b33400;
 
+  /* Heart: the family's pulse line and cheers. Nothing else uses it. */
+  --heart: #b05a48;
+  --heart-ink: #8a3f30; /* text on the tint and on surface */
+  --heart-100: #f6e8e2;
+
+  /* Gold: whole family days on the monthly page's "Everyone's month" grid. Non-text mark, 3.2:1 on surface. */
+  --gold: #b8860b;
+
   /* Trends charts: warm ochre, kept apart from the olive "done" color.
      One series hue, its lighter track step, and an ordinal (oldest -> newest) month ramp. */
   --viz-1: #9a6417; /* 4.9:1 on surface */
@@ -40,6 +48,10 @@
   --color-track: var(--track);
   --color-upcoming: var(--upcoming);
   --color-focus: var(--focus);
+  --color-heart: var(--heart);
+  --color-heart-ink: var(--heart-ink);
+  --color-heart-100: var(--heart-100);
+  --color-gold: var(--gold);
   --color-strava: var(--strava);
   --color-strava-ink: var(--strava-ink);
 
@@ -154,9 +166,613 @@ summary::-webkit-details-marker {
 .check-pop {
   animation: check-pop 420ms var(--ease-out-expo);
 }
+
+/* Entrance: a card fades up a few pixels when the page opens. Stagger with animation-delay. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.rise {
+  animation: rise 500ms var(--ease-out-expo) both;
+}
+
+/* The Pulse: the line is revealed left to right once, like a monitor drawing it. */
+@keyframes pulse-draw {
+  from {
+    clip-path: inset(-20% 100% -20% 0);
+  }
+  to {
+    clip-path: inset(-20% -2% -20% 0);
+  }
+}
+.pulse-draw {
+  animation: pulse-draw 1400ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+/* The "now" dot: a soft ring that grows and fades, about once a second (a resting heartbeat). */
+@keyframes pulse-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+.pulse-ping {
+  animation: pulse-ping 1100ms var(--ease-out-expo) infinite;
+}
+/* The dot on top of each beat pops in after the line reaches it. */
+@keyframes beat-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+.beat-in {
+  animation: beat-in 420ms var(--ease-spring) both;
+}
+
+/* The family's marker on the journey map: a soft ring that breathes, like the Pulse's "now" dot. */
+.journey-here {
+  position: relative;
+  display: block;
+}
+.journey-here::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--heart);
+  animation: pulse-ping 1600ms var(--ease-out-expo) infinite;
+}
+.journey-here > span {
+  position: relative;
+}
+/* The map pictures are toned down and warmed so they sit on the oatmeal page. */
+.leaflet-tile-pane {
+  filter: saturate(0.55) sepia(0.22) brightness(1.03);
+}
+/* Journey pictures: the animals bob as they walk, the rocket's flame flickers, stars twinkle. */
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+.bob {
+  animation: bob 520ms ease-in-out infinite;
+}
+@keyframes flame {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(0.6);
+    opacity: 0.75;
+  }
+}
+.flame {
+  transform-origin: -11px 0;
+  animation: flame 240ms ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.twinkle {
+  animation: twinkle 3200ms ease-in-out infinite;
+}
+
+/* The runner's arms and legs swing in opposite pairs. */
+@keyframes limb-a {
+  0%,
+  100% {
+    transform: rotate(38deg);
+  }
+  50% {
+    transform: rotate(-38deg);
+  }
+}
+.limb-a {
+  animation: limb-a 420ms ease-in-out infinite;
+}
+.limb-b {
+  animation: limb-a 420ms ease-in-out infinite reverse;
+}
+
+/* The airplane circles in 9 seconds (the SVG moves it). For the first half it flies left to
+   right across the far side of the globe, a little smaller; for the second half it comes back
+   right to left across the near side, so it is turned to face left. Never upside down. */
+@keyframes plane-turn {
+  0%,
+  49.9% {
+    transform: scale(0.8, 0.8);
+  }
+  50%,
+  100% {
+    transform: scale(-1, 1);
+  }
+}
+.plane-turn {
+  animation: plane-turn 9s linear infinite;
+}
+
+/* Journey surprises. Each picture hides one; clicking the right spot adds .egg-on to the
+   picture for about three seconds (components/egg.tsx). Everything here is invisible until then. */
+.egg [data-egg] {
+  cursor: pointer;
+}
+.egg-sparks circle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.egg-on .egg-sparks circle {
+  animation: burst 1100ms var(--ease-out-expo) both;
+}
+.egg-on .egg-sparks:nth-of-type(2) circle {
+  animation-delay: 350ms;
+}
+.egg-pop > g {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+@keyframes egg-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.egg-on .egg-pop > g {
+  animation: egg-pop 2800ms var(--ease-spring) both;
+}
+@keyframes egg-wave {
+  0%,
+  100% {
+    transform: skewY(0);
+  }
+  25% {
+    transform: skewY(-14deg);
+  }
+  75% {
+    transform: skewY(14deg);
+  }
+}
+.egg-on .egg-wave {
+  animation: egg-wave 360ms ease-in-out 6;
+}
+@keyframes egg-hop {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -16px;
+  }
+  60% {
+    translate: 0 0;
+  }
+  78% {
+    translate: 0 -7px;
+  }
+}
+.egg-on .egg-hop {
+  animation: egg-hop 900ms var(--ease-out-expo);
+}
+/* A visitor crosses the sky, wobbling. */
+.egg-flyby {
+  opacity: 0;
+}
+@keyframes egg-flyby {
+  0% {
+    opacity: 1;
+    transform: translate(-30px, 44px) rotate(-8deg);
+  }
+  25% {
+    transform: translate(70px, 26px) rotate(8deg);
+  }
+  50% {
+    transform: translate(160px, 18px) rotate(-8deg);
+  }
+  75% {
+    transform: translate(250px, 30px) rotate(8deg);
+  }
+  99% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(350px, 12px) rotate(-8deg);
+  }
+}
+.egg-on .egg-flyby {
+  animation: egg-flyby 3000ms linear both;
+}
+/* The whale comes up, spouts, and goes back under. */
+.egg-rise {
+  opacity: 0;
+}
+@keyframes egg-rise {
+  0% {
+    opacity: 1;
+    transform: translateY(34px);
+  }
+  22%,
+  78% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(36px);
+  }
+}
+.egg-on .egg-rise {
+  animation: egg-rise 3000ms ease-in-out both;
+}
+.egg-spout {
+  opacity: 0;
+}
+@keyframes egg-spout {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+}
+.egg-on .egg-spout {
+  animation: egg-spout 2000ms ease-in-out 500ms both;
+}
+/* The cow jumps over the Moon. */
+.egg-over-moon {
+  opacity: 0;
+}
+@keyframes egg-over-moon {
+  0% {
+    opacity: 1;
+    transform: translate(222px, 96px) rotate(-50deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(276px, 8px) rotate(0deg);
+  }
+  99% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(326px, 96px) rotate(50deg);
+  }
+}
+.egg-on .egg-over-moon {
+  animation: egg-over-moon 2400ms cubic-bezier(0.3, 0, 0.7, 1) both;
+}
+
+/* The boat on an ocean journey rocks gently. */
+@keyframes boat-rock {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-1.5px);
+  }
+}
+.journey-boat {
+  display: block;
+  transform-origin: 50% 85%;
+  animation: boat-rock 2600ms ease-in-out infinite;
+  filter: drop-shadow(0 1px 2px rgb(28 27 26 / 0.35));
+}
+/* The car on a land journey idles: a small bounce. */
+.journey-car {
+  display: block;
+  animation: bob 520ms ease-in-out infinite;
+  filter: drop-shadow(0 1px 2px rgb(28 27 26 / 0.35));
+}
+/* The "how long is left" tip on the map's car or boat: the app's charcoal tooltip. */
+.leaflet-tooltip.journey-tip {
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-accent-900);
+  padding: 6px 10px;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgb(28 27 26 / 0.18);
+}
+.leaflet-tooltip.journey-tip::before {
+  border-top-color: var(--color-accent-900);
+}
+/* Leaflet's own controls, in the app's type and shapes. */
+.leaflet-container {
+  font-family: var(--font-sans);
+}
+.leaflet-bar {
+  border: 1px solid var(--divider) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+/* Progress bars grow from the left when the page opens. */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.grow-x {
+  transform-origin: left;
+  animation: grow-x 700ms var(--ease-out-expo) both;
+}
+
+/* All done today: a few specks burst out from the day ring, once, after the last tap. */
+@keyframes burst {
+  0% {
+    transform: rotate(var(--a)) translateY(0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(0.3);
+    opacity: 0;
+  }
+}
+.burst > span {
+  animation: burst 900ms var(--ease-out-expo) both;
+}
+@keyframes ring-glow {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+.ring-glow {
+  animation: ring-glow 800ms var(--ease-out-expo) both;
+}
+
+/* The podium (Leaderboard): the blocks rise from the floor, then each person steps up onto
+   theirs. The stage lights sway slowly and the crown settles onto first place. */
+@keyframes podium-block {
+  from {
+    transform: scaleY(0);
+  }
+}
+.podium-block {
+  transform-origin: bottom;
+  animation: podium-block 700ms var(--ease-out-expo) both;
+}
+@keyframes podium-step {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.podium-step {
+  animation: podium-step 700ms var(--ease-out-expo) both;
+}
+@keyframes spotlight {
+  0%,
+  100% {
+    transform: translateX(-50%) rotate(-3deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateX(-50%) rotate(3deg);
+    opacity: 1;
+  }
+}
+.spotlight {
+  transform-origin: top center;
+  background: linear-gradient(180deg, rgb(255 253 248 / 0.95) 0%, rgb(255 253 248 / 0.45) 55%, transparent 92%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  animation: spotlight 7s ease-in-out infinite;
+}
+@keyframes crown {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) rotate(-14deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+}
+.crown {
+  animation: crown 600ms var(--ease-spring) 1900ms both;
+}
+
+/* Trends. (The monthly lines reuse .pulse-draw.) Bubbles and chain links pop in. Weekday columns grow up from the floor. Flames flicker. */
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+.bubble-in {
+  animation: bubble-in 480ms var(--ease-spring) both;
+}
+@keyframes tower {
+  from {
+    transform: scaleY(0);
+  }
+}
+.tower {
+  transform-origin: bottom;
+  animation: tower 800ms var(--ease-out-expo) both;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-2deg);
+  }
+  50% {
+    transform: scale(1.12) rotate(3deg);
+  }
+}
+.flicker {
+  transform-origin: bottom center;
+  animation: flicker 900ms ease-in-out infinite;
+}
+
+/* Goal rings draw themselves around when the page opens (--c is the ring's full length). */
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--c);
+  }
+}
+.ring-draw {
+  animation: ring-draw 1100ms var(--ease-out-expo) both;
+}
+
+/* Cheering: the heart swells past its size and settles, bigger than the check-in pop. */
+@keyframes heart-pop {
+  0% {
+    transform: scale(0.3);
+  }
+  45% {
+    transform: scale(1.55);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.heart-pop {
+  animation: heart-pop 560ms var(--ease-out-expo);
+}
+
+/* The race (Leaderboard): each lane is a "container", so 1cqw is 1% of the lane's width.
+   The runner starts at the left and runs to --p percent of the way along. */
+.race-lane {
+  container-type: inline-size;
+}
+@keyframes race-run {
+  from {
+    transform: translateX(19px);
+  }
+}
+.race-runner {
+  /* Clamped so the circle stays inside the lane at both ends. */
+  transform: translateX(clamp(19px, calc(var(--p) * 1cqw), calc(100cqw - 19px)));
+  animation: race-run 1500ms var(--ease-out-expo) both;
+}
+
+/* The prize reveal: each line slides up into place, its bar fills, and the winners get confetti. */
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+.reveal-in {
+  animation: reveal-in 600ms var(--ease-out-expo) both;
+}
+.reveal-bar {
+  transform-origin: left;
+  animation: grow-x 900ms var(--ease-out-expo) both;
+}
+.confetti > span {
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  animation: burst 1400ms var(--ease-out-expo) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .check-pop {
+  .bubble-in,
+  .tower,
+  .flicker,
+  .ring-draw,
+  .heart-pop,
+  .race-runner,
+  .podium-block,
+  .podium-step,
+  .spotlight,
+  .crown,
+  .reveal-in,
+  .reveal-bar,
+  .confetti > span,
+  .check-pop,
+  .rise,
+  .pulse-draw,
+  .pulse-ping,
+  .beat-in,
+  .grow-x,
+  .burst > span,
+  .ring-glow {
     animation: none;
+  }
+  .journey-here::before {
+    display: none;
+  }
+  /* The airplane still has to face the way it flies, so it only loses the size change. */
+  .plane-turn {
+    animation-timing-function: steps(1);
+  }
+  .egg-on [class^="egg-"],
+  .egg-on .egg-sparks circle,
+  .egg-on .egg-pop > g,
+  .limb-a,
+  .limb-b,
+  .bob,
+  .flame,
+  .twinkle,
+  .journey-car,
+  .journey-boat {
+    animation: none;
+  }
+  .pulse-ping,
+  .burst,
+  .confetti,
+  .ring-glow {
+    display: none;
   }
   /* No press dip. */
   .press:active:not(:disabled),

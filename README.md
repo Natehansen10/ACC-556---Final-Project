@@ -14,11 +14,14 @@ ranked by completion rate, and award the month's prize to everyone who finished 
 
 | Screen | What it shows | What you do there |
 | --- | --- | --- |
-| **Today** (`/`) | Your goals first, then every family member's week, Sunday to Saturday: check = done, faint dot = missed. | Tap one of your goals when it's done (tap again to undo). "Mark yesterday done" and "Add a note" sit under each goal. |
-| **Goals** (`/goals`) | Your goals first, then each family member's, with this month's progress. | Add a goal, pause and resume it, end it, or delete it. |
-| **Leaderboard** (`/leaderboard`) | The win condition: everyone ranked by completion rate for a month. | A family admin awards the prize once the month is over. |
-| **Trends** (`/trends`) | Four reports, each as a chart (hover, tap, or tab to a bar for its numbers) with the table of rows behind it: month over month, weekly, streaks, day of week. The month in progress shows "on pace / behind pace". | Pick a report and a person (or everyone). |
-| **Volume** (`/volume`) | Run, ride, swim, and walk (hikes included) distance, plus pickleball time, over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. | "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
+| **Today** (`/`) | The family pulse (a heartbeat line with one beat per check-in today, at the time it happened), your goals with a day ring, then a tile per family member: their circle fills as they check in today, a row of dots shows their week (check = done, faint dot = missed), and a heart cheers their latest check-in. | Tap one of your goals when it's done (tap again to undo). "Mark yesterday done" and "Add a note" sit under each goal. Tap the heart on a family member's tile to cheer (it bursts); new cheers for you show at the top of your card until you tap Thanks. |
+| **Goals** (`/goals`) | Your goals first, then a card per family member. Each goal is a ring (this month's check-ins out of the target), a row of squares (one per day of the month), and chips for the streak and whether it is on pace. | Add a goal, rename it, pause and resume it, end it, or delete it. |
+| **Leaderboard** (`/leaderboard`) | The win condition: everyone ranked by completion rate for a month. Everyone stands on a lit podium: first in the middle on the tallest block, places two to five each a step lower, and sixth place down on one shared step. Under it, "the race": each person's circle runs along a lane to their rate, with the 90% prize line marked. | A family admin awards the prize once the month is over. A link opens that month's page. |
+| **Monthly page** (`/month/2026-11`) | One month on one spread: the family's numbers, the winners, everyone's days, the month's awards (longest streak, most cheered, biggest fan, most miles, busiest day), and notes people wrote. | Once the month is over, **Play the reveal** counts the places up from last to first on a full screen, then shows the winners. |
+| **Person page** (`/people/<id>`) | One person: their last 26 weeks as a grid of days, this month's goals, records, trophies (prizes won), cheers received, and Strava totals. | Tap any name on Today, Goals, or the Leaderboard. Your own is the circle with your initial in the header. |
+| **Trends** (`/trends`) | Four reports, each with a one-sentence headline, a picture (hover, tap, or tab to any mark for its numbers), and the table of rows behind it: monthly (a line per person, with the prize line), weekly (a bubble per person per week), streaks (a chain of links per goal), and day of week (seven columns, the best day picked out). | Pick a report and a person (or everyone). |
+| **Volume** (`/volume`) | Run, ride, swim, and walk (hikes included) distance, plus pickleball time, over the last week, month, 3 months, 6 months, or year, added up from Strava and drawn as a column chart per sport (one column per day, week, or month). Only people who connected Strava appear. On top: **Together** (the family's combined miles, time, and feet climbed, with each person's share). | "Import my past year" pulls your older Strava activities. Totals only: activities stay private. People who have not connected Strava are not listed. |
+| **Journey** (`/journey`) | The places the family is travelling to together, each on its own map (several at once; every mile counts toward all of them), with the family's marker as a car on land and a boat over the ocean. Below: six animated pictures of the family's Strava distance (a bear climbing Everest, a runner lapping a track, a cougar walking Provo to Salt Lake City, an airplane circling the world, a boat crossing the Atlantic, a rocket to the Moon), for the last month, 3 months, 6 months, or all time. Point at (or tap) a picture to see how long the next arrival takes at the family's pace, and point at the car or boat on a map to see how long that journey has left. | A family admin adds a journey: pick a destination from the list (or search, or tap the map), and the miles are filled in. Each journey can be deleted. |
 
 Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accounts.
 
@@ -33,12 +36,27 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/05_verify.sql` | Eight integrity checks. |
 | `sql/07_strava.sql` | **Run once.** Adds Strava: `strava_connections`, `strava_activities`, and two columns. Deletes nothing. |
 | `sql/08_pause.sql` | **Run once.** Adds pausing: the `goal_pauses` table, and paused days come out of the view's target. Deletes nothing. Run it **before** deploying this version: the app reads the new table. |
+| `sql/11_level_up.sql` | **Run once.** Adds `cheers`, `family_journeys`, and four columns on `strava_activities` (elevation, start time, heart rate, route). Deletes nothing. Run it **before** deploying this version. |
+| `sql/13_journey_map.sql` | **Run once.** Adds the journey's start, end, and road to `family_journeys`, so Volume can draw it on a map. The app works before and after it runs. |
+| `sql/14_strava_any.sql` | Optional. Sets every running goal of everyone who connected Strava to "Any activity from Strava", then checks in this month's activities that hadn't counted yet. Has a preview step. |
+| `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
+| `sql/15_demo_family.sql` | "The Demo Family": 5 fictional people, their goals, check-ins, and cheers for the last two months up to today, for the professor's access. Safe to re-run (it rebuilds itself and never touches The Hansen Family). Part 2 adds the professor's login. |
+| `sql/16_strava_deep_dive.sql` | **Run before deploying the deep dive.** Adds Strava's Relative Effort and start point to `strava_activities`, and the view `v_strava_activity_metrics` (miles, mph, pace, route key per activity) that the Strava deep dive on each person's page reads. Then tap **Sync everyone** on Volume to fill the new columns. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
 | `lib/auth.ts` | Who is logged in → their profile → their family, in one SQL lookup. |
 | `lib/queries.ts` | Every read the app makes, as plain SQL. |
 | `lib/reports.ts` | The four Trends reports: each is one SQL string, run exactly as written. |
-| `components/charts.tsx` | The Trends charts: plain HTML/CSS bars drawn from each report's rows, no chart library and no browser JavaScript. |
+| `lib/people.ts`, `lib/month.ts` | The reads for a person's page and for the monthly page. |
+| `components/pulse.tsx` | The family pulse: one SVG path drawn on the server from today's check-in times. |
+| `components/reveal.tsx` | The prize reveal (full screen, runs in the browser). |
+| `components/together.tsx` | The journey card, the Together card, and the route sketch. |
+| `components/milestones.tsx` | The six animated pictures on Journey: plain SVG drawn on the server, moved by SVG's own `<animateMotion>`. |
+| `components/journey-map.tsx` | The journey map and its picker (Leaflet with OpenStreetMap). The browser calls three free public services: OpenStreetMap tiles, Nominatim place search, and the OSRM demo router for road miles (straight-line distance if it doesn't answer). |
+| `components/trend-charts.tsx` | The four Trends pictures and their headlines, drawn on the server from each report's rows. No chart library. |
+| `components/charts.tsx` | The Volume column charts and the shared tooltip (`Tip`). It also still holds the earlier Trends bar charts, which the page no longer uses. |
+| `components/race.tsx`, `components/podium.tsx` | The Leaderboard's race and podium. |
+| `components/egg.tsx` | The click-for-a-surprise wrapper around each Journey picture. |
 | `lib/strava.ts` | Strava: tokens, sync, and the auto check-in SQL. `app/strava/connect` and `app/strava/callback` handle the Strava sign-in. |
 | `app/actions.ts` | Every write: sign in/out, check in/undo, add/pause/resume/end/delete a goal, award a prize. |
 
@@ -66,12 +84,16 @@ running and calculates `ROUND(frequency × days_in_month / 7)`.
 | Rule | Why |
 | --- | --- |
 | One family per person (`profiles.family_id` is one foreign key). You only ever see your own family. | Privacy, and a simple model. |
-| Check-ins are for today or yesterday only, your own goals only. | Past months stop changing, so an awarded prize matches the board. |
+| Check-ins are for today or yesterday only, your own goals only. Once a month's prize is awarded, that month is closed: on the 1st, "yesterday" can no longer be changed. | Past months stop changing, so an awarded prize matches the board. |
 | One check-in per goal per day (`UNIQUE (goal_id, checkin_date)`). | No double counting. |
-| A goal's times-per-week can't be edited. To change it, end the goal and add a new one. | Old months keep the frequency they had, with no snapshot table. |
+| A goal can be renamed any time (check-ins point at its id, not its name). Its times-per-week can't be edited. To change it, end the goal and add a new one. | Old months keep the frequency they had, with no snapshot table. |
 | A goal starts on the 1st of the month it's created in and counts the full month, every month it runs. | One formula, easy to check by hand; the start date matches the target. |
 | Pausing a goal keeps its check-ins. Paused days come out of the month's target (`goal_pauses` holds each pause's dates). | A break doesn't hurt your rate, and past months never change. |
 | Ending a goal is permanent and keeps its history. Deleting removes the goal and its check-ins. | Three clear choices: take a break, stop, or erase. |
+| You can cheer someone else's check-in once (`cheers` primary key = check-in + sender), never your own. Undoing a check-in removes its cheers. | A cheer belongs to a check-in, so it can't outlive it. |
+| A journey's progress is never stored. It is the sum of connected people's run, ride, walk, and hike distance since that journey's start date. The family can track up to 8 journeys at once, and every mile counts toward all of them. | One source of truth: the activities. |
+| "How long is left" = the distance left ÷ the family's average miles per day over the last year (or since their first Strava activity, if that is less than a year ago). Everest uses feet climbed per day the same way. | One pace, worked out in one query, so every estimate on the page agrees. |
+| A journey with a road all the way uses road miles. Otherwise (an ocean, a pole) it uses the shortest line over the globe, and nothing is saved for the route: the line is worked out from the two ends. | A road can't be recomputed without the router; a straight line can. |
 | Only a family `admin` can award the prize, once the month is over. Everyone above 90% wins. | One rule everyone can reach, so the board motivates without one person always winning. `RANK()` still gives tied members the same place on the board. |
 
 ## One-time setup
@@ -120,9 +142,19 @@ Open http://localhost:3000 and sign in. Checks before you commit: `npm run typec
 
 ## Access for the professor
 
-To be decided before Dec 9: the rubric asks that the professor can use the app without being logged
-in as me. Options: a temporary login in the family (they would see real check-ins), or a recorded
-walkthrough.
+The rubric asks that the professor can use the app without being logged in as me. They get their
+own login in **The Demo Family** (`sql/15_demo_family.sql`): five fictional people with two months
+of check-ins and cheers. Every query filters on the viewer's `family_id`, so a login in the demo
+family never sees The Hansen Family's real data.
+
+1. SQL Editor: run `sql/15_demo_family.sql`. Re-run it any time to refresh the dates.
+2. Authentication > Users > Add user > Create new user: the professor's email and a password,
+   with Auto Confirm checked.
+3. SQL Editor: put that email in Part 2 at the bottom of `15_demo_family.sql` and run those lines.
+   They join as an admin, so they can award last month's prize on the Leaderboard.
+
+Re-running step 1 detaches the professor, so run step 3 again after it. Volume and Journey show
+their empty state for this family, because they need a real Strava connection.
 
 ## Phase 4 video
 
@@ -136,7 +168,7 @@ What's left after that is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
   or change-password page.
 - Real data starts in November 2026, so there is no earlier history, and the first prize can be
   awarded on Dec 1.
-- The professor's access is not set up yet (see above).
+- The demo family has no Strava data, so the professor sees Volume and Journey empty.
 - Check-ins record that a habit happened, not a measurement. Weight or blood pressure goes in the
   note for now.
 - Prizes are awarded by a button, not automatically on the 1st of the month.
@@ -175,6 +207,7 @@ automatically ("Run" goals count Strava runs, "Daily walk" counts walks).
 
 **Setup**
 
+0. Each person's route sketch, elevation, heart rate, and start time are shown only to them (Today, Strava list). After running `sql/11_level_up.sql`, tap **Sync everyone** on Volume once so older activities get those details.
 1. Supabase SQL Editor: run `sql/07_strava.sql` once. Do this **before** deploying this version:
    the app reads the new columns.
 2. strava.com/settings/api: create an API application.

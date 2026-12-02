@@ -111,7 +111,7 @@ export function ProgressBar({
         aria-valuenow={Math.round(width)}
       >
         <div
-          className={`h-full rounded-full ${done ? "bg-success-600" : "bg-accent-700"}`}
+          className={`grow-x h-full rounded-full ${done ? "bg-success-600" : "bg-accent-700"}`}
           style={{ width: `${width}%` }}
         />
       </div>
@@ -139,6 +139,109 @@ export function CheckIcon({ className = "h-4 w-4" }: { className?: string }) {
       aria-hidden
     >
       <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+    </svg>
+  );
+}
+
+// A person's circle: their initial on their own soft color, the same on every page, so you can
+// tell people apart at a glance. The color comes from the person's id (a stable number), not
+// from anything stored. `ring` (0..1) draws a progress ring around it; `done` turns the ring olive.
+const AVATAR_TINTS = [
+  ["#eef0e4", "#34432f"],
+  ["#f6e8e2", "#8a3f30"],
+  ["#efe0c2", "#6b4510"],
+  ["#dbe6ec", "#2f4a5e"],
+  ["#ead9e0", "#6b3550"],
+  ["#e3e8d6", "#4f6150"],
+  ["#f1e4cf", "#7a4f12"],
+  ["#dfe1ee", "#3d4270"],
+] as const;
+
+export function personTint(id: string): readonly [string, string] {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
+  return AVATAR_TINTS[h % AVATAR_TINTS.length];
+}
+
+export function Avatar({
+  id,
+  name,
+  size = 40,
+  ring,
+  done = false,
+}: {
+  id: string;
+  name: string;
+  size?: number;
+  ring?: number;
+  done?: boolean;
+}) {
+  const [bg, ink] = personTint(id);
+  const r = 46;
+  const c = 2 * Math.PI * r;
+  return (
+    <span aria-hidden className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      {ring !== undefined && (
+        <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
+          <circle cx="50" cy="50" r={r} fill="none" strokeWidth="8" className="stroke-accent-200" />
+          <circle
+            cx="50"
+            cy="50"
+            r={r}
+            fill="none"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - Math.min(Math.max(ring, 0), 1))}
+            className={`transition-[stroke-dashoffset] duration-700 ${done ? "stroke-success-600" : "stroke-accent-700"}`}
+          />
+        </svg>
+      )}
+      <span
+        className="flex items-center justify-center rounded-full font-display"
+        style={{
+          width: ring !== undefined ? size - 10 : size,
+          height: ring !== undefined ? size - 10 : size,
+          background: bg,
+          color: ink,
+          fontSize: size * 0.4,
+        }}
+      >
+        {name.trim()[0]?.toUpperCase()}
+      </span>
+      {done && (
+        <span className="absolute -right-0.5 -bottom-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-success-600 text-white outline-2 outline-surface">
+          <CheckIcon className="h-2.5 w-2.5" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+// A small flame: a streak.
+export function FlameIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="currentColor" aria-hidden>
+      <path d="M10.6 1.5c.5 3-1.3 4.300-2.700 6C6.700 9 6 10.300 6 12a4.500 4.500 0 0 0 9 0c0-1.400-.5-2.500-1.200-3.500-.3 1-.9 1.600-1.700 1.900.5-2.900-.2-6.200-1.500-8.900z" />
+      <path d="M10.400 12.200c-1 .8-1.500 1.600-1.500 2.500a1.600 1.600 0 0 0 3.200 0c0-.9-.6-1.700-1.700-2.500z" fill="#fffdf8" opacity=".75" />
+    </svg>
+  );
+}
+
+// The cheer mark. Outline until you cheer, then filled.
+export function HeartIcon({ className = "h-4 w-4", filled = false }: { className?: string; filled?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M10 16.5s-6-3.6-6-8.1A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6 2.1c0 4.5-6 8.1-6 8.1z" />
     </svg>
   );
 }

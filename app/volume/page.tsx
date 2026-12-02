@@ -1,7 +1,9 @@
 import { importMyStravaHistory, syncEveryoneStrava } from "@/app/actions";
+import { TogetherCard } from "@/components/together";
 import { VolumeColumns, niceTop, type VolumeColumn } from "@/components/charts";
 import { ActionButton } from "@/components/forms";
 import {
+  Avatar,
   Card,
   ChevronIcon,
   EmptyState,
@@ -177,10 +179,11 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
             </Card>
           )}
 
-          {/* On a laptop the chart card is wider than the page column: it grows to nearly the full
-              window (32px of margin each side, at most 96rem) and stays centered. left-1/2 plus
-              -translate-x-1/2 is the usual way to center something wider than its parent. */}
-          <div className="lg:relative lg:left-1/2 lg:w-[min(100vw-4rem,96rem)] lg:-translate-x-1/2">
+          {/* Everyone's miles added up. The family's journeys have their own page (/journey). */}
+          <TogetherCard rows={rows} title={range.title} />
+
+          {/* On a laptop the page itself is wide (app/layout.tsx), so the charts have room. */}
+          <div>
             <Card>
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
@@ -212,6 +215,8 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                 />
               ) : (
                 <>
+                  {/* One section per person, split by a hairline (no cards inside the card). Each
+                      person's circle carries their color, so it is clear whose charts are whose. */}
                   <ul className="flex flex-col divide-y divide-divider">
                     {people.map((p) => {
                       // Only the sports this person did in this range get a chart.
@@ -219,13 +224,15 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                         p.rows.some((r) => r.sport === s.key && r.activities > 0),
                       );
                       return (
-                        <li key={p.id} className="py-3 first:pt-0 last:pb-0">
-                          {/* Tap the name to fold a person away, tap again to bring them back.
-                          <details> is the browser's own show/hide: no JavaScript needed. */}
-                          <details open>
+                        <li key={p.id} className="py-2 first:pt-0 last:pb-0">
+                          {/* Everyone starts folded so the list fits on one screen. Tap a name to
+                          open that person's charts. <details> is the browser's own show/hide: no
+                          JavaScript needed. */}
+                          <details>
                             <summary className={`${summaryClass} !text-base !font-semibold !text-foreground`}>
                               <ChevronIcon />
-                              <h3 className="break-words">
+                              <Avatar id={p.id} name={p.name} size={36} />
+                              <h3 className="ml-1 break-words text-lg">
                                 {p.name}
                                 {p.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                               </h3>
@@ -233,7 +240,9 @@ export default async function VolumePage({ searchParams }: { searchParams: Promi
                             {sports.length === 0 && (
                               <p className="pb-2 text-sm text-muted">Nothing on Strava in this range.</p>
                             )}
-                            <div className="mt-1 mb-2 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-10 xl:grid-cols-5 xl:gap-x-8">
+                            {/* Every chart is the same width (so people compare by eye), about 20rem or wider: three
+                                across on a laptop, two on a tablet, one on a phone. */}
+                            <div className="mt-1 mb-4 grid gap-x-8 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
                               {sports.map((s) => {
                                 const mine = p.rows.filter((r) => r.sport === s.key);
                                 const meters = mine.reduce((sum, r) => sum + r.meters, 0);

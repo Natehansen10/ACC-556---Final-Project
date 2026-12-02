@@ -1,8 +1,9 @@
-import { MonthBars, StreakMeters, WeekdayColumns, WeeklyMultiples, type MonthProgress } from "@/components/charts";
+import type { MonthProgress } from "@/components/charts";
+import { MonthLines, StreakChains, WeekBubbles, WeekdayTowers, insight, type Ids } from "@/components/trend-charts";
 import { PersonSelect } from "@/components/forms";
 import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, titleClass } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
-import { formatShortMonth } from "@/lib/format";
+import { PRIZE_PCT, formatShortMonth } from "@/lib/format";
 import { getFamilyMembers } from "@/lib/queries";
 import { REPORTS, findReport, runReport, type ChartKind, type Column } from "@/lib/reports";
 
@@ -12,6 +13,14 @@ const SHORT: Record<string, string> = {
   weekly: "Weekly",
   streaks: "Streaks",
   weekday: "Weekdays",
+};
+
+// How to read each picture, in one line.
+const HINT: Record<string, string> = {
+  monthly: "One line per person: their completion rate each month. Point at a name to follow their line, or at a dot for its numbers.",
+  weekly: "One bubble per person per week. The bigger the bubble, the closer they got to their weekly goal. Olive means they met it.",
+  streaks: "One chain per goal. Filled links are days in a row right now. Outlined links are the rest of their longest streak ever.",
+  weekday: "All the family's check-ins, sorted by the day of the week they happened on.",
 };
 
 // Trends: pick a report and a person. Each report is one query (lib/reports.ts);
@@ -39,12 +48,18 @@ export default async function TrendsPage({
     daysInMonth: new Date(Date.UTC(y, mo, 0)).getUTCDate(),
   };
 
+  const ids: Ids = Object.fromEntries(members.map((m) => [m.full_name, m.id]));
+  // Share of this month counted so far (today's check-ins count, so today does too), for the
+  // Monthly projection. Before day 7 one check-in swings it too far, so it starts on day 7.
+  const elapsed = d >= 7 ? d / progress.daysInMonth : 0;
+  const headline = insight(report.chart, rows, progress.label, elapsed);
+
   const href = (r: string, m: string | null) => `/trends?report=${r}${m ? `&member=${m}` : ""}`;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Trends">
-        Four views of how the family is doing. Pick a report and a person.
+        Four ways to look at how the family is doing. Pick one, and point at anything for its numbers.
       </PageHeader>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_16rem] md:items-end">
@@ -73,16 +88,20 @@ export default async function TrendsPage({
       </div>
 
       <Card>
-        <div className="mb-4">
+        <div className="mb-5">
           <h2 className={titleClass}>{report.title}</h2>
-          <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">{report.question}</p>
-          {report.chart === "monthBars" && rows.length > 0 && (
-            <p className="mt-2 max-w-[60ch] text-sm text-pretty">
-              {progress.label}{" "}is in progress. Its rate counts against the whole month&apos;s target, so it
-              climbs as the month goes on. The dark mark is where an on-track rate would be after{" "}
-              {progress.day} of {progress.daysInMonth} days.
+          {/* The headline: one sentence that says what the picture below shows. */}
+          {headline ? (
+            <p className="mt-2 max-w-[48ch] font-display text-xl leading-7 text-balance sm:text-2xl sm:leading-8 [&>b]:text-[var(--viz-month-3)]">
+              {headline}
             </p>
+          ) : (
+            <p className="mt-1 max-w-[60ch] text-sm text-muted text-pretty">{report.question}</p>
           )}
+          <p className="mt-2 max-w-[70ch] text-sm text-muted text-pretty">
+            {HINT[report.key]}
+            {report.chart === "monthBars" && rows.length > 0 && elapsed > 0 && ` ${progress.label} is still in progress, so its open dots show where each person is on track to finish.`}
+          </p>
         </div>
 
         {rows.length === 0 ? (
@@ -96,7 +115,7 @@ export default async function TrendsPage({
           />
         ) : (
           <>
-            <Chart kind={report.chart} rows={rows} progress={progress} />
+            <Chart kind={report.chart} rows={rows} ids={ids} currentMonth={progress.label} elapsed={elapsed} />
 
             <details className="mt-5 border-t border-divider pt-2">
               <summary className={summaryClass}>
@@ -148,25 +167,29 @@ export default async function TrendsPage({
   );
 }
 
-// One chart per report; each draws from the same rows as the table.
+// One picture per report; each draws from the same rows as the table.
 function Chart({
   kind,
   rows,
-  progress,
+  ids,
+  currentMonth,
+  elapsed,
 }: {
   kind: ChartKind;
   rows: Record<string, unknown>[];
-  progress: MonthProgress;
+  ids: Ids;
+  currentMonth: string;
+  elapsed: number;
 }) {
   switch (kind) {
     case "monthBars":
-      return <MonthBars rows={rows} progress={progress} />;
+      return <MonthLines rows={rows} ids={ids} currentMonth={currentMonth} elapsed={elapsed} prizePct={PRIZE_PCT} />;
     case "weeklyMultiples":
-      return <WeeklyMultiples rows={rows} />;
+      return <WeekBubbles rows={rows} ids={ids} />;
     case "streakMeters":
-      return <StreakMeters rows={rows} />;
+      return <StreakChains rows={rows} ids={ids} />;
     case "weekdayColumns":
-      return <WeekdayColumns rows={rows} />;
+      return <WeekdayTowers rows={rows} />;
   }
 }
 

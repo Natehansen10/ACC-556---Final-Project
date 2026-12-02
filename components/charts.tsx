@@ -29,22 +29,25 @@ function edge(i: number, n: number): "left" | "center" | "right" {
 }
 
 // A focusable hit area with a tooltip. The value leads, the detail follows.
-function Tip({
+export function Tip({
   value,
   detail,
   align = "center",
   className = "",
+  style,
   children,
 }: {
   value: string;
   detail: string;
   align?: "center" | "left" | "right";
   className?: string;
+  style?: React.CSSProperties;
   children: ReactNode;
 }) {
   return (
     <div
       tabIndex={0}
+      style={style}
       aria-label={`${value}, ${detail}`}
       className={`group relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus ${className}`}
     >

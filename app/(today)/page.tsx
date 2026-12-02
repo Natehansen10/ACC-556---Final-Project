@@ -1,22 +1,39 @@
 import Link from "next/link";
-import { disconnectStrava, logCheckin, syncStravaNow, undoCheckin } from "@/app/actions";
+import {
+  cheer,
+  disconnectStrava,
+  logCheckin,
+  syncStravaNow,
+  thankCheers,
+  uncheer,
+  undoCheckin,
+} from "@/app/actions";
+import { DayRing } from "@/components/feel";
 import { ActionButton, CheckRow, NoteCheckinForm } from "@/components/forms";
+import { Pulse } from "@/components/pulse";
+import { CheerButton, ThanksButton } from "@/components/social";
+import { RouteSketch } from "@/components/together";
 import {
   Alert,
+  Avatar,
   Card,
   CheckIcon,
   ChevronIcon,
   EmptyState,
+  HeartIcon,
   PageHeader,
   buttonClass,
   summaryClass,
   titleClass,
 } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
-import { formatDay, formatWeekday, weekDays } from "@/lib/format";
+import { formatDay, formatNames, formatWeekday, weekDays } from "@/lib/format";
 import {
   getFamilyMembers,
   getMyStravaActivities,
+  getNewCheers,
+  getPrizeStatus,
+  getPulse,
   getStravaStatus,
   getTodayBoard,
   type TodayCell,
@@ -50,9 +67,17 @@ export default async function TodayPage({
   await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
   const notice = STRAVA_NOTICES[(await searchParams).strava ?? ""];
 
-  const [members, cells] = await Promise.all([
+  // On the 1st, yesterday belongs to last month. If that month's prize is already awarded, it is
+  // closed, so the "yesterday" buttons are not offered.
+  const yesterdayMonth = `${me.yesterday.slice(0, 7)}-01`;
+  const yesterdayClosed =
+    yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
+
+  const [members, cells, pulse, newCheers] = await Promise.all([
     getFamilyMembers(me.family_id),
-    getTodayBoard(me.family_id, me.today),
+    getTodayBoard(me.family_id, me.today, me.id),
+    getPulse(me.family_id, me.today, me.timezone),
+    getNewCheers(me.id),
   ]);
   // This week, Sunday to Saturday. The board query returns the last 7 days, which always
   // covers Sunday through today; later days this week are drawn as empty slots.
@@ -65,27 +90,64 @@ export default async function TodayPage({
   const allDone = myActive.length > 0 && myDone === myActive.length;
   const others = members.filter((m) => m.id !== me.id);
 
+  // For the Pulse: who has a goal running today, who has checked in, and whether everyone is done.
+  const todayCells = cells.filter((c) => c.day === me.today && c.counts);
+  const withGoals = new Set(todayCells.map((c) => c.member_id));
+  const checkedIn = new Set(todayCells.filter((c) => c.done).map((c) => c.member_id));
+  const everyoneDone = todayCells.length > 0 && todayCells.every((c) => c.done);
+
+  const hour = Math.floor(pulse.nowMinute / 60);
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Today">{formatDay(me.today)}</PageHeader>
+      <PageHeader title="Today">
+        {greeting}, {me.full_name.split(" ")[0]}. {formatDay(me.today)}
+      </PageHeader>
 
       {notice && <Alert ok={notice.ok}>{notice.text}</Alert>}
 
-      <Card>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h2 className={titleClass}>Your goals</h2>
-          {myActive.length > 0 &&
-            (allDone ? (
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-success-100 px-2.5 py-1 text-sm font-semibold text-success-700">
-                <CheckIcon className="h-4 w-4" />
-                All done today
+      <Pulse
+        beats={pulse.beats}
+        nowMinute={pulse.nowMinute}
+        meId={me.id}
+        peopleWithGoals={withGoals.size}
+        peopleCheckedIn={checkedIn.size}
+        everyoneDone={everyoneDone}
+      />
+
+      {/* On a laptop: your goals on the left, the family on the right. Stacked on phones. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+      <Card className="rise [animation-delay:80ms]">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className={titleClass}>Your goals</h2>
+            {myActive.length > 0 && (
+              <p className={`text-sm tabular-nums ${allDone ? "font-medium text-success-700" : "text-muted"}`}>
+                {allDone ? "All done today" : `${myDone} of ${myActive.length} done today`}
               </p>
-            ) : (
-              <p className="text-sm text-muted tabular-nums">
-                {myDone} of {myActive.length} done today
-              </p>
-            ))}
+            )}
+          </div>
+          {myActive.length > 0 && <DayRing done={myDone} total={myActive.length} />}
         </div>
+
+        {newCheers.length > 0 && (
+          <div className="rise mb-4 flex items-start gap-3 rounded-xl bg-heart-100 px-3 py-2.5">
+            <HeartIcon filled className="check-pop mt-1 h-5 w-5 shrink-0 text-heart" />
+            <ul className="min-w-0 flex-1 text-sm text-heart-ink">
+              {newCheers.slice(0, 3).map((c) => (
+                <li key={c.checkin_id} className="py-0.5 text-pretty">
+                  <span className="font-semibold">{formatNames(c.from_names)}</span> cheered your{" "}
+                  {c.title} <span className="whitespace-nowrap">({c.day === me.today ? "today" : formatDay(c.day)})</span>
+                </li>
+              ))}
+              {newCheers.length > 3 && (
+                <li className="py-0.5 font-medium">and cheers on {newCheers.length - 3} more of your check-ins</li>
+              )}
+            </ul>
+            <ThanksButton action={thankCheers} />
+          </div>
+        )}
 
         {myGoals.length === 0 ? (
           <EmptyState
@@ -101,7 +163,7 @@ export default async function TodayPage({
           <ul className="flex flex-col gap-4">
             {myGoals.map((g) => (
               <li key={g.goal_id}>
-                <MyGoal goal={g} days={days} today={me.today} yesterday={me.yesterday} />
+                <MyGoal goal={g} days={days} today={me.today} yesterday={me.yesterday} yesterdayClosed={yesterdayClosed} />
               </li>
             ))}
           </ul>
@@ -115,53 +177,79 @@ export default async function TodayPage({
           <h2 id="family-heading" className={titleClass}>
             Family
           </h2>
-          <Card className="overflow-hidden !p-0">
-            <ul className="divide-y divide-divider">
-              {others.map((m) => {
-                const goals = goalsOf(m.id);
-                const active = goals.filter((g) => dayOf(g, me.today)?.counts);
-                const done = active.filter((g) => dayOf(g, me.today)?.done).length;
-                return (
-                  <li key={m.id} className="p-4 sm:p-5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <h3 className="min-w-0 font-semibold break-words">{m.full_name}</h3>
-                      {active.length > 0 ? (
-                        <p
-                          className={`text-sm tabular-nums ${
-                            done === active.length ? "font-medium text-success-700" : "text-muted"
-                          }`}
-                        >
-                          {done === active.length ? "All done today" : `${done} of ${active.length} done today`}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-muted">No goals yet</p>
-                      )}
-                    </div>
-                    {goals.length > 0 && (
-                      <ul className="mt-3 flex flex-col gap-3">
-                        {goals.map((g) => (
-                          <li key={g.goal_id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                            <div className="min-w-0">
-                              <p className="font-medium text-pretty break-words">{g.title}</p>
-                              <p className="text-sm text-muted tabular-nums">{weekLine(g, days)}</p>
-                              {dayOf(g, me.today)?.note && (
-                                <p className="mt-1 text-sm text-foreground/85 text-pretty">
-                                  &ldquo;{dayOf(g, me.today)?.note}&rdquo;
-                                </p>
+          {/* One tile per person: their circle fills as they check in today, their week is the
+              row of dots, and the heart cheers their latest check-in. Pictures first, few words. */}
+          <ul className="rise grid gap-3 sm:grid-cols-2 [animation-delay:160ms]">
+            {others.map((m) => {
+              const goals = goalsOf(m.id);
+              const active = goals.filter((g) => dayOf(g, me.today)?.counts);
+              const done = active.filter((g) => dayOf(g, me.today)?.done).length;
+              const allDoneToday = active.length > 0 && done === active.length;
+              return (
+                <li key={m.id} className="rounded-[24px] border border-divider bg-surface p-3.5">
+                  <Link href={`/people/${m.id}`} className="group -m-1 flex items-center gap-3 rounded-2xl p-1">
+                    <Avatar
+                      id={m.id}
+                      name={m.full_name}
+                      size={48}
+                      ring={active.length > 0 ? done / active.length : 0}
+                      done={allDoneToday}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold group-hover:underline">{m.full_name}</span>
+                      <span className={`block text-sm tabular-nums ${allDoneToday ? "font-medium text-success-700" : "text-muted"}`}>
+                        {active.length === 0 ? "No goals yet" : allDoneToday ? "Done today" : `${done} of ${active.length} today`}
+                      </span>
+                    </span>
+                    <ChevronIcon className="h-4 w-4 shrink-0 text-muted" />
+                  </Link>
+                  {goals.length > 0 && (
+                    <ul className="mt-3 flex flex-col gap-3 border-t border-divider pt-3">
+                      {goals.map((g) => {
+                        const latest = latestDone(g, days);
+                        const note = dayOf(g, me.today)?.note;
+                        const week = g.days.filter((d) => days.includes(d.day) && d.done).length;
+                        return (
+                          <li key={g.goal_id} className="flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="min-w-0 truncate text-sm font-medium" title={g.title}>
+                                {g.title}
+                              </p>
+                              <p
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                                  week >= g.frequency_per_week ? "bg-success-100 text-success-700" : "bg-accent-100 text-muted"
+                                }`}
+                                title={`${week} of ${g.frequency_per_week} this week`}
+                              >
+                                <span className="sr-only">This week: </span>
+                                {week}/{g.frequency_per_week}
+                              </p>
+                            </div>
+                            <div className="flex items-end justify-between gap-2">
+                              <DayDots goal={g} days={days} today={me.today} compact />
+                              {latest?.checkin_id && (
+                                <CheerButton
+                                  key={latest.checkin_id}
+                                  action={(latest.cheered_by_me ? uncheer : cheer).bind(null, latest.checkin_id)}
+                                  cheered={latest.cheered_by_me}
+                                  label={latest.day === me.today ? `Cheer ${m.full_name.split(" ")[0]}` : `Cheer ${m.full_name.split(" ")[0]}'s ${formatWeekday(latest.day)}`}
+                                  names={cheerNames(latest, me.full_name)}
+                                />
                               )}
                             </div>
-                            <DayDots goal={g} days={days} today={me.today} />
+                            {note && <p className="text-sm text-foreground/85 text-pretty">&ldquo;{note}&rdquo;</p>}
                           </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
+      </div>
     </div>
   );
 }
@@ -173,11 +261,13 @@ function MyGoal({
   days,
   today,
   yesterday,
+  yesterdayClosed,
 }: {
   goal: Goal;
   days: string[];
   today: string;
   yesterday: string;
+  yesterdayClosed: boolean; // yesterday is in a month whose prize is already awarded
 }) {
   const t = dayOf(g, today);
   const y = dayOf(g, yesterday);
@@ -202,17 +292,23 @@ function MyGoal({
         action={t.done ? undoCheckin.bind(null, g.goal_id, today) : logCheckin.bind(null, g.goal_id, today)}
         done={t.done}
         title={g.title}
-        detail={freqLabel(g.frequency_per_week)}
+        detail={saysFrequency(g.title) ? "" : freqLabel(g.frequency_per_week)}
       />
       {t.done && t.note && (
         <p className="px-1 text-sm text-foreground/85 text-pretty">&ldquo;{t.note}&rdquo;</p>
+      )}
+      {t.done && t.cheered_by.length > 0 && (
+        <p className="flex items-center gap-1.5 px-1 text-sm text-heart-ink">
+          <HeartIcon filled className="h-4 w-4 shrink-0 text-heart" />
+          {formatNames(t.cheered_by)} cheered this
+        </p>
       )}
       <div className="flex flex-wrap items-end gap-x-4 gap-y-1 px-1">
         <DayDots goal={g} days={days} today={today} />
         <p className="pb-0.5 text-sm text-muted tabular-nums">{countLine(g, days)}</p>
       </div>
       <div className="flex flex-wrap items-start gap-x-3">
-        {y?.counts && (
+        {y?.counts && !yesterdayClosed && (
           <ActionButton
             action={y.done ? undoCheckin.bind(null, g.goal_id, yesterday) : logCheckin.bind(null, g.goal_id, yesterday)}
             label={y.done ? "Undo yesterday" : "Mark yesterday done"}
@@ -237,9 +333,10 @@ function MyGoal({
 
 // This week (Sunday to Saturday) for one goal. Done = olive check. Missed = a faint dot.
 // Today, not done yet = an open charcoal ring. Later this week = a light dashed ring. Not running = blank.
-function DayDots({ goal, days, today }: { goal: Goal; days: string[]; today: string }) {
+// compact = the family tiles: narrower columns and one-letter day labels, so seven fit beside the heart.
+function DayDots({ goal, days, today, compact = false }: { goal: Goal; days: string[]; today: string; compact?: boolean }) {
   return (
-    <ol className="flex shrink-0 gap-1 select-none" aria-label={`${goal.title}, this week`}>
+    <ol className={`flex shrink-0 select-none ${compact ? "gap-0.5" : "gap-1"}`} aria-label={`${goal.title}, this week`}>
       {days.map((day) => {
         const cell = goal.days.find((d) => d.day === day);
         const isToday = day === today;
@@ -253,12 +350,12 @@ function DayDots({ goal, days, today }: { goal: Goal; days: string[]; today: str
               ? "not done yet"
               : "missed";
         return (
-          <li key={day} className="flex w-9 flex-col items-center gap-1">
+          <li key={day} className={`flex flex-col items-center gap-1 ${compact ? "w-7" : "w-9"}`}>
             <span
               aria-hidden
               className={`text-xs ${isToday ? "font-semibold text-foreground" : "text-muted"}`}
             >
-              {isToday ? "Today" : formatWeekday(day)}
+              {compact ? formatWeekday(day)[0] : isToday ? "Today" : formatWeekday(day)}
             </span>
             <span className="flex h-6 w-6 items-center justify-center" aria-hidden>
               {status === "done" ? (
@@ -283,6 +380,12 @@ function DayDots({ goal, days, today }: { goal: Goal; days: string[]; today: str
   );
 }
 
+// Most goal names already say how often ("Walk 5x per week"), so the check-in row only adds
+// "5× a week" under names that don't.
+function saysFrequency(title: string) {
+  return /\d+\s*(x|×|times)\s*(a|per|\/)\s*week|every\s*day|daily/i.test(title);
+}
+
 function freqLabel(n: number) {
   return n === 7 ? "Every day" : `${n}× a week`;
 }
@@ -297,6 +400,24 @@ function countLine(g: Goal, days: string[]) {
 // "4× a week · 3 of 4 this week"
 function weekLine(g: Goal, days: string[]) {
   return `${freqLabel(g.frequency_per_week)} · ${countLine(g, days)}`;
+}
+
+// The newest check-in this week (today's if there is one): the one a Cheer applies to.
+function latestDone(g: Goal, days: string[]) {
+  return [...g.days].reverse().find((d) => days.includes(d.day) && d.done);
+}
+
+// Who cheered a check-in, with the logged-in person shown as "You" (the button handles that name).
+function cheerNames(cell: TodayCell, myName: string) {
+  const mine = myName.split(" ")[0];
+  let swapped = false;
+  return cell.cheered_by.map((n) => {
+    if (cell.cheered_by_me && !swapped && n === mine) {
+      swapped = true;
+      return "You";
+    }
+    return n;
+  });
 }
 
 function dayOf(g: Goal, day: string) {
@@ -360,15 +481,21 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
         ) : (
           <ul className="flex flex-col divide-y divide-divider text-sm">
             {activities.map((a) => (
-              <li key={a.id} className="flex flex-col gap-0.5 py-2 first:pt-0">
-                <span className="font-medium text-pretty break-words">{a.name}</span>
-                <span className="text-muted tabular-nums">
-                  {formatDay(a.activity_date)} · {stravaTypeLabel(a.sport_type)}
-                  {a.distance_km > 0 && ` · ${a.distance_km} km`} · {a.minutes} min
-                </span>
-                <span className={`text-sm ${a.counted_for ? "text-success-700" : "text-muted"}`}>
-                  {a.counted_for ? `Counted for ${a.counted_for}` : "Not linked to a goal"}
-                </span>
+              <li key={a.id} className="flex items-center gap-3 py-2 first:pt-0">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-medium text-pretty break-words">{a.name}</span>
+                  <span className="text-muted tabular-nums">
+                    {formatDay(a.activity_date)}
+                    {a.started && `, ${a.started}`} · {stravaTypeLabel(a.sport_type)}
+                    {a.distance_km > 0 && ` · ${(a.distance_km / 1.609344).toFixed(1)} mi`} · {a.minutes} min
+                    {a.climb_m !== null && a.climb_m >= 10 && ` · ${Math.round(a.climb_m * 3.28084).toLocaleString("en-US")} ft up`}
+                    {a.heartrate !== null && ` · ${a.heartrate} bpm`}
+                  </span>
+                  <span className={`text-sm ${a.counted_for ? "text-success-700" : "text-muted"}`}>
+                    {a.counted_for ? `Counted for ${a.counted_for}` : "Not linked to a goal"}
+                  </span>
+                </div>
+                {a.route && <RouteSketch route={a.route} />}
               </li>
             ))}
           </ul>
