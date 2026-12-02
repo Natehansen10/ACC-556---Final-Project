@@ -112,7 +112,7 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
                 Everyone&apos;s run, ride, walk, and hike miles, and every foot climbed, for {range.title}
                 {range.days === null && total.first_day ? ` (since ${formatDate(total.first_day)})` : ""}.
                 {milesPerDay > 0 &&
-                  ` Point at a picture to see how long the next arrival takes at the family's pace: ${milesPerDay.toFixed(1)} miles a day, averaged over the last ${pace.days >= 365 ? "year" : `${pace.days} days`}.`}
+                  ` Point at a picture to see how long the next arrival takes at the family's pace: ${milesPerDay.toFixed(1)} miles a day (each person's average over their own Strava history, up to a year, added together).`}
               </p>
             </div>
             <SegmentedNav
