@@ -46,7 +46,8 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div style={after(260)} className="rise lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+      <div style={after(260)} className="rise relative lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+        <Crown />
         <Card>
           <h2 className={titleClass}>Sign in</h2>
           <p className="mt-1 mb-4 text-sm text-muted text-pretty">
@@ -60,6 +61,21 @@ export default function LoginPage() {
         <ExampleBoard />
       </div>
     </div>
+  );
+}
+
+// The Leaderboard's crown (components/podium.tsx), floating down to sit tilted on the sign-in
+// card's top right corner: a hint that there are rankings inside. Decorative only.
+function Crown() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute -top-[16px] -right-[6px] z-10">
+      <svg viewBox="-1 -1 42 23" style={after(1200)} className="crown-land block h-[24px] w-[42px]">
+        <path d="M4 20 L2 6 L12 13 L20 2 L28 13 L38 6 L36 20 Z" fill="#d9b23c" stroke="#b8922a" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="2" cy="6" r="2" fill="#d9b23c" />
+        <circle cx="20" cy="2" r="2" fill="#d9b23c" />
+        <circle cx="38" cy="6" r="2" fill="#d9b23c" />
+      </svg>
+    </span>
   );
 }
 
