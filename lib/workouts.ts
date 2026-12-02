@@ -15,8 +15,9 @@ import { sql } from "./db";
 // family_id, which comes from their login. Another family finds no rows.
 //
 // The start point (start_lat, start_lng) is never selected. The route line is returned only
-// when asked for, and the page turns it into a small sketch on the server, so no coordinates
-// reach the browser.
+// when asked for (today, on a person's page). The page unpacks it on the server and cuts off
+// everything near its start and finish before the map gets it (components/workout.tsx), so the packed route and the
+// places a workout started and ended never reach the browser.
 
 export type Workout = {
   member_id: string;
