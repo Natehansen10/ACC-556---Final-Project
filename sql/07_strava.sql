@@ -15,8 +15,10 @@
 -- Those depend on the activity, so they stay in strava_activities and are read with a JOIN.
 --
 -- PRIVACY: Strava's API terms say a person's Strava data may only be shown to that person.
--- The app shows activity details (name, distance, time) only to their owner. Family members see
--- only the check-in (the "done" circle), never the activity.
+-- When this file was written the app showed activity details only to their owner. Since
+-- December 2026 the family shares workout details with each other (a family decision that goes
+-- past Strava's terms; see the Strava rules in README.md). Every read still filters on the
+-- viewer's family_id, so another family sees nothing.
 
 BEGIN;
 

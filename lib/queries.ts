@@ -301,8 +301,9 @@ export async function getFamilyGoals(familyId: string, month: string): Promise<F
 }
 
 // ------------------------------------------------------------
-// Strava: activity details (only ever for the logged-in person). The family-wide
-// totals for the Volume page are at the end of this file.
+// Strava: your own connection and your own recent activities (the list on your Today card).
+// Everyone's workout details, shared across the family, are read in lib/workouts.ts.
+// The family-wide totals for the Volume page are at the end of this file.
 // ------------------------------------------------------------
 export type StravaStatus = { connected: boolean; last_synced: string | null };
 
@@ -468,12 +469,22 @@ export async function getNewCheers(memberId: string): Promise<NewCheer[]> {
 //     viewer's clock time with AT TIME ZONE. Saved on another calendar day, it is drawn at the
 //     very start or end of today.
 // "minute" is minutes after midnight (0 to 1439), which is where the beat is drawn on the line.
+// What the workout was rides along for the beat's hover card: the note for a hand check-in,
+// and the activity's name, sport, distance, moving time, and average heart rate for a Strava
+// one (all NULL for a hand check-in). The family shares these with each other; the query is
+// fenced by the viewer's family_id like every other read.
 export type PulseBeat = {
   member_id: string;
   first_name: string;
   title: string;
   minute: number;
   at: string; // "7:42 AM"
+  note: string | null;
+  activity_name: string | null;
+  sport_type: string | null;
+  distance_m: number | null;
+  moving_time_s: number | null;
+  heartrate: number | null;
 };
 
 export async function getPulse(
@@ -493,7 +504,13 @@ export async function getPulse(
                  ELSE EXTRACT(HOUR FROM c.created_at AT TIME ZONE ${timezone}) * 60
                       + EXTRACT(MINUTE FROM c.created_at AT TIME ZONE ${timezone}) END)::int AS minute,
            COALESCE(to_char(a.start_time, 'FMHH12:MI AM'),
-                    to_char(c.created_at AT TIME ZONE ${timezone}, 'FMHH12:MI AM')) AS at
+                    to_char(c.created_at AT TIME ZONE ${timezone}, 'FMHH12:MI AM')) AS at,
+           c.note,
+           a.name                          AS activity_name,
+           a.sport_type,
+           a.distance_m::float8            AS distance_m,
+           a.moving_time_s,
+           ROUND(a.average_heartrate)::int AS heartrate
     FROM public.checkins c
     JOIN public.goals g    ON g.id = c.goal_id
     JOIN public.profiles p ON p.id = g.user_id

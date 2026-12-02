@@ -61,11 +61,19 @@ ORDER BY p.full_name, g.title, d.day;
 -- ============================================================
 -- One row = one beat on the heartbeat line. A Strava check-in uses the workout's start time;
 -- a hand check-in uses the moment it was saved, turned into Mountain time.
+-- The beat's hover card says what the workout was: the note for a hand check-in, and the
+-- activity's name, sport, distance, time, and heart rate for a Strava one (NULL otherwise).
 SELECT split_part(p.full_name, ' ', 1) AS first_name,
        g.title,
        COALESCE(to_char(a.start_time, 'FMHH12:MI AM'),
                 to_char(c.created_at AT TIME ZONE 'America/Denver', 'FMHH12:MI AM')) AS at,
-       (c.strava_activity_id IS NOT NULL) AS from_strava
+       (c.strava_activity_id IS NOT NULL) AS from_strava,
+       c.note,
+       a.name AS activity_name,
+       a.sport_type,
+       ROUND((a.distance_m / 1609.344)::numeric, 1) AS miles,
+       ROUND(a.moving_time_s / 60.0)                AS minutes,
+       ROUND(a.average_heartrate)                   AS avg_heartrate
 FROM public.checkins c
 JOIN public.goals g    ON g.id = c.goal_id
 JOIN public.profiles p ON p.id = g.user_id
@@ -518,7 +526,7 @@ LIMIT 6;
 -- ============================================================
 -- 23. STRAVA (as you): your recent activities                      (lib/queries.ts getMyStravaActivities)
 -- ============================================================
--- Shown only to you, on Today. counted_for = the goal it checked in, if any.
+-- The list on your own Today card. counted_for = the goal it checked in, if any.
 SELECT a.name, a.sport_type, a.activity_date,
        ROUND((a.distance_m / 1609.344)::numeric, 1) AS miles,
        ROUND(a.moving_time_s / 60.0)                AS minutes,
@@ -529,6 +537,44 @@ LEFT JOIN public.goals g    ON g.id = c.goal_id
 WHERE a.profile_id = (SELECT id FROM public.profiles WHERE full_name ILIKE 'nate%' ORDER BY created_at LIMIT 1)
 ORDER BY a.activity_date DESC, a.id DESC
 LIMIT 5;
+
+-- ============================================================
+-- 23b. WORKOUTS: what each person's workout was                    (lib/workouts.ts getWorkouts)
+-- ============================================================
+-- The whole family, today: the cards on the Today tiles' arrows. The person page runs the same
+-- query for one person and 26 weeks (add: AND p.id = that person, and widen the dates).
+-- A workout is a check-in; a Strava check-in brings its activity along (LEFT JOIN keeps hand
+-- check-ins, with NULLs). UNION ALL adds Strava activities that are not a check-in.
+-- The family shares these with each other. The fence is p.family_id: another family gets no rows.
+-- The start point (start_lat, start_lng) is never selected.
+SELECT split_part(p.full_name, ' ', 1) AS first_name,
+       w.day,
+       w.goal,
+       w.note,
+       COALESCE(to_char(a.start_time, 'FMHH12:MI AM'),
+                to_char(w.saved_at AT TIME ZONE 'America/Denver', 'FMHH12:MI AM')) AS at,
+       a.name,
+       a.sport_type,
+       ROUND((a.distance_m / 1609.344)::numeric, 1)   AS miles,
+       ROUND(a.moving_time_s / 60.0)                  AS minutes,
+       ROUND((a.elevation_gain_m * 3.28084)::numeric) AS feet_climbed,
+       ROUND(a.average_heartrate)                     AS avg_heartrate,
+       a.suffer_score                                 AS relative_effort
+FROM (
+    SELECT g.user_id AS member_id, c.checkin_date AS day, g.title AS goal, c.note,
+           c.created_at AS saved_at, c.strava_activity_id AS activity_id
+    FROM public.checkins c
+    JOIN public.goals g ON g.id = c.goal_id
+    UNION ALL
+    SELECT sa.profile_id, sa.activity_date, NULL, NULL, sa.imported_at, sa.id
+    FROM public.strava_activities sa
+    WHERE NOT EXISTS (SELECT 1 FROM public.checkins c WHERE c.strava_activity_id = sa.id)
+) w
+JOIN public.profiles p ON p.id = w.member_id
+LEFT JOIN public.strava_activities a ON a.id = w.activity_id
+WHERE p.family_id = (SELECT id FROM public.families WHERE name = 'The Hansen Family')
+  AND w.day = (now() AT TIME ZONE 'America/Denver')::date
+ORDER BY p.full_name, COALESCE(a.start_time, (w.saved_at AT TIME ZONE 'America/Denver')::time) DESC;
 
 -- ####################################################################
 -- PART B. WRITES: what runs when you TAP a button

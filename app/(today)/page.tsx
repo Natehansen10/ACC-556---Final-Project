@@ -13,6 +13,8 @@ import { ActionButton, CheckRow, NoteCheckinForm } from "@/components/forms";
 import { Pulse } from "@/components/pulse";
 import { CheerButton, ThanksButton } from "@/components/social";
 import { RouteSketch } from "@/components/together";
+import { WorkoutTipLines, workoutSentence } from "@/components/workout";
+import { WorkoutPeek } from "@/components/workout-peek";
 import {
   Alert,
   Avatar,
@@ -40,6 +42,7 @@ import {
 } from "@/lib/queries";
 import { stravaConfigured, syncStrava } from "@/lib/strava";
 import { stravaTypeLabel } from "@/lib/strava-types";
+import { getWorkouts } from "@/lib/workouts";
 
 // Messages after coming back from strava.com (?strava=...).
 const STRAVA_NOTICES: Record<string, { ok: boolean; text: string }> = {
@@ -73,11 +76,13 @@ export default async function TodayPage({
   const yesterdayClosed =
     yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
 
-  const [members, cells, pulse, newCheers] = await Promise.all([
+  const [members, cells, pulse, newCheers, workouts] = await Promise.all([
     getFamilyMembers(me.family_id),
     getTodayBoard(me.family_id, me.today, me.id),
     getPulse(me.family_id, me.today, me.timezone),
     getNewCheers(me.id),
+    // Everyone's workouts today, for the card on each tile's arrow.
+    getWorkouts(me.family_id, { from: me.today, to: me.today, timezone: me.timezone }),
   ]);
   // This week, Sunday to Saturday. The board query returns the last 7 days, which always
   // covers Sunday through today; later days this week are drawn as empty slots.
@@ -185,9 +190,14 @@ export default async function TodayPage({
               const active = goals.filter((g) => dayOf(g, me.today)?.counts);
               const done = active.filter((g) => dayOf(g, me.today)?.done).length;
               const allDoneToday = active.length > 0 && done === active.length;
+              const firstName = m.full_name.split(" ")[0];
+              const theirWorkouts = workouts.filter((w) => w.member_id === m.id);
               return (
                 <li key={m.id} className="rounded-[24px] border border-divider bg-surface p-3.5">
-                  <Link href={`/people/${m.id}`} className="group -m-1 flex items-center gap-3 rounded-2xl p-1">
+                  {/* The name opens their page. The arrow previews today's workout (hover, tap,
+                      or keyboard focus) and opens the "Today's workout" card on their page. */}
+                  <div className="-m-1 flex items-center gap-1">
+                  <Link href={`/people/${m.id}`} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1">
                     <Avatar
                       id={m.id}
                       name={m.full_name}
@@ -201,8 +211,26 @@ export default async function TodayPage({
                         {active.length === 0 ? "No goals yet" : allDoneToday ? "Done today" : `${done} of ${active.length} today`}
                       </span>
                     </span>
-                    <ChevronIcon className="h-4 w-4 shrink-0 text-muted" />
                   </Link>
+                  <WorkoutPeek
+                    href={`/people/${m.id}#today`}
+                    label={
+                      theirWorkouts.length === 0
+                        ? `${firstName}'s workout today: none yet. Open their page.`
+                        : `${firstName}'s workout today: ${theirWorkouts.map(workoutSentence).join("; ")}. Open their page.`
+                    }
+                    hint={`Tap the arrow again to open ${firstName}'s page.`}
+                  >
+                    <span className="block text-white/80">{firstName}&rsquo;s workout today</span>
+                    {theirWorkouts.length === 0 ? (
+                      <span className="block font-semibold">No workout yet today</span>
+                    ) : (
+                      <span className="mt-1 block">
+                        <WorkoutTipLines workouts={theirWorkouts} />
+                      </span>
+                    )}
+                  </WorkoutPeek>
+                  </div>
                   {goals.length > 0 && (
                     <ul className="mt-3 flex flex-col gap-3 border-t border-divider pt-3">
                       {goals.map((g) => {
@@ -438,9 +466,10 @@ function groupByGoal(cells: TodayCell[]) {
   return goals;
 }
 
-// Your Strava: one line, with your recent activities tucked inside. Only ever rendered on
-// your own card: a person's activities are shown only to that person. (The Volume page shows
-// the family each connected person's totals, never the activities.)
+// Your Strava: one line, with your recent activities tucked inside, and the Sync and
+// Disconnect buttons. It sits on your own card because those controls are yours. The family
+// shares workout details with each other (README, Strava rules): they see each workout on the
+// Pulse, on the tile arrows, and on your page.
 async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals: boolean }) {
   const status = await getStravaStatus(memberId);
   if (!status.connected) {
@@ -448,7 +477,7 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-4">
         <p className="max-w-md text-sm text-muted text-pretty">
           Use Strava? Connect it and your runs, walks, and rides check in matching goals for you.
-          The family also sees your distance totals on Volume.
+          The family sees each workout, and your distance totals on Volume.
         </p>
         {/* A plain link, not a form: the route redirects to strava.com. */}
         <a
@@ -475,7 +504,7 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
         </span>
       </summary>
       <div className="mt-2 flex flex-col gap-3">
-        <p className="text-sm text-muted">Only you see this list. Your family sees the check-ins, and your distance totals on Volume.</p>
+        <p className="text-sm text-muted">Your recent activities. Your family can see each workout too: on the Pulse, on your tile, and on your page.</p>
         {activities.length === 0 ? (
           <p className="text-sm text-muted">No Strava activities this month yet.</p>
         ) : (

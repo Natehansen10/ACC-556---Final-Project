@@ -66,7 +66,6 @@ export function StravaDeepDive({
         {connected && (
           <p className="mt-1 text-sm text-muted text-pretty">
             Speed, records, and favorite routes from {isMe ? "your" : `${first}'s`} Strava.
-            {!isMe && " Activity names stay private to them."}
           </p>
         )}
       </div>

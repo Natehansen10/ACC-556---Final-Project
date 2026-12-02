@@ -725,6 +725,48 @@ summary::-webkit-details-marker {
   animation: burst 1400ms var(--ease-out-expo) both;
 }
 
+/* Today's workout (person page): the heartbeat line. The strip is one beat repeated side by
+   side; it slides left by exactly one beat (150px) per heartbeat. The duration (one beat) and
+   the number of beats are set inline from the workout's average heart rate, so a 150 bpm
+   workout beats faster than a 110 bpm one. It runs for about six seconds, then rests. */
+@keyframes ecg-run {
+  to {
+    transform: translateX(-150px);
+  }
+}
+.ecg-run {
+  animation: ecg-run 1000ms linear 6 both;
+}
+/* The line fades out at both ends, like the edge of a monitor. */
+.ecg {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 92%, transparent);
+}
+/* The heart beside the bpm number beats in time with the line. */
+@keyframes heart-beat {
+  0%,
+  45%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.22);
+  }
+}
+.heart-beat {
+  animation: heart-beat 1000ms ease-out 6 both;
+}
+/* The workout's details fade in after the line has shown the heart rate. */
+@keyframes workout-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.workout-in {
+  animation: workout-in 600ms var(--ease-out-expo) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bubble-in,
   .tower,
@@ -746,7 +788,10 @@ summary::-webkit-details-marker {
   .beat-in,
   .grow-x,
   .burst > span,
-  .ring-glow {
+  .ring-glow,
+  .ecg-run,
+  .heart-beat,
+  .workout-in {
     animation: none;
   }
   .journey-here::before {

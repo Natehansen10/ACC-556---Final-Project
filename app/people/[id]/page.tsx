@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Tip } from "@/components/charts";
 import { DEEP_DIVE_RANGES, StravaDeepDive, rangeStart } from "@/components/deep-dive";
 import { Card, ChevronIcon, HeartIcon, ProgressBar, titleClass } from "@/components/ui";
+import { TodayWorkout, WorkoutTipLines, workoutSentence } from "@/components/workout";
 import { requireMember } from "@/lib/auth";
 import {
   formatDate,
@@ -14,7 +15,6 @@ import {
   pct,
 } from "@/lib/format";
 import {
-  getDayCounts,
   getFans,
   getPerson,
   getRecentCheers,
@@ -24,12 +24,14 @@ import {
 import { getDeepDive } from "@/lib/deep-dive";
 import { getFamilyGoals } from "@/lib/queries";
 import { findReport, runReport } from "@/lib/reports";
+import { getWorkouts, type Workout } from "@/lib/workouts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKS = 26;
 
-// One person's page: their last 26 weeks, streaks, records, trophies, cheers, and Strava deep dive.
-// Anyone in the family can open anyone's page. An id from another family is "not found".
+// One person's page: today's workout, their last 26 weeks, streaks, records, trophies, cheers,
+// and Strava deep dive. Anyone in the family can open anyone's page and sees the same workout
+// details the owner does (the family shares them). An id from another family is "not found".
 export default async function PersonPage({
   params,
   searchParams,
@@ -51,8 +53,16 @@ export default async function PersonPage({
   const dow = new Date(`${me.today}T00:00:00Z`).getUTCDay();
   const gridDays = WEEKS * 7 - (6 - dow);
 
-  const [counts, streaks, records, trophies, fans, recent, goals, deepDive] = await Promise.all([
-    getDayCounts(person.id, me.today, gridDays),
+  const [workouts, streaks, records, trophies, fans, recent, goals, deepDive] = await Promise.all([
+    // Every workout in the grid's window, newest first. The route line comes back for today
+    // only (the Today's workout card draws it as a sketch).
+    getWorkouts(me.family_id, {
+      personId: person.id,
+      from: lastDays(me.today, gridDays)[0],
+      to: me.today,
+      timezone: me.timezone,
+      routeDay: me.today,
+    }),
     runReport(findReport("streaks"), me.family_id, person.id, me.today),
     getRecords(person.id, me.month),
     getTrophies(person.id),
@@ -60,7 +70,7 @@ export default async function PersonPage({
     getRecentCheers(person.id),
     getFamilyGoals(me.family_id, me.month),
     person.strava_connected
-      ? getDeepDive(person.id, rangeStart(range, me.today), person.id === me.id)
+      ? getDeepDive(me.family_id, person.id, rangeStart(range, me.today))
       : Promise.resolve(null),
   ]);
 
@@ -136,10 +146,14 @@ export default async function PersonPage({
         ))}
       </dl>
 
+      <TodayWorkout workouts={workouts.filter((w) => w.day === me.today)} today={me.today} first={first} isMe={isMe} />
+
       <Card className="rise [animation-delay:80ms]">
         <h2 className={`${titleClass} mb-1`}>Last {WEEKS} weeks</h2>
-        <p className="mb-4 text-sm text-muted">One square per day. Darker means more check-ins that day.</p>
-        <YearGrid counts={counts} today={me.today} days={gridDays} />
+        <p className="mb-4 text-sm text-muted text-pretty">
+          One square per day. Darker means more check-ins that day. Point at, tap, or tab to a day to see the workout.
+        </p>
+        <YearGrid workouts={workouts} today={me.today} days={gridDays} />
       </Card>
 
       {theirGoals.length > 0 && (
@@ -279,8 +293,15 @@ export default async function PersonPage({
 }
 
 // 26 columns (weeks, oldest on the left), 7 rows (Sunday on top). Olive = check-ins that day.
-function YearGrid({ counts, today, days }: { counts: { day: string; n: number }[]; today: string; days: number }) {
-  const byDay = new Map(counts.map((c) => [c.day, c.n]));
+// Each square's card says what the workout was that day: every check-in's goal, and for a
+// Strava one the activity's name, sport, distance, time, and heart rate.
+function YearGrid({ workouts, today, days }: { workouts: Workout[]; today: string; days: number }) {
+  // The rows arrive newest first, so each day's list is already in that order.
+  const byDay = new Map<string, Workout[]>();
+  for (const w of workouts) byDay.set(w.day, [...(byDay.get(w.day) ?? []), w]);
+  // The shade counts check-ins (a Strava activity that isn't a check-in doesn't darken a day).
+  const checkins = (day: string) => (byDay.get(day) ?? []).filter((w) => w.checkin_id !== null).length;
+  const counts = [...byDay.keys()].map((day) => ({ day, n: checkins(day) })).filter((c) => c.n > 0);
   const list = lastDays(today, days);
   // Pad the front so the first column starts on a Sunday, and the back to finish the week.
   const firstDow = new Date(`${list[0]}T00:00:00Z`).getUTCDay();
@@ -306,21 +327,41 @@ function YearGrid({ counts, today, days }: { counts: { day: string; n: number }[
         ))}
       </div>
       <div
-        className="mt-1 grid grid-flow-col gap-[3px]"
+        // While the mouse is over the grid, a square that kept focus from an earlier click
+        // hides its card, so two cards never overlap.
+        className="mt-1 grid grid-flow-col gap-[3px] [&:hover>div:focus:not(:hover)>[role=tooltip]]:hidden"
         style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)" }}
         role="img"
         aria-label={`${total} check-ins on ${active} days in the last ${WEEKS} weeks`}
       >
         {cells.map((day, i) => {
           if (!day) return <span key={i} className="aspect-square" />;
-          const n = byDay.get(day) ?? 0;
+          const n = checkins(day);
+          const dayWorkouts = byDay.get(day) ?? [];
+          const count = n === 0 ? "No check-ins" : `${n} check-in${n === 1 ? "" : "s"}`;
           const cls =
             n === 0 ? "bg-accent-200/70" : n === 1 ? "bg-success-500/55" : n === 2 ? "bg-success-600" : "bg-success-700";
           return (
             <Tip
               key={day}
-              value={n === 0 ? "No check-ins" : `${n} check-in${n === 1 ? "" : "s"}`}
+              value={count}
               detail={formatDay(day)}
+              label={`${formatDay(day)}: ${dayWorkouts.length === 0 ? "no workout" : dayWorkouts.map(workoutSentence).join("; ")}`}
+              card={
+                <>
+                  <span className="block text-white/80">
+                    {formatDay(day)}
+                    {dayWorkouts.length > 0 && ` · ${count.toLowerCase()}`}
+                  </span>
+                  {dayWorkouts.length === 0 ? (
+                    <span className="block font-semibold">No workout this day</span>
+                  ) : (
+                    <span className="mt-1 block">
+                      <WorkoutTipLines workouts={dayWorkouts} />
+                    </span>
+                  )}
+                </>
+              }
               align={i < cells.length / 3 ? "left" : i > (2 * cells.length) / 3 ? "right" : "center"}
               className={`aspect-square !rounded-[3px] sm:!rounded-[5px] ${cls} ${day === today ? "ring-2 ring-accent-700 ring-offset-1 ring-offset-surface" : ""}`}
             >
