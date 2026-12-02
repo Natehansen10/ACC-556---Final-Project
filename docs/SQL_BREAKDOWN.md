@@ -246,12 +246,21 @@ JOIN strava_connections sc ON sc.profile_id = p.id
 LEFT JOIN strava_activities a ON a.profile_id = p.id AND a.activity_date >= j.start_date
 GROUP BY j.id, p.id, p.full_name;
 
--- pace: miles per day over the last year (or since the first activity, if sooner)
-SELECT SUM(distance_m) / GREATEST(today - MIN(activity_date) + 1, 1) AS meters_per_day ...
+-- pace: each person's own daily average over the last year, added together
+WITH per_person AS (
+  SELECT a.profile_id,
+         GREATEST(today - MIN(a.activity_date) + 1, 30) AS days,   -- their own history length
+         SUM(a.distance_m) AS meters
+  FROM strava_activities a JOIN profiles p ON p.id = a.profile_id
+  WHERE p.family_id = $family AND a.activity_date > today - 365
+  GROUP BY a.profile_id
+)
+SELECT SUM(meters / days) AS meters_per_day FROM per_person;
 ```
 
 - Progress is a `SUM`, never a stored number.
 - "Days left" is the distance left divided by that pace.
+- The pace divides each person by their own history, not the family by the longest one. Someone with three months of Strava is averaged over three months. The 30-day floor keeps one big day from a new connection from spiking it.
 
 File: `lib/queries.ts` (`getVolume`, `getJourneys`, `getFamilyPace`).
 

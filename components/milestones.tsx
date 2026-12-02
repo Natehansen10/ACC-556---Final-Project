@@ -275,13 +275,13 @@ export function Milestones({
 }: {
   meters: number;
   climbMeters: number;
-  milesPerDay: number; // the family's average over the last year
+  milesPerDay: number; // the family's pace: each person's own daily average, added up
   climbMetersPerDay: number;
 }) {
   const miles = meters / METERS_PER_MILE;
   // "How long until we get there?" = what is left, divided by the family's average day.
-  const pace = `At the family's pace over the last year: ${milesPerDay.toFixed(1)} miles a day.`;
-  const climbPace = `At the family's pace over the last year: ${int(climbMetersPerDay * 3.28084)} ft of climbing a day.`;
+  const pace = `At the family's pace: ${milesPerDay.toFixed(1)} miles a day.`;
+  const climbPace = `At the family's pace: ${int(climbMetersPerDay * 3.28084)} ft of climbing a day.`;
   const noPace = { headline: "No estimate yet", note: "It needs Strava activities from the last year." };
   const eta = (milesLeft: number, to: string) =>
     milesPerDay > 0 ? { headline: `${cap(howLong(milesLeft / milesPerDay))} ${to}`, note: `${int(milesLeft)} miles to go. ${pace}` } : noPace;

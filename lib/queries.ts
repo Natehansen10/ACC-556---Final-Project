@@ -653,34 +653,40 @@ export async function getFamilyDistance(familyId: string, since: string | null):
 }
 
 // The family's pace: how far everyone goes on an average day, from the last year of Strava.
-//   days = how many days the average is taken over: a full year, or (when the family's history
-//          is shorter than that) the days since their first activity in the year. That way a
-//          family that connected Strava two months ago isn't averaged over ten empty months.
-// Used to estimate how long each journey still takes at the current pace.
+// Each person is averaged over THEIR OWN history, then the people are added up:
+//   per_person  one row per person with activities in the last year: their distance and climb,
+//               and "days" = how long their history is (today - their first activity + 1).
+//               Someone who connected Strava three months ago is averaged over three months,
+//               not diluted across a year they have no data for.
+//   GREATEST(days, 30)  a history shorter than 30 days is averaged over 30, so one long ride
+//               from a brand-new connection can't spike the family's pace.
+//   SUM(meters / days)  the family's pace = everyone's own daily average, added together.
+// Before Dec 2026 this was one division: the family's total over the days since the EARLIEST
+// activity, which read low once two people had a full year and the rest had a few months.
+//   days = the longest history anyone has (at most 365). Used to estimate how long each
+//          journey still takes at the current pace.
 export type FamilyPace = { meters_per_day: number; climb_m_per_day: number; days: number };
 
 export async function getFamilyPace(familyId: string, today: string): Promise<FamilyPace> {
   await connection();
   const [row] = await sql<FamilyPace[]>`
-    WITH year AS (
-        SELECT a.activity_date, a.distance_m, a.elevation_gain_m, a.sport_type
+    WITH per_person AS (
+        SELECT a.profile_id,
+               GREATEST(${today}::date - MIN(a.activity_date) + 1, 30) AS days,
+               COALESCE(SUM(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+                                                   OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike'), 0) AS meters,
+               COALESCE(SUM(a.elevation_gain_m), 0) AS climb_m
         FROM public.strava_activities a
         JOIN public.profiles p ON p.id = a.profile_id
         WHERE p.family_id = ${familyId}
           AND a.activity_date >  ${today}::date - 365
           AND a.activity_date <= ${today}::date
-    ),
-    span AS (
-        SELECT GREATEST(COALESCE(${today}::date - MIN(activity_date) + 1, 1), 1) AS days FROM year
+        GROUP BY a.profile_id
     )
-    SELECT (COALESCE(SUM(y.distance_m) FILTER (WHERE y.sport_type LIKE '%Run' OR y.sport_type LIKE '%Ride'
-                                                OR y.sport_type LIKE '%Walk' OR y.sport_type = 'Hike'), 0)
-            / s.days)::float8 AS meters_per_day,
-           (COALESCE(SUM(y.elevation_gain_m), 0) / s.days)::float8 AS climb_m_per_day,
-           s.days::int AS days
-    FROM span s
-    LEFT JOIN year y ON TRUE
-    GROUP BY s.days
+    SELECT COALESCE(SUM(meters / days), 0)::float8  AS meters_per_day,
+           COALESCE(SUM(climb_m / days), 0)::float8 AS climb_m_per_day,
+           COALESCE(MAX(days), 1)::int              AS days
+    FROM per_person
   `;
   return row ?? { meters_per_day: 0, climb_m_per_day: 0, days: 1 };
 }

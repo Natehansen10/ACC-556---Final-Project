@@ -152,7 +152,7 @@ export function JourneyCard({
   journey: Journey;
   shares: JourneyShare[];
   startLabel: string;
-  milesPerDay: number; // the family's average over the last year, for "how long until we arrive"
+  milesPerDay: number; // the family's pace (each person's own daily average, added up), for "how long until we arrive"
   todayMeters?: number; // what the family added today (0 when the journey starts after today)
   children?: ReactNode; // the admin's controls
 }) {

@@ -113,7 +113,7 @@ Let the reveal run to the winners. Stay quiet until the names land.
 
 **Point at a map. Hover the car or boat.**
 
-> "The car is us. It turns into a boat over the ocean. At our pace over the last year, it
+> "The car is us. It turns into a boat over the ocean. At our pace, it
 > tells us how many days until we get there."
 
 **Scroll to the pictures. Let them animate.**

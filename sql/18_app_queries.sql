@@ -399,28 +399,32 @@ GROUP BY j.id, j.title, j.target_miles, j.start_date, j.created_at, p.id, p.full
 ORDER BY j.created_at, miles DESC;
 
 -- ============================================================
--- 17. JOURNEY: the family's pace (miles a day over the last year)  (lib/queries.ts getFamilyPace)
+-- 17. JOURNEY: the family's pace (miles a day)                     (lib/queries.ts getFamilyPace)
 -- ============================================================
--- "Days left" on every journey and picture = miles left / miles_per_day.
-WITH year AS (
-    SELECT a.activity_date, a.distance_m, a.elevation_gain_m, a.sport_type
+-- "Days left" on every journey and picture = miles left / the family's miles_per_day.
+-- Each person is averaged over their OWN history (the last year, or since their first activity
+-- if that is shorter, never less than 30 days). The family's pace is those averages added up:
+-- the total of the miles_per_day column below.
+SELECT COALESCE(split_part(p.full_name, ' ', 1), 'THE FAMILY') AS person,
+       MAX(x.days) AS days_averaged_over,
+       ROUND(SUM(x.meters / x.days / 1609.344)::numeric, 1)   AS miles_per_day,
+       ROUND(SUM(x.climb_m / x.days * 3.28084)::numeric)      AS feet_climbed_per_day
+FROM (
+    SELECT a.profile_id,
+           GREATEST((now() AT TIME ZONE 'America/Denver')::date - MIN(a.activity_date) + 1, 30) AS days,
+           COALESCE(SUM(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride'
+                                               OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike'), 0) AS meters,
+           COALESCE(SUM(a.elevation_gain_m), 0) AS climb_m
     FROM public.strava_activities a
-    JOIN public.profiles p ON p.id = a.profile_id
-    WHERE p.family_id = (SELECT id FROM public.families WHERE name = 'The Hansen Family')
+    JOIN public.profiles pr ON pr.id = a.profile_id
+    WHERE pr.family_id = (SELECT id FROM public.families WHERE name = 'The Hansen Family')
       AND a.activity_date >  (now() AT TIME ZONE 'America/Denver')::date - 365
       AND a.activity_date <= (now() AT TIME ZONE 'America/Denver')::date
-),
-span AS (
-    SELECT GREATEST(COALESCE((now() AT TIME ZONE 'America/Denver')::date - MIN(activity_date) + 1, 1), 1) AS days FROM year
-)
-SELECT s.days AS days_averaged_over,
-       ROUND((COALESCE(SUM(y.distance_m) FILTER (WHERE y.sport_type LIKE '%Run' OR y.sport_type LIKE '%Ride'
-                                                    OR y.sport_type LIKE '%Walk' OR y.sport_type = 'Hike'), 0)
-              / s.days / 1609.344)::numeric, 1) AS miles_per_day,
-       ROUND((COALESCE(SUM(y.elevation_gain_m), 0) / s.days * 3.28084)::numeric) AS feet_climbed_per_day
-FROM span s
-LEFT JOIN year y ON TRUE
-GROUP BY s.days;
+    GROUP BY a.profile_id
+) x
+JOIN public.profiles p ON p.id = x.profile_id
+GROUP BY ROLLUP (p.full_name)          -- ROLLUP adds the last row: the whole family
+ORDER BY (p.full_name IS NULL), miles_per_day DESC;
 
 -- ============================================================
 -- 18. JOURNEY: the six pictures (all time)                         (lib/queries.ts getFamilyDistance)
