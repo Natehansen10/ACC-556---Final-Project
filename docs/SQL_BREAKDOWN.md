@@ -209,7 +209,7 @@ WHERE p.family_id = $family AND w.day BETWEEN $from AND $to;
 - A workout is a check-in. `LEFT JOIN` keeps hand check-ins: their activity columns are NULL, so the card shows the goal and the note.
 - `UNION ALL` adds Strava activities that never became a check-in (a second run that day).
 - One query feeds the Pulse's hover cards, the Today tile arrows, the 26-week grid, and "Today's workout". Nothing is stored for "today": it reads today's rows.
-- The family shares workout details with each other (past Strava's API terms, a family decision). The fence is `p.family_id`: another family gets no rows. The start point is never selected. The route leaves the server as a small sketch, or, for the one day the workout card is showing, as a line for the map with everything within 200 metres of its start and finish cut off.
+- The family shares workout details with each other (past Strava's API terms, a family decision). The fence is `p.family_id`: another family gets no rows. The start point is never selected. The route leaves the server as a small sketch, or, for the one day the workout card is showing, as the whole line for the map, start to finish (the family chose to show it).
 
 File: `lib/workouts.ts`.
 
