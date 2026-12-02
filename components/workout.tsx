@@ -2,7 +2,7 @@ import Link from "next/link";
 import { RouteMap } from "@/components/route-map";
 import { RouteSketch } from "@/components/together";
 import { Card, HeartIcon, titleClass } from "@/components/ui";
-import { decodePolyline, trimEnds } from "@/lib/geo";
+import { decodePolyline } from "@/lib/geo";
 import { feet, formatDay, hoursMinutes, paceOrSpeed, sportName, workoutDistance } from "@/lib/format";
 import { hardestWithHeartRate, type Workout } from "@/lib/workouts";
 
@@ -13,9 +13,6 @@ import { hardestWithHeartRate, type Workout } from "@/lib/workouts";
 // Everything here is drawn on the server except the route map, which runs in the browser
 // (components/route-map.tsx). The family shares workout details with each other (README,
 // Strava rules), so the same card is shown on your own page and on anyone else's.
-
-// How far around a route's start and finish stays off the map: 0.125 miles is about 200 metres.
-const HIDDEN_ENDS_MILES = 0.125;
 
 // "Run · 5.0 mi · 40m · 152 bpm" for a Strava workout; "Checked in by hand" for the rest.
 export function workoutSummary(w: Workout): string {
@@ -259,10 +256,11 @@ function WorkoutDetails({ w }: { w: Workout }) {
     { label: "Avg heart rate", value: w.heartrate !== null ? `${w.heartrate} bpm` : "Not recorded" },
     { label: "Relative Effort", value: w.suffer_score !== null ? String(w.suffer_score) : "" },
   ].filter((s) => s.value);
-  // The route for the map: unpacked here on the server, with everything near its start and
-  // finish cut off. A route too
-  // short for that falls back to the small sketch, which shows a shape and no place.
-  const onMap = w.route ? trimEnds(decodePolyline(w.route), HIDDEN_ENDS_MILES) : null;
+  // The route for the map, start to finish: unpacked here on the server. The family chose to
+  // show each other the whole route (README, Strava rules). A route with fewer than two points
+  // can't be a line, so it falls back to the small sketch.
+  const line = w.route ? decodePolyline(w.route) : [];
+  const onMap = line.length >= 2 ? line : null;
 
   return (
     <div className="flex flex-col gap-3">

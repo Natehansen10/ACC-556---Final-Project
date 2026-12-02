@@ -99,22 +99,3 @@ export function greatCircle(a: LatLng, b: LatLng, steps = 96): LatLng[] {
 export function drawable(line: LatLng[]): LatLng[] {
   return line.map(([lat, lng]) => [Math.max(-84.5, Math.min(84.5, lat)), lng]);
 }
-
-// A route with its two ends cut off, for showing on a map. A workout usually starts and ends
-// at someone's door, so nothing near either end is ever sent to the browser.
-// The cut is a circle, not a length of road: the line starts at the first point that is more
-// than `miles` away (in a straight line) from BOTH the start and the finish, and stops at the
-// last such point. A winding street can't bring the drawn line back near the door that way.
-// NULL = too little is left outside the circles to be worth a map.
-export function trimEnds(line: LatLng[], miles: number): LatLng[] | null {
-  if (line.length < 2) return null;
-  const start = line[0];
-  const finish = line[line.length - 1];
-  const clear = (p: LatLng) => milesBetween(p, start) > miles && milesBetween(p, finish) > miles;
-  const first = line.findIndex(clear);
-  if (first === -1) return null;
-  const last = line.findLastIndex(clear);
-  const kept = line.slice(first, last + 1);
-  const length = kept.slice(1).reduce((sum, p, i) => sum + milesBetween(kept[i], p), 0);
-  return kept.length >= 2 && length >= miles * 2 ? kept : null;
-}

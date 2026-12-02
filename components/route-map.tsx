@@ -11,9 +11,9 @@ import { partOfLine, type LatLng } from "@/lib/geo";
 // Same map as the Journey page: Leaflet with OpenStreetMap's tiles, no key. The browser asks
 // OpenStreetMap for the map pictures of this area, and that is the only outside call.
 //
-// WHAT REACHES THE BROWSER: the points of the line, with the first and last stretch already
-// cut off on the server (lib/geo.ts trimEnds), so the map never shows the door a workout
-// started or ended at. Only people in the same family are ever sent a route (lib/workouts.ts).
+// WHAT REACHES THE BROWSER: the whole route, start to finish. The family chose to show each
+// other where a workout began and ended (README, Strava rules). Only people in the same family
+// are ever sent a route (lib/workouts.ts).
 //
 // Motion: the line is redrawn each frame for DRAW_MS. Under prefers-reduced-motion nothing
 // moves: the whole route is there from the start and the Replay button is hidden.
@@ -54,6 +54,12 @@ export function RouteMap({ points, label }: { points: LatLng[]; label: string })
       // The whole route, faint, so you can see where the line is going.
       L.polyline(points, { color: "#6b665e", weight: 3, opacity: 0.35, lineCap: "round", lineJoin: "round", interactive: false }).addTo(map);
       const line = L.polyline(points, { color: HEART, weight: 4, lineCap: "round", lineJoin: "round", interactive: false, className: "route-line" }).addTo(map);
+      // Where it started: a small dark dot, the same as the Journey map's start.
+      L.marker(points[0], {
+        icon: L.divIcon({ html: dot("#1c1b1a", 10), className: "", iconSize: [16, 16], iconAnchor: [8, 8] }),
+        interactive: false,
+        keyboard: false,
+      }).addTo(map);
       const head = L.marker(points[points.length - 1], {
         icon: L.divIcon({ html: dot(HEART, 16), className: "", iconSize: [16, 16], iconAnchor: [8, 8] }),
         interactive: false,
@@ -115,7 +121,7 @@ export function RouteMap({ points, label }: { points: LatLng[]; label: string })
         className="isolate h-56 w-full overflow-hidden rounded-xl border border-divider bg-accent-100 sm:h-72"
       />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="text-sm text-muted text-pretty">The start and finish are left off the map.</p>
+        <p className="text-sm text-muted text-pretty">The dark dot is the start.</p>
         <button
           type="button"
           onClick={() => replay.current?.()}
