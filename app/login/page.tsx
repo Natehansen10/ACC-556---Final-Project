@@ -7,9 +7,10 @@ import { Card, CheckIcon, titleClass } from "@/components/ui";
 // Phones: short intro, then the form (above the fold), then the example board.
 // Desktop (lg+): intro and example board on the left, the sign-in card on the right.
 // Entrance (DESIGN.md, Motion, "Login entrance"): the headline rises word by word, a heartbeat
-// line draws under it, the cards fade up, and the example week fills in. All of it waits for the launch moment
+// line draws under it and uncovers the intro line, the cards fade up, and the example week fills in. All of it waits for the launch moment
 // (var(--launch), see globals.css) when that is playing.
 const HEADLINE = "Health, done together";
+const HEART_AT = 450; // ms: when the heartbeat line starts drawing, after the headline
 const after = (ms: number) => ({ animationDelay: `calc(var(--launch) + ${ms}ms)` });
 
 export default function LoginPage() {
@@ -24,21 +25,25 @@ export default function LoginPage() {
             <Words text={HEADLINE} step={70} afterLaunch />
           </span>
         </h1>
-        {/* The family's heartbeat: drawn once, left to right, ending at a "now" dot that breathes.
-            It is the Family pulse from Today in small. */}
-        <div aria-hidden className="relative mt-2 h-7 w-[300px] max-w-full lg:mt-3 lg:h-9 lg:w-[386px]">
-          <div style={after(450)} className="pulse-draw h-full w-full">
-            <HeartLine beats={[62, 150, 238]} width={292} height={28} base={19} rise={15} dip={7} className="block h-full w-full overflow-visible" />
-          </div>
-          <span className="absolute top-[67.9%] left-[97.3%] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2">
-            <span style={after(1750)} className="dot-in absolute inset-0 rounded-full bg-heart">
-              <span className="pulse-ping absolute inset-0 rounded-full bg-heart" />
+        {/* The family's heartbeat (the Family pulse from Today, in small) reveals the intro line.
+            The line is exactly as wide as the sentence. It draws left to right with a dot at its
+            head, and the sentence under it is uncovered at the same speed, so the dot seems to
+            write it. The dot stops at the end and keeps breathing. */}
+        <div className="relative mt-2 w-fit max-w-full lg:mt-3">
+          <div aria-hidden className="relative h-7 lg:h-9">
+            <div style={after(HEART_AT)} className="pulse-draw h-full w-full">
+              <HeartLine beats={[62, 150, 238]} width={300} height={28} base={19} rise={15} dip={7} stretch className="block h-full w-full overflow-visible" />
+            </div>
+            <span style={after(HEART_AT)} className="head-run absolute inset-0">
+              <span className="absolute top-[67.9%] left-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-heart">
+                <span className="pulse-ping absolute inset-0 rounded-full bg-heart" />
+              </span>
             </span>
-          </span>
+          </div>
+          <p style={after(HEART_AT)} className="pulse-draw mt-1.5 max-w-[60ch] text-sm text-muted text-pretty sm:text-base">
+            See the whole family&apos;s progress on one board.
+          </p>
         </div>
-        <p style={after(380)} className="rise mt-2 max-w-[60ch] text-sm text-muted text-pretty sm:text-base lg:mt-3">
-          See the whole family&apos;s progress on one board.
-        </p>
       </div>
 
       <div style={after(260)} className="rise lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">

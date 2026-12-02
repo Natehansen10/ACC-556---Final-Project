@@ -91,6 +91,7 @@ export function HeartLine({
   base, // y of the flat line
   rise, // how far the spike goes above it
   dip, // how far the dip goes below it
+  stretch = false, // fill the box it is given, even if that squeezes or widens the beats a little
   className = "",
 }: {
   beats: number[];
@@ -99,6 +100,7 @@ export function HeartLine({
   base: number;
   rise: number;
   dip: number;
+  stretch?: boolean;
   className?: string;
 }) {
   const k = rise / 60; // the Family pulse's beat is about 60 tall; scale the bumps to match
@@ -114,7 +116,7 @@ export function HeartLine({
       `Q ${x + 12} ${base - 12 * k} ${x + 16} ${base}`,
     ].join(" ");
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className={className} aria-hidden>
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio={stretch ? "none" : undefined} className={className} aria-hidden>
       <path
         d={`M 0 ${base} ${beats.map(beat).join(" ")} L ${width} ${base}`}
         fill="none"
