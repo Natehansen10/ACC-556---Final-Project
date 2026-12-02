@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { signIn } from "@/app/actions";
 import { LoginForm } from "@/components/forms";
 import { HeartLine, Words } from "@/components/splash";
@@ -54,6 +55,11 @@ export default function LoginPage() {
             Use the email and password from your family account.
           </p>
           <LoginForm action={signIn} />
+          <p className="mt-4 text-center text-sm">
+            <Link href="/forgot" className="font-medium text-muted underline-offset-4 hover:text-foreground hover:underline">
+              Forgot your password?
+            </Link>
+          </p>
         </Card>
       </div>
 

@@ -4,7 +4,15 @@ import { NextResponse, type NextRequest } from "next/server";
 // Runs before every page. It refreshes the login cookie and sends anyone
 // who isn't signed in to /login. (Next.js 16 calls this file "proxy";
 // older versions called it "middleware".)
+// Pages a signed-out visitor may open (/reset sends them on to /forgot with an "expired" note). /api/strava/webhook (called by Strava) and /api/cron
+// (called by Vercel) check their own secrets, so the login check is skipped for them entirely.
+const SIGNED_OUT_PAGES = ["/login", "/forgot", "/reset", "/auth/confirm"];
+const MACHINE_ROUTES = ["/api/strava/webhook", "/api/cron/"];
+
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (MACHINE_ROUTES.some((p) => path.startsWith(p))) return NextResponse.next();
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -31,8 +39,9 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const onLogin = request.nextUrl.pathname.startsWith("/login");
-  if (!user && !onLogin) {
+  const onLogin = path.startsWith("/login");
+  const signedOutPage = SIGNED_OUT_PAGES.some((p) => path.startsWith(p));
+  if (!user && !signedOutPage) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   if (user && onLogin) {

@@ -58,6 +58,48 @@ export function LoginForm({ action }: { action: FormAction }) {
   );
 }
 
+// Forgot password: one email field. After sending, the form is replaced by the answer, so it
+// can't be sent twice by accident.
+export function ForgotForm({ action }: { action: FormAction }) {
+  const [state, formAction, pending] = useActionState(action, null);
+  if (state?.ok) return <Alert ok>{state.message}</Alert>;
+  return (
+    <form action={formAction} className="grid gap-4">
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Email</span>
+        <input type="email" name="email" required autoComplete="email" className={inputClass} />
+      </label>
+      <button type="submit" disabled={pending} className={`${buttonClass} mt-1`}>
+        {pending ? "Sending…" : "Send reset link"}
+      </button>
+      {state && !state.ok && <Alert ok={false}>{state.message}</Alert>}
+    </form>
+  );
+}
+
+// New password, typed twice. autoComplete="new-password" lets iPhone offer a strong password
+// and save it to Passwords.
+export function ResetForm({ action }: { action: FormAction }) {
+  const [state, formAction, pending] = useActionState(action, null);
+  return (
+    <form action={formAction} className="grid gap-4">
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">New password</span>
+        <input type="password" name="password" required minLength={8} autoComplete="new-password" className={inputClass} />
+        <span className="text-muted">At least 8 characters.</span>
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className="font-medium">Type it again</span>
+        <input type="password" name="confirm" required minLength={8} autoComplete="new-password" className={inputClass} />
+      </label>
+      <button type="submit" disabled={pending} className={`${buttonClass} mt-1`}>
+        {pending ? "Saving…" : "Save new password"}
+      </button>
+      {state && !state.ok && <Alert ok={false}>{state.message}</Alert>}
+    </form>
+  );
+}
+
 // Today: one of your goals as one big button. Tap = done for today; tap again = undo.
 // The circle flips the moment you tap (before the server answers), and the check mark
 // "lands" with a short animation. On page load nothing animates.
