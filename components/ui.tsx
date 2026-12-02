@@ -246,6 +246,25 @@ export function HeartIcon({ className = "h-4 w-4", filled = false }: { className
   );
 }
 
+// Two arrows chasing each other in a circle: "refresh".
+export function RefreshIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M16 10a6 6 0 0 1-10.6 3.9M4 10a6 6 0 0 1 10.6-3.9" />
+      <path d="M14.8 3v3.2h-3.2M5.2 17v-3.2h3.2" />
+    </svg>
+  );
+}
+
 export function ChevronIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg

@@ -8,6 +8,7 @@ import { buzz } from "./social";
 import {
   Alert,
   CheckIcon,
+  RefreshIcon,
   buttonClass,
   inputClass,
   quietButtonClass,
@@ -254,6 +255,29 @@ export function ActionButton({
       </button>
       {state && !state.ok && <Alert ok={false}>{state.message}</Alert>}
       {state && state.ok && showSuccess && <Alert ok>{state.message}</Alert>}
+    </form>
+  );
+}
+
+// The small round refresh button in the Family pulse header: syncs
+// everyone's Strava. The icon turns while it works; the result sits on its own line under the
+// heading. "contents" makes the button and the message direct children of the header row.
+export function PulseRefresh({ action }: { action: ButtonAction }) {
+  const [state, formAction, pending] = useActionState(action, null);
+  return (
+    <form action={formAction} className="contents">
+      <button
+        type="submit"
+        disabled={pending}
+        aria-label={pending ? "Refreshing the family's Strava" : "Refresh the family's Strava"}
+        title="Refresh the family's Strava"
+        className="-my-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent-700 press hover:bg-accent-100 disabled:cursor-progress"
+      >
+        <RefreshIcon className={`h-[1.125rem] w-[1.125rem] ${pending ? "animate-spin" : ""}`} />
+      </button>
+      <p role="status" className={`basis-full text-sm ${!pending && state && !state.ok ? "text-red-800" : "text-muted"} ${state || pending ? "" : "hidden"}`}>
+        {pending ? "Checking Strava for everyone…" : state?.message}
+      </p>
     </form>
   );
 }
