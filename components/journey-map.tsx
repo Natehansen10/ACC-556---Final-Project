@@ -5,6 +5,7 @@ import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ActionState } from "@/app/actions";
 import { decodePolyline, drawable, greatCircle, milesBetween, type LatLng } from "@/lib/geo";
+import { FinishFields } from "./prize-forms";
 import { Alert, buttonClass, inputClass, secondaryButtonClass } from "./ui";
 
 // The family journey on a real map. Two parts:
@@ -454,7 +455,7 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
       <input type="hidden" name="end_lng" value={end?.at[1] ?? ""} />
       <input type="hidden" name="route_polyline" value={start && end && route ? route.polyline : ""} />
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_8rem_10rem_auto] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[1fr_8rem_10rem] sm:items-end">
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Name</span>
           <input
@@ -495,6 +496,10 @@ export function JourneyPicker({ action, today }: { action: FormAction; today: st
           <span className="font-medium">Counting from</span>
           <input type="date" name="start_date" required max={today} defaultValue={today} className={inputClass} />
         </label>
+      </div>
+      {/* Optional: a finish date and a reward for making it in time (sql/23). */}
+      <div className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
+        <FinishFields minDate={today} />
         <button type="submit" disabled={pending || working} className={buttonClass}>
           {pending ? "Saving…" : "Add journey"}
         </button>
