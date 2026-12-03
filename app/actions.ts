@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { TransactionSql } from "postgres";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getCurrentMember } from "@/lib/auth";
+import { getCurrentMember, getSessionUser } from "@/lib/auth";
+import { cleanInviteCode, familyForCode, newInviteCode } from "@/lib/family";
 import { PG_UNDEFINED_COLUMN, PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
 import { PRIZE_PCT, formatNames } from "@/lib/format";
 import { memberProgress } from "@/lib/queries";
@@ -60,7 +62,9 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
   const supabase = await createSupabase();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { ok: false, message: "Wrong email or password." };
-  redirect("/");
+  // Came from an invite link: finish joining (setup) instead of going to Today.
+  const code = cleanInviteCode(text(formData, "code"));
+  redirect(code ? `/join/${code}` : "/");
 }
 
 export async function signOut() {
@@ -117,6 +121,298 @@ export async function updatePassword(_prev: ActionState, formData: FormData): Pr
     return { ok: false, message: "Couldn't save the new password. Try again." };
   }
   redirect("/?password=updated");
+}
+
+// The address of this site (localhost, a preview, or production), for links in emails.
+async function siteOrigin(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return `${proto}://${host}`;
+}
+
+// ------------------------------------------------------------
+// Accounts: sign up, then start a family or join one with an invite code.
+// Sign-up only makes a login. The profile (name, family) is made on /setup, so a login that never
+// finishes setup sees nothing. One family per person: setup refuses if you already have one.
+// ------------------------------------------------------------
+export async function signUp(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const email = text(formData, "email");
+  const password = typeof formData.get("password") === "string" ? String(formData.get("password")) : "";
+  const code = cleanInviteCode(text(formData, "code"));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "Enter a valid email." };
+  if (password.length < 8) return { ok: false, message: "Use a password of at least 8 characters." };
+
+  const next = code ? `/setup?code=${code}` : "/setup";
+  const supabase = await createSupabase();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: `${await siteOrigin()}/auth/confirm?next=${encodeURIComponent(next)}` },
+  });
+  if (error) {
+    if (error.code === "user_already_exists") return { ok: false, message: "That email already has an account. Sign in instead." };
+    if (error.code === "weak_password") return { ok: false, message: "That password is too easy to guess. Try a longer one." };
+    if (error.code === "signup_disabled") return { ok: false, message: "New accounts are turned off right now. Ask your family admin." };
+    console.error("Sign-up failed:", error.code, error.message);
+    return { ok: false, message: "Couldn't create the account. Try again in a minute." };
+  }
+  // Email confirmation on (Supabase setting): no session yet, the email link finishes sign-up.
+  if (!data.session) {
+    return { ok: true, message: `Almost done. We sent a link to ${email}. Open it on this phone to finish.` };
+  }
+  redirect(next);
+}
+
+// Shared by createFamily and joinFamily: the name and time zone from the setup form.
+function setupFields(formData: FormData): { name: string; timezone: string } | string {
+  const name = text(formData, "full_name").replace(/\s+/g, " ");
+  if (name.length < 1 || name.length > 60) return "Enter your name (60 characters at most).";
+  const tz = text(formData, "timezone");
+  return { name, timezone: /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+$/.test(tz) ? tz : "America/Denver" };
+}
+
+// The profile row for a new person, or an existing login that has no family yet. Refuses to move
+// someone who already belongs to a family. The time zone is checked against Postgres' own list.
+async function joinAs(
+  tx: TransactionSql,
+  userId: string,
+  name: string,
+  timezone: string,
+  familyId: string,
+  role: "admin" | "member",
+) {
+  const rows = await tx`
+    INSERT INTO public.profiles (id, full_name, family_id, role, timezone)
+    VALUES (${userId}, ${name}, ${familyId}, ${role},
+            COALESCE((SELECT name FROM pg_timezone_names WHERE name = ${timezone}), 'America/Denver'))
+    ON CONFLICT (id) DO UPDATE
+    SET full_name = EXCLUDED.full_name,
+        family_id = EXCLUDED.family_id,
+        role      = EXCLUDED.role,
+        timezone  = EXCLUDED.timezone
+    WHERE public.profiles.family_id IS NULL
+    RETURNING id
+  `;
+  if (rows.length === 0) throw new UserError("You're already in a family.");
+}
+
+export async function createFamily(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await getSessionUser();
+  if (!user) return SIGNED_OUT;
+  const fields = setupFields(formData);
+  if (typeof fields === "string") return { ok: false, message: fields };
+  let familyName = text(formData, "family_name").replace(/\s+/g, " ");
+  if (!familyName) familyName = `The ${fields.name.split(" ").pop()} Family`;
+  if (familyName.length > 60) return { ok: false, message: "Keep the family name to 60 characters." };
+  try {
+    await sql.begin(async (tx) => {
+      const [f] = await tx<{ id: string }[]>`
+        INSERT INTO public.families (name, created_by, invite_code)
+        VALUES (${familyName}, ${user.id}, ${newInviteCode()})
+        RETURNING id
+      `;
+      await joinAs(tx, user.id, fields.name, fields.timezone, f.id, "admin");
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  redirect("/family?welcome=1");
+}
+
+export async function joinFamily(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await getSessionUser();
+  if (!user) return SIGNED_OUT;
+  const fields = setupFields(formData);
+  if (typeof fields === "string") return { ok: false, message: fields };
+  const code = cleanInviteCode(text(formData, "code"));
+  const family = code ? await familyForCode(code) : null;
+  if (!family) return { ok: false, message: "That invite code doesn't match a family. Check it, or ask for a new link." };
+  try {
+    await sql.begin((tx) => joinAs(tx, user.id, fields.name, fields.timezone, family.id, "member"));
+  } catch (err) {
+    return fail(err);
+  }
+  refresh();
+  redirect("/?joined=1");
+}
+
+// ------------------------------------------------------------
+// Profile (/profile): photo, name, a short bio, three prompts, birthday.
+// ------------------------------------------------------------
+const MAX_PHOTO_BYTES = 400_000; // the browser makes a 512 x 512 JPEG, usually 40 to 80 KB
+
+export async function savePhoto(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  const file = formData.get("photo");
+  if (!(file instanceof Blob) || file.size === 0) return { ok: false, message: "Pick a photo first." };
+  if (file.size > MAX_PHOTO_BYTES) return { ok: false, message: "That photo is too large. Try another one." };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  // A JPEG starts with FF D8 FF. Anything else didn't come from the photo picker.
+  if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    return { ok: false, message: "That file isn't a photo the app can use." };
+  }
+  await sql.begin(async (tx) => {
+    await tx`
+      INSERT INTO public.profile_photos (profile_id, image)
+      VALUES (${me.id}, ${bytes})
+      ON CONFLICT (profile_id) DO UPDATE SET image = EXCLUDED.image, updated_at = now()
+    `;
+    await tx`
+      UPDATE public.profiles
+      SET avatar_url = '/api/photo/' || id::text || '?v=' || floor(extract(epoch FROM now()))::bigint::text
+      WHERE id = ${me.id}
+    `;
+  });
+  refresh();
+  return { ok: true, message: "Photo saved." };
+}
+
+export async function removePhoto(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  await sql.begin(async (tx) => {
+    await tx`DELETE FROM public.profile_photos WHERE profile_id = ${me.id}`;
+    await tx`UPDATE public.profiles SET avatar_url = NULL WHERE id = ${me.id}`;
+  });
+  refresh();
+  return { ok: true, message: "Photo removed." };
+}
+
+// Optional text: trimmed, inner runs of spaces collapsed, empty becomes NULL.
+function optional(formData: FormData, key: string, max: number): string | null | UserError {
+  const v = text(formData, key).replace(/\s+/g, " ");
+  if (v.length > max) return new UserError(`Keep that to ${max} characters.`);
+  return v || null;
+}
+
+export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  const name = text(formData, "full_name").replace(/\s+/g, " ");
+  if (!name || name.length > 60) return { ok: false, message: "Enter your name (60 characters at most)." };
+  const fields = {
+    bio: optional(formData, "bio", 160),
+    training_for: optional(formData, "training_for", 80),
+    favorite_workout: optional(formData, "favorite_workout", 80),
+    fun_fact: optional(formData, "fun_fact", 120),
+  };
+  for (const v of Object.values(fields)) if (v instanceof UserError) return { ok: false, message: v.message };
+  // Birthday: a month and a day from two selects, or neither.
+  const month = text(formData, "birthday_month");
+  const day = text(formData, "birthday_day");
+  let birthday: string | null = null;
+  if (month || day) {
+    const m = Number(month), d = Number(day);
+    const daysIn = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1 || d > daysIn[m - 1]) {
+      return { ok: false, message: "Pick both a month and a day for your birthday, or neither." };
+    }
+    birthday = `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  await sql`
+    UPDATE public.profiles
+    SET full_name        = ${name},
+        bio              = ${fields.bio as string | null},
+        training_for     = ${fields.training_for as string | null},
+        favorite_workout = ${fields.favorite_workout as string | null},
+        fun_fact         = ${fields.fun_fact as string | null},
+        birthday_md      = ${birthday}
+    WHERE id = ${me.id}
+  `;
+  refresh();
+  return { ok: true, message: "Saved." };
+}
+
+// ------------------------------------------------------------
+// Family page (/family). Admins manage; anyone can leave.
+// ------------------------------------------------------------
+const ADMINS_ONLY: ActionState = { ok: false, message: "Only a family admin can do that." };
+
+export async function renameFamily(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return ADMINS_ONLY;
+  const name = text(formData, "family_name").replace(/\s+/g, " ");
+  if (!name || name.length > 60) return { ok: false, message: "Enter a family name (60 characters at most)." };
+  await sql`UPDATE public.families SET name = ${name} WHERE id = ${me.family_id}`;
+  refresh();
+  return { ok: true, message: "Renamed." };
+}
+
+// A new link. The old one stops working at once, for anyone who hasn't joined yet.
+export async function resetInviteCode(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return ADMINS_ONLY;
+  await sql`UPDATE public.families SET invite_code = ${newInviteCode()} WHERE id = ${me.family_id}`;
+  refresh();
+  return { ok: true, message: "New link made. The old one no longer works." };
+}
+
+// How many admins the family has, besides `exceptId`. A family always keeps at least one.
+async function otherAdmins(familyId: string, exceptId: string): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM public.profiles
+    WHERE family_id = ${familyId} AND role = 'admin' AND id <> ${exceptId}
+  `;
+  return n;
+}
+
+export async function setMemberRole(
+  memberId: string,
+  role: "admin" | "member",
+  _prev: ActionState,
+): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return ADMINS_ONLY;
+  if (!UUID_RE.test(memberId) || (role !== "admin" && role !== "member")) return { ok: false, message: "Person not found." };
+  if (role === "member" && (await otherAdmins(me.family_id, memberId)) === 0) {
+    return { ok: false, message: "The family needs at least one admin. Make someone else an admin first." };
+  }
+  const rows = await sql`
+    UPDATE public.profiles SET role = ${role}
+    WHERE id = ${memberId} AND family_id = ${me.family_id}
+    RETURNING id
+  `;
+  if (rows.length === 0) return { ok: false, message: "Person not found." };
+  refresh();
+  return { ok: true, message: role === "admin" ? "Now an admin." : "No longer an admin." };
+}
+
+// Removing someone (or leaving) only unlinks them from the family: their login, goals, and
+// check-ins stay with them, and they see /setup next time, where they can join or start a family.
+// Past prizes they won stay on the record.
+export async function removeMember(memberId: string, _prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  if (me.role !== "admin") return ADMINS_ONLY;
+  if (!UUID_RE.test(memberId) || memberId === me.id) return { ok: false, message: "Use Leave the family to remove yourself." };
+  const rows = await sql`
+    UPDATE public.profiles SET family_id = NULL, role = 'member'
+    WHERE id = ${memberId} AND family_id = ${me.family_id}
+    RETURNING id
+  `;
+  if (rows.length === 0) return { ok: false, message: "Person not found." };
+  refresh();
+  return { ok: true, message: "Removed from the family." };
+}
+
+export async function leaveFamily(_prev: ActionState): Promise<ActionState> {
+  const me = await getCurrentMember();
+  if (!me) return SIGNED_OUT;
+  const [{ others }] = await sql<{ others: number }[]>`
+    SELECT count(*)::int AS others FROM public.profiles WHERE family_id = ${me.family_id} AND id <> ${me.id}
+  `;
+  if (me.role === "admin" && others > 0 && (await otherAdmins(me.family_id, me.id)) === 0) {
+    return { ok: false, message: "You're the only admin. Make someone else an admin before you leave." };
+  }
+  await sql`UPDATE public.profiles SET family_id = NULL, role = 'member' WHERE id = ${me.id}`;
+  refresh();
+  redirect("/setup");
 }
 
 // ------------------------------------------------------------

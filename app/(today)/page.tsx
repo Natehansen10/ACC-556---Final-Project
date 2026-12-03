@@ -17,6 +17,8 @@ import { CheerButton, ThanksButton } from "@/components/social";
 import { RouteSketch } from "@/components/together";
 import { WorkoutTipLines, workoutSentence } from "@/components/workout";
 import { WorkoutPeek } from "@/components/workout-peek";
+import { FamilyFaces, type Face } from "@/components/family-faces";
+import { InstallGuide } from "@/components/install-guide";
 import {
   Alert,
   Avatar,
@@ -32,6 +34,7 @@ import {
 } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { getActiveChallenges, getMyRepGoals, type RepGoal } from "@/lib/challenges";
+import { getFavorites } from "@/lib/favorites";
 import { formatDay, formatNames, formatWeekday, weekDays } from "@/lib/format";
 import {
   getFamilyMembers,
@@ -62,6 +65,10 @@ const STRAVA_NOTICES: Record<string, { ok: boolean; text: string }> = {
 // up to a minute.
 export const maxDuration = 60;
 
+// From this many other people, the Family section switches from full tiles to the face grid.
+// Below it, every tile fits in a short scroll on a phone.
+const FACE_GRID_AT = 9;
+
 type Goal = { goal_id: string; title: string; frequency_per_week: number; days: TodayCell[] };
 
 // Today: your goals first (one big button each), then the family's week (Sunday to Saturday).
@@ -69,7 +76,7 @@ type Goal = { goal_id: string; title: string; frequency_per_week: number; days: 
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ strava?: string; password?: string }>;
+  searchParams: Promise<{ strava?: string; password?: string; joined?: string }>;
 }) {
   const me = await requireMember();
   // Pull new Strava activities first (at most every 10 minutes), so auto check-ins show below.
@@ -79,7 +86,9 @@ export default async function TodayPage({
   const notice =
     params.password === "updated"
       ? { ok: true, text: "Password updated. Use the new one next time you sign in." }
-      : STRAVA_NOTICES[params.strava ?? ""];
+      : params.joined === "1"
+        ? { ok: true, text: `Welcome to ${me.family_name}. Add your first goal to get started.` }
+        : STRAVA_NOTICES[params.strava ?? ""];
 
   // On the 1st, yesterday belongs to last month. If that month's prize is already awarded, it is
   // closed, so the "yesterday" buttons are not offered.
@@ -108,6 +117,133 @@ export default async function TodayPage({
   const myDone = myActive.filter((g) => dayOf(g, me.today)?.done).length;
   const allDone = myActive.length > 0 && myDone === myActive.length;
   const others = members.filter((m) => m.id !== me.id);
+  const bigFamily = others.length >= FACE_GRID_AT;
+  const pinned = bigFamily ? (await getFavorites(me.id)).filter((id) => others.some((o) => o.id === id)) : [];
+
+  // One person's card: their circle fills as they check in today, their week is the row of dots,
+  // and the heart cheers their latest check-in. Pictures first, few words.
+  const progressOf = (memberId: string) => {
+    const active = goalsOf(memberId).filter((g) => dayOf(g, me.today)?.counts);
+    const done = active.filter((g) => dayOf(g, me.today)?.done).length;
+    return { active: active.length, done, allDone: active.length > 0 && done === active.length };
+  };
+  const tileFor = (m: (typeof others)[number]) => {
+    const goals = goalsOf(m.id);
+    const { active: activeCount, done, allDone: allDoneToday } = progressOf(m.id);
+    const firstName = m.full_name.split(" ")[0];
+    const theirWorkouts = workouts.filter((w) => w.member_id === m.id);
+    return (
+      <div className="rounded-[24px] border border-divider bg-surface p-3.5">
+        {/* The name opens their page. The arrow previews today's workout (hover, tap,
+            or keyboard focus) and opens the "Today's workout" card on their page. */}
+        <div className="-m-1 flex items-center gap-1">
+        <Link href={`/people/${m.id}`} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1">
+          <Avatar
+            id={m.id}
+            name={m.full_name}
+            photo={m.avatar_url}
+            size={48}
+            ring={activeCount > 0 ? done / activeCount : 0}
+            done={allDoneToday}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold group-hover:underline">{m.full_name}</span>
+            <span className={`block text-sm tabular-nums ${allDoneToday ? "font-medium text-success-700" : "text-muted"}`}>
+              {activeCount === 0 ? "No goals yet" : allDoneToday ? "Done today" : `${done} of ${activeCount} today`}
+            </span>
+          </span>
+        </Link>
+        <WorkoutPeek
+          href={`/people/${m.id}#today`}
+          label={
+            theirWorkouts.length === 0
+              ? `${firstName}'s workout today: none yet. Open their page.`
+              : `${firstName}'s workout today: ${theirWorkouts.map(workoutSentence).join("; ")}. Open their page.`
+          }
+          hint={`Tap the arrow again to open ${firstName}'s page.`}
+        >
+          <span className="block text-white/80">{firstName}&rsquo;s workout today</span>
+          {theirWorkouts.length === 0 ? (
+            <span className="block font-semibold">No workout yet today</span>
+          ) : (
+            <span className="mt-1 block">
+              <WorkoutTipLines workouts={theirWorkouts} />
+            </span>
+          )}
+        </WorkoutPeek>
+        </div>
+        {goals.length > 0 && (
+          <ul className="mt-3 flex flex-col gap-3 border-t border-divider pt-3">
+            {goals.map((g) => {
+              const latest = latestDone(g, days);
+              const note = dayOf(g, me.today)?.note;
+              const week = g.days.filter((d) => days.includes(d.day) && d.done).length;
+              return (
+                <li key={g.goal_id} className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-sm font-medium" title={g.title}>
+                      {g.title}
+                    </p>
+                    <p
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                        week >= g.frequency_per_week ? "bg-success-100 text-success-700" : "bg-accent-100 text-muted"
+                      }`}
+                      title={`${week} of ${g.frequency_per_week} this week`}
+                    >
+                      <span className="sr-only">This week: </span>
+                      {week}/{g.frequency_per_week}
+                    </p>
+                  </div>
+                  <div className="flex items-end justify-between gap-2">
+                    <DayDots goal={g} days={days} today={me.today} compact />
+                    {latest?.checkin_id && (
+                      <CheerButton
+                        key={latest.checkin_id}
+                        action={(latest.cheered_by_me ? uncheer : cheer).bind(null, latest.checkin_id)}
+                        cheered={latest.cheered_by_me}
+                        label={latest.day === me.today ? `Cheer ${m.full_name.split(" ")[0]}` : `Cheer ${m.full_name.split(" ")[0]}'s ${formatWeekday(latest.day)}`}
+                        names={cheerNames(latest, me.full_name)}
+                      />
+                    )}
+                  </div>
+                  {note && <p className="text-sm text-foreground/85 text-pretty">&ldquo;{note}&rdquo;</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
+  // Big family: everyone as a face. Newest check-in first, then people still to go, then people
+  // with no goals today, so the grid reads like a live feed of the day.
+  const faces = (): Face[] => {
+    const lastBeat = new Map<string, number>();
+    for (const b of pulse.beats) lastBeat.set(b.member_id, Math.max(lastBeat.get(b.member_id) ?? -1, b.minute));
+    const firstWord = (name: string) => name.trim().split(/\s+/)[0];
+    const shortName = (name: string) =>
+      others.filter((o) => firstWord(o.full_name) === firstWord(name)).length > 1
+        ? name.trim().split(/\s+/).slice(0, 2).join(" ")
+        : firstWord(name);
+    const rank = (id: string) => (lastBeat.has(id) ? 0 : progressOf(id).active > 0 ? 1 : 2);
+    return [...others]
+      .sort((a, b) => rank(a.id) - rank(b.id) || (lastBeat.get(b.id) ?? 0) - (lastBeat.get(a.id) ?? 0) || a.full_name.localeCompare(b.full_name))
+      .map((m) => {
+        const p = progressOf(m.id);
+        return {
+          id: m.id,
+          name: m.full_name,
+          short: shortName(m.full_name),
+          photo: m.avatar_url ?? null,
+          ring: p.active > 0 ? p.done / p.active : undefined,
+          done: p.allDone,
+          checkedIn: checkedIn.has(m.id) || lastBeat.has(m.id),
+          line: p.active === 0 ? "No goals today" : p.allDone ? "Done today" : `${p.done} of ${p.active} today`,
+          tile: tileFor(m),
+        };
+      });
+  };
 
   // For the Pulse: who has a goal running today, who has checked in, and whether everyone is done.
   const todayCells = cells.filter((c) => c.day === me.today && c.counts);
@@ -125,6 +261,8 @@ export default async function TodayPage({
       </PageHeader>
 
       {notice && <Alert ok={notice.ok}>{notice.text}</Alert>}
+
+      <InstallGuide />
 
       <Pulse
         beats={pulse.beats}
@@ -208,104 +346,40 @@ export default async function TodayPage({
         {stravaConfigured() && <StravaPanel memberId={me.id} hasGoals={myGoals.length > 0} />}
       </Card>
 
+      {others.length === 0 && (
+        <Card className="rise [animation-delay:160ms]">
+          <h2 className={titleClass}>Invite your family</h2>
+          <p className="mt-1 mb-4 text-sm text-muted text-pretty">
+            It&apos;s just you so far. Send the invite link and everyone&apos;s progress shows up here.
+          </p>
+          <Link href="/family" className={buttonClass}>
+            Get the invite link
+          </Link>
+        </Card>
+      )}
       {others.length > 0 && (
         <section aria-labelledby="family-heading" className="flex flex-col gap-3">
-          <h2 id="family-heading" className={titleClass}>
-            Family
-          </h2>
-          {/* One tile per person: their circle fills as they check in today, their week is the
-              row of dots, and the heart cheers their latest check-in. Pictures first, few words. */}
-          <ul className="rise grid gap-3 sm:grid-cols-2 [animation-delay:160ms]">
-            {others.map((m) => {
-              const goals = goalsOf(m.id);
-              const active = goals.filter((g) => dayOf(g, me.today)?.counts);
-              const done = active.filter((g) => dayOf(g, me.today)?.done).length;
-              const allDoneToday = active.length > 0 && done === active.length;
-              const firstName = m.full_name.split(" ")[0];
-              const theirWorkouts = workouts.filter((w) => w.member_id === m.id);
-              return (
-                <li key={m.id} className="rounded-[24px] border border-divider bg-surface p-3.5">
-                  {/* The name opens their page. The arrow previews today's workout (hover, tap,
-                      or keyboard focus) and opens the "Today's workout" card on their page. */}
-                  <div className="-m-1 flex items-center gap-1">
-                  <Link href={`/people/${m.id}`} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1">
-                    <Avatar
-                      id={m.id}
-                      name={m.full_name}
-                      size={48}
-                      ring={active.length > 0 ? done / active.length : 0}
-                      done={allDoneToday}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold group-hover:underline">{m.full_name}</span>
-                      <span className={`block text-sm tabular-nums ${allDoneToday ? "font-medium text-success-700" : "text-muted"}`}>
-                        {active.length === 0 ? "No goals yet" : allDoneToday ? "Done today" : `${done} of ${active.length} today`}
-                      </span>
-                    </span>
-                  </Link>
-                  <WorkoutPeek
-                    href={`/people/${m.id}#today`}
-                    label={
-                      theirWorkouts.length === 0
-                        ? `${firstName}'s workout today: none yet. Open their page.`
-                        : `${firstName}'s workout today: ${theirWorkouts.map(workoutSentence).join("; ")}. Open their page.`
-                    }
-                    hint={`Tap the arrow again to open ${firstName}'s page.`}
-                  >
-                    <span className="block text-white/80">{firstName}&rsquo;s workout today</span>
-                    {theirWorkouts.length === 0 ? (
-                      <span className="block font-semibold">No workout yet today</span>
-                    ) : (
-                      <span className="mt-1 block">
-                        <WorkoutTipLines workouts={theirWorkouts} />
-                      </span>
-                    )}
-                  </WorkoutPeek>
-                  </div>
-                  {goals.length > 0 && (
-                    <ul className="mt-3 flex flex-col gap-3 border-t border-divider pt-3">
-                      {goals.map((g) => {
-                        const latest = latestDone(g, days);
-                        const note = dayOf(g, me.today)?.note;
-                        const week = g.days.filter((d) => days.includes(d.day) && d.done).length;
-                        return (
-                          <li key={g.goal_id} className="flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="min-w-0 truncate text-sm font-medium" title={g.title}>
-                                {g.title}
-                              </p>
-                              <p
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                                  week >= g.frequency_per_week ? "bg-success-100 text-success-700" : "bg-accent-100 text-muted"
-                                }`}
-                                title={`${week} of ${g.frequency_per_week} this week`}
-                              >
-                                <span className="sr-only">This week: </span>
-                                {week}/{g.frequency_per_week}
-                              </p>
-                            </div>
-                            <div className="flex items-end justify-between gap-2">
-                              <DayDots goal={g} days={days} today={me.today} compact />
-                              {latest?.checkin_id && (
-                                <CheerButton
-                                  key={latest.checkin_id}
-                                  action={(latest.cheered_by_me ? uncheer : cheer).bind(null, latest.checkin_id)}
-                                  cheered={latest.cheered_by_me}
-                                  label={latest.day === me.today ? `Cheer ${m.full_name.split(" ")[0]}` : `Cheer ${m.full_name.split(" ")[0]}'s ${formatWeekday(latest.day)}`}
-                                  names={cheerNames(latest, me.full_name)}
-                                />
-                              )}
-                            </div>
-                            {note && <p className="text-sm text-foreground/85 text-pretty">&ldquo;{note}&rdquo;</p>}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="family-heading" className={titleClass}>
+              Family
+            </h2>
+            <Link href="/family" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-accent-700 press hover:bg-accent-100">
+              Invite
+            </Link>
+          </div>
+          {/* Small family: one full tile per person. Big family (FACE_GRID_AT or more others): a
+              grid of faces, with pinned people keeping their full tile on top. */}
+          {!bigFamily ? (
+            <ul className="rise grid gap-3 sm:grid-cols-2 [animation-delay:160ms]">
+              {others.map((m) => (
+                <li key={m.id}>{tileFor(m)}</li>
+              ))}
+            </ul>
+          ) : (
+            <div className="rise flex flex-col gap-3 [animation-delay:160ms]">
+              <FamilyFaces faces={faces()} pinned={pinned} />
+            </div>
+          )}
         </section>
       )}
       </div>

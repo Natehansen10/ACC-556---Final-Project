@@ -27,10 +27,11 @@ function useResetOnSuccess(state: ActionState) {
   return ref;
 }
 
-export function LoginForm({ action }: { action: FormAction }) {
+export function LoginForm({ action, code }: { action: FormAction; code?: string }) {
   const [state, formAction, pending] = useActionState(action, null);
   return (
     <form action={formAction} className="grid gap-4">
+      {code && <input type="hidden" name="code" value={code} />}
       <label className="grid gap-1.5 text-sm">
         <span className="font-medium">Email</span>
         <input type="email" name="email" required autoComplete="email" className={inputClass} />

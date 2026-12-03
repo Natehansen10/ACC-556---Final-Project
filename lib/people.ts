@@ -14,6 +14,12 @@ export type Person = {
   cheers_given: number;
   prizes: number;
   strava_connected: boolean;
+  avatar_url: string | null;
+  bio: string | null;
+  training_for: string | null;
+  favorite_workout: string | null;
+  fun_fact: string | null;
+  birthday_md: string | null;
 };
 
 // The header numbers, each a small subquery on the person's id.
@@ -22,6 +28,12 @@ export async function getPerson(familyId: string, personId: string): Promise<Per
   const [row] = await sql<Person[]>`
     SELECT p.id,
            p.full_name,
+           p.avatar_url,
+           p.bio,
+           p.training_for,
+           p.favorite_workout,
+           p.fun_fact,
+           p.birthday_md,
            (SELECT MIN(c.checkin_date)::text
             FROM public.checkins c JOIN public.goals g ON g.id = c.goal_id
             WHERE g.user_id = p.id) AS first_day,

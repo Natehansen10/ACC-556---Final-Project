@@ -40,7 +40,12 @@ function beatPath(x: number, height: number) {
   ].join(" ");
 }
 
-type Placed = PulseBeat & { x: number; height: number };
+// One spike on the line. Usually one check-in; in a big family, check-ins that land too close
+// together to tell apart share one spike, and its card lists them.
+type Placed = { beats: PulseBeat[]; x: number; height: number };
+
+// More beats than this and nearby ones are grouped (about one spike per 35 minutes of the day).
+const MAX_BEATS = 24;
 
 // What the workout was, for a beat's hover card. A Strava check-in: the activity's name, then
 // its sport, distance, moving time, and average heart rate. A hand check-in: the note, if any.
@@ -59,11 +64,21 @@ function beatWorkout(b: PulseBeat): { title: string | null; line: string } {
 }
 
 function placeBeats(beats: PulseBeat[]): Placed[] {
-  const out: Placed[] = [];
+  // Group first (only when crowded): a beat joins the group before it when it's within MIN_GAP
+  // of where that group started.
+  const groups: { beats: PulseBeat[]; x0: number }[] = [];
   for (const b of beats) {
+    const last = groups[groups.length - 1];
+    if (beats.length > MAX_BEATS && last && xOf(b.minute) - last.x0 < MIN_GAP) last.beats.push(b);
+    else groups.push({ beats: [b], x0: xOf(b.minute) });
+  }
+  const out: Placed[] = [];
+  for (const g of groups) {
     const before = out.length ? out[out.length - 1].x : -Infinity;
-    const x = Math.min(Math.max(xOf(b.minute), before + MIN_GAP, 16), W - 20);
-    out.push({ ...b, x, height: 52 + Math.round(seed(b.member_id) * 26) });
+    const x = Math.min(Math.max(g.x0, before + MIN_GAP, 16), W - 20);
+    // A group stands a little taller than any one person's beat.
+    const height = g.beats.length > 1 ? 80 : 52 + Math.round(seed(g.beats[0].member_id) * 26);
+    out.push({ beats: g.beats, x, height });
   }
   return out;
 }
@@ -156,7 +171,57 @@ export function Pulse({
         </span>
 
         {/* One focusable target per beat: hover, tap, or tab to see who it was. */}
-        {placed.map((b, i) => {
+        {placed.map((p, i) => {
+          const mine = p.beats.some((b) => b.member_id === meId);
+          const dot = (
+            <span
+              aria-hidden
+              className={`beat-in absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${p.beats.length > 1 ? "h-2.5 w-2.5" : "h-2 w-2"} ${
+                mine ? "bg-heart-ink" : "bg-heart"
+              }`}
+              style={{ top: `${((BASE - p.height) / 130) * 100}%`, animationDelay: `${Math.min(i * 60, 600) + 500}ms` }}
+            />
+          );
+          // The card is 15rem wide, so it opens inward from the outer 40% of the line.
+          const align = p.x < 400 ? "left" : p.x > 600 ? "right" : "center";
+          if (p.beats.length > 1) {
+            const first = p.beats[0];
+            const last = p.beats[p.beats.length - 1];
+            const span = first.at === last.at ? first.at : `${first.at} to ${last.at}`;
+            const spoken = `${p.beats.length} check-ins, ${span}: ${p.beats.map((b) => `${b.first_name}, ${b.title}`).join("; ")}`;
+            return (
+              <Tip
+                key={`group-${first.member_id}-${first.minute}-${i}`}
+                value={`${p.beats.length} check-ins`}
+                detail={span}
+                label={spoken}
+                card={
+                  <>
+                    <span className="block">
+                      <span className="font-semibold">{p.beats.length} check-ins</span>
+                      <span className="text-white/80"> · {span}</span>
+                    </span>
+                    <span className="mt-1.5 block border-t border-white/20 pt-1.5">
+                      {p.beats.slice(0, 5).map((b, j) => (
+                        <span key={j} className="block truncate">
+                          <span className="font-semibold">{b.member_id === meId ? "You" : b.first_name}</span>
+                          <span className="text-white/80"> · {b.title}, {b.at}</span>
+                        </span>
+                      ))}
+                      {p.beats.length > 5 && <span className="block text-white/80">and {p.beats.length - 5} more</span>}
+                    </span>
+                  </>
+                }
+                align={align}
+                className="!absolute inset-y-0 w-9 -translate-x-1/2"
+                style={{ left: pct(p.x) }}
+              >
+                <span className="sr-only">{spoken}</span>
+                {dot}
+              </Tip>
+            );
+          }
+          const b = p.beats[0];
           const who = b.member_id === meId ? "You" : b.first_name;
           const workout = beatWorkout(b);
           const spoken = `${b.first_name}: ${b.title}, ${b.at}. ${workout.title ? `${workout.title}, ` : ""}${workout.line}`;
@@ -178,19 +243,12 @@ export function Pulse({
                 </span>
               </>
             }
-            // The card is 15rem wide, so it opens inward from the outer 40% of the line.
-            align={b.x < 400 ? "left" : b.x > 600 ? "right" : "center"}
+            align={align}
             className="!absolute inset-y-0 w-9 -translate-x-1/2"
-            style={{ left: pct(b.x) }}
+            style={{ left: pct(p.x) }}
           >
             <span className="sr-only">{spoken}</span>
-            <span
-              aria-hidden
-              className={`beat-in absolute left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-                b.member_id === meId ? "bg-heart-ink" : "bg-heart"
-              }`}
-              style={{ top: `${((BASE - b.height) / 130) * 100}%`, animationDelay: `${Math.min(i * 60, 600) + 500}ms` }}
-            />
+            {dot}
           </Tip>
           );
         })}

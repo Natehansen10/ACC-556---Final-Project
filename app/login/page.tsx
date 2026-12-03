@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { signIn } from "@/app/actions";
+import { signIn, signUp } from "@/app/actions";
+import { SignUpForm } from "@/components/account-forms";
 import { LoginForm } from "@/components/forms";
 import { HeartLine, Words } from "@/components/splash";
 import { Card, CheckIcon, titleClass } from "@/components/ui";
+import { cleanInviteCode, familyForCode } from "@/lib/family";
 
 // The front door: proxy.ts sends every signed-out visitor here.
 // Phones: short intro, then the form (above the fold), then the example board.
@@ -14,7 +16,25 @@ const HEADLINE = "Health, done together";
 const HEART_AT = 450; // ms: when the heartbeat line starts drawing, after the headline
 const after = (ms: number) => ({ animationDelay: `calc(var(--launch) + ${ms}ms)` });
 
-export default function LoginPage() {
+// ?mode=signup shows "Create an account" instead of "Sign in". ?code=ABCD2345 (from an invite
+// link, /join/<code>) names the family at the top of the card and is carried through sign-in or
+// sign-up, so the person lands on setup with the family already filled in.
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string; code?: string }>;
+}) {
+  const params = await searchParams;
+  const signingUp = params.mode === "signup";
+  const code = cleanInviteCode(params.code ?? "") ?? undefined;
+  const invitedTo = code ? await familyForCode(code).catch(() => null) : null;
+  const q = (mode?: string) => {
+    const p = new URLSearchParams();
+    if (mode) p.set("mode", mode);
+    if (invitedTo && code) p.set("code", code);
+    const s = p.toString();
+    return s ? `/login?${s}` : "/login";
+  };
   return (
     <div className="mx-auto grid max-w-4xl gap-5 sm:py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto] lg:min-h-[calc(100dvh-12rem)] lg:content-center lg:gap-x-14 lg:gap-y-8 lg:py-6">
       <div className="lg:col-start-1 lg:row-start-1">
@@ -50,16 +70,46 @@ export default function LoginPage() {
       <div style={after(260)} className="rise relative isolate lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
         <Crown />
         <Card>
-          <h2 className={titleClass}>Sign in</h2>
-          <p className="mt-1 mb-4 text-sm text-muted text-pretty">
-            Use the email and password from your family account.
-          </p>
-          <LoginForm action={signIn} />
-          <p className="mt-4 text-center text-sm">
-            <Link href="/forgot" className="font-medium text-muted underline-offset-4 hover:text-foreground hover:underline">
-              Forgot your password?
-            </Link>
-          </p>
+          {invitedTo && (
+            <p className="mb-4 rounded-xl bg-success-100 px-3 py-2.5 text-sm text-success-700 text-pretty">
+              You&apos;re invited to <span className="font-semibold">{invitedTo.name}</span>.{" "}
+              {signingUp ? "Create an account to join." : "Sign in or create an account to join."}
+            </p>
+          )}
+          {signingUp ? (
+            <div key="signup" className="rise">
+              <h2 className={titleClass}>Create an account</h2>
+              <p className="mt-1 mb-4 text-sm text-muted text-pretty">
+                Then start a family, or join one with an invite.
+              </p>
+              <SignUpForm action={signUp} code={invitedTo ? code : undefined} />
+              <p className="mt-4 text-center text-sm text-muted">
+                Already have an account?{" "}
+                <Link href={q()} className="font-medium text-foreground underline underline-offset-4">
+                  Sign in
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <div key="signin" className="rise">
+              <h2 className={titleClass}>Sign in</h2>
+              <p className="mt-1 mb-4 text-sm text-muted text-pretty">
+                Use the email and password from your family account.
+              </p>
+              <LoginForm action={signIn} code={invitedTo ? code : undefined} />
+              <p className="mt-4 flex flex-col items-center gap-1 text-center text-sm text-muted">
+                <span>
+                  New here?{" "}
+                  <Link href={q("signup")} className="font-medium text-foreground underline underline-offset-4">
+                    Create an account
+                  </Link>
+                </span>
+                <Link href="/forgot" className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:text-foreground hover:underline">
+                  Forgot your password?
+                </Link>
+              </p>
+            </div>
+          )}
         </Card>
       </div>
 

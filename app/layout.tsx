@@ -71,9 +71,14 @@ async function Header() {
                 <Link
                   href={`/people/${me.id}`}
                   aria-label="Your page"
-                  className="press flex h-9 w-9 items-center justify-center rounded-full bg-success-100 text-sm font-semibold text-success-700 hover:bg-success-500/25"
+                  className="press flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-success-100 text-sm font-semibold text-success-700 hover:bg-success-500/25"
                 >
-                  {me.full_name[0]}
+                  {me.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={me.avatar_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    me.full_name[0]
+                  )}
                 </Link>
                 <button
                   type="submit"
