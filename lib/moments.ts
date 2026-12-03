@@ -1,48 +1,49 @@
 import "server-only";
 import { connection } from "next/server";
 import { sql } from "./db";
+import {
+  DAY_REPS,
+  DISTANCE_SLACK,
+  LIFETIME_MILES,
+  LIFETIME_REPS,
+  PACE,
+  SINGLES,
+  SPORT_LIFETIME,
+  STREAKS,
+  clock,
+} from "./medallion-face";
 
-// Races and big days, milestones, and earned celebrations (sql/22).
+// Races and big days, milestones, medallions, and earned celebrations (sql/22, sql/24).
 //
-// How a milestone gets earned: every time someone opens Today, earnMilestones() reads the family's
-// totals (lifetime miles, longest run, reps, streaks, race results, personal milestones), compares
-// them with the lines below, and inserts any newly crossed ones. Nothing runs in the background.
-// The celebration then plays for that person the next time they open Today (seen_at IS NULL).
+// How a medallion gets earned: every time someone opens Today, earnMilestones() reads the family's
+// Strava activities, logged sets, check-in streaks, best efforts, and race results, compares them
+// with the ladders in lib/medallion-face.ts, and inserts any newly crossed ones. Nothing to enter by
+// hand. Each one remembers the day it was really earned (earned_on), found from history.
+//
+// New or old?
+//   new       crossed in the last 14 days, after this person's first check: the full-screen
+//             celebration (or a toast) plays once, next time they open Today.
+//   history   found in older activity (a first check, a newly connected Strava, a best effort read
+//             from a run two years ago): backfill = true. These never interrupt. Today shows one
+//             quiet "From your history" card listing them, once.
 
 // The distance sports, the same rule as Volume and the Journey: runs, rides, walks, and hikes.
 const DISTANCE = `(a.sport_type LIKE '%Run' OR a.sport_type LIKE '%Ride' OR a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike')`;
 const M_PER_MI = 1609.344;
+const FT_PER_M = 3.28084;
+const HISTORY_DAYS = 14;
 const n = (x: number) => Math.round(x).toLocaleString("en-US");
 
-// ------------------------------------------------------------
-// The built-in lines
-// ------------------------------------------------------------
-// tier: small = a toast; big = the full-screen moment. Too many big ones make them cheap.
-type Line = { at: number; tier: "small" | "big" };
-const LIFETIME_MILES: Line[] = [
-  { at: 100, tier: "small" },
-  { at: 250, tier: "small" },
-  { at: 500, tier: "big" },
-  { at: 1000, tier: "big" },
-  { at: 2500, tier: "big" },
-  { at: 5000, tier: "big" },
-  { at: 10000, tier: "big" },
-];
-const LONGEST_RUN: { at: number; label: string; detail: string }[] = [
-  { at: 10, label: "First 10-mile run", detail: "Double digits." },
-  { at: 13.1, label: "Half marathon distance", detail: "13.1 miles in one go." },
-  { at: 26.2, label: "Marathon distance", detail: "26.2 miles. Legend." },
-];
-const REPS: Line[] = [
-  { at: 1000, tier: "small" },
-  { at: 10000, tier: "big" },
-  { at: 100000, tier: "big" },
-];
-const STREAK: Line[] = [
-  { at: 7, tier: "small" },
-  { at: 30, tier: "big" },
-  { at: 100, tier: "big" },
-];
+// Which Strava sport types belong to each medallion sport. Walks and hikes are separate for
+// single-activity medallions (a hike is about climbing) and together for lifetime walking miles.
+const SPORT_SQL = `CASE
+  WHEN a.sport_type LIKE '%Run'  THEN 'run'
+  WHEN a.sport_type LIKE '%Ride' THEN 'ride'
+  WHEN a.sport_type LIKE '%Swim' THEN 'swim'
+  WHEN a.sport_type = 'Hike'     THEN 'hike'
+  WHEN a.sport_type LIKE '%Walk' THEN 'walk'
+END`;
+const NOUN: Record<string, string> = { run: "run", walk: "walk", ride: "ride", swim: "swim", hike: "hike" };
 
 // A fun line for a mileage number, using places the family knows.
 function milesLine(mi: number): string {
@@ -52,38 +53,131 @@ function milesLine(mi: number): string {
   return `That's Provo to Salt Lake, ${Math.floor(mi / 45)} times.`;
 }
 
-type Earned = { user_id: string; code: string; label: string; detail: string | null; tier: "small" | "big"; value: number };
+// "2026-10-12" -> "Oct 12"
+function dayLabel(d: string): string {
+  const [y, m, day] = d.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+type Earned = {
+  user_id: string;
+  code: string;
+  label: string;
+  detail: string | null;
+  tier: "small" | "big";
+  value: number;
+  earned_on: string | null; // NULL = today
+};
 
 // ------------------------------------------------------------
 // Earning: check everyone in the family, insert what's new
 // ------------------------------------------------------------
 export async function earnMilestones(familyId: string): Promise<void> {
-  const [people, miles, reps, streaks, races, personal, inits] = await Promise.all([
+  // Every single-activity line as one small table, so one query finds the first activity that
+  // reached each one. Hikes compare feet climbed; everything else compares distance.
+  const singleLines = Object.entries(SINGLES).flatMap(([sport, lines]) =>
+    lines.map((l) => ({ sport, key: l.key, need: sport === "hike" ? l.m : l.m * DISTANCE_SLACK })),
+  );
+  const lifeLines = [
+    ...LIFETIME_MILES.map((r) => ({ grp: "all", at: r.at })),
+    ...Object.entries(SPORT_LIFETIME).flatMap(([grp, rungs]) => rungs.map((r) => ({ grp, at: r.at }))),
+  ];
+  const paceLines = Object.entries(PACE).flatMap(([dist, rungs]) =>
+    rungs.map((r) => ({ dist, effort: dist === "mile" ? "1 mile" : "5k", metal: r.metal, under: r.at })),
+  );
+
+  const [people, singles, firsts, lifetime, reps, dayReps, streaks, pace, races, personal, inits] = await Promise.all([
     sql<{ id: string }[]>`SELECT id FROM public.profiles WHERE family_id = ${familyId}`,
-    sql<{ user_id: string; miles: number; longest_run: number }[]>`
-      SELECT a.profile_id AS user_id,
-             (COALESCE(SUM(a.distance_m) FILTER (WHERE ${sql.unsafe(DISTANCE)}), 0) / ${M_PER_MI})::float8 AS miles,
-             (COALESCE(MAX(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Run'), 0) / ${M_PER_MI})::float8 AS longest_run
+    // The first day each person reached each single-activity line.
+    sql<{ user_id: string; sport: string; key: string; day: string }[]>`
+      SELECT a.profile_id AS user_id, t.sport, t.key, MIN(a.activity_date)::text AS day
       FROM public.strava_activities a
       JOIN public.profiles p ON p.id = a.profile_id
+      JOIN json_to_recordset(${sql.json(singleLines)}::json) AS t(sport text, key text, need float8)
+        ON t.sport = ${sql.unsafe(SPORT_SQL)}
+       AND (CASE WHEN t.sport = 'hike' THEN COALESCE(a.elevation_gain_m, 0) * ${FT_PER_M}
+                 ELSE a.distance_m END) >= t.need
       WHERE p.family_id = ${familyId}
-      GROUP BY a.profile_id
+      GROUP BY 1, 2, 3
     `,
-    // Lifetime reps per unit ("pushups"), across all of a person's count goals with that unit.
-    sql<{ user_id: string; unit: string; total: number }[]>`
-      SELECT g.user_id, lower(COALESCE(NULLIF(g.unit, ''), 'reps')) AS unit, SUM(s.amount)::float8 AS total
-      FROM public.goal_sets s
-      JOIN public.goals g    ON g.id = s.goal_id
-      JOIN public.profiles p ON p.id = g.user_id
-      WHERE p.family_id = ${familyId}
-      GROUP BY g.user_id, 2
+    // Each person's first activity in each sport.
+    sql<{ user_id: string; sport: string; day: string }[]>`
+      SELECT a.profile_id AS user_id, ${sql.unsafe(SPORT_SQL)} AS sport, MIN(a.activity_date)::text AS day
+      FROM public.strava_activities a
+      JOIN public.profiles p ON p.id = a.profile_id
+      WHERE p.family_id = ${familyId} AND ${sql.unsafe(SPORT_SQL)} IS NOT NULL
+      GROUP BY 1, 2
     `,
-    // Longest streak ever on any one goal: days in a row with a check-in. Gaps and islands:
-    // checkin_date minus its row number is the same for every day of one unbroken run.
-    sql<{ user_id: string; best: number }[]>`
-      SELECT user_id, MAX(len)::int AS best
-      FROM (
-          SELECT g.user_id, COUNT(*) AS len
+    // Lifetime miles (all distance sports, and runs, walks + hikes, rides on their own): a running
+    // total by day, and the first day it reached each line.
+    sql<{ user_id: string; grp: string; at: number; day: string | null; total: number }[]>`
+      WITH daily AS (
+          SELECT a.profile_id, g.grp, a.activity_date, SUM(a.distance_m) AS m
+          FROM public.strava_activities a
+          JOIN public.profiles p ON p.id = a.profile_id
+          CROSS JOIN LATERAL (VALUES
+              ('all',  ${sql.unsafe(DISTANCE)}),
+              ('run',  a.sport_type LIKE '%Run'),
+              ('walk', a.sport_type LIKE '%Walk' OR a.sport_type = 'Hike'),
+              ('ride', a.sport_type LIKE '%Ride')
+          ) AS g(grp, ok)
+          WHERE p.family_id = ${familyId} AND g.ok
+          GROUP BY 1, 2, 3
+      ), running AS (
+          SELECT profile_id, grp, activity_date,
+                 SUM(m) OVER (PARTITION BY profile_id, grp ORDER BY activity_date) / ${M_PER_MI} AS mi,
+                 SUM(m) OVER (PARTITION BY profile_id, grp) / ${M_PER_MI} AS total
+          FROM daily
+      )
+      SELECT r.profile_id AS user_id, r.grp, t.at::float8 AS at,
+             MIN(r.activity_date)::text AS day, MAX(r.total)::float8 AS total
+      FROM running r
+      JOIN json_to_recordset(${sql.json(lifeLines)}::json) AS t(grp text, at float8)
+        ON t.grp = r.grp AND r.mi >= t.at
+      GROUP BY 1, 2, 3
+    `,
+    // Lifetime reps per unit ("pushups"), across all of a person's count goals with that unit,
+    // with the day the running total passed each line.
+    sql<{ user_id: string; unit: string; at: number; day: string; total: number }[]>`
+      WITH daily AS (
+          SELECT g.user_id, lower(COALESCE(NULLIF(g.unit, ''), 'reps')) AS unit, s.set_date, SUM(s.amount) AS amt
+          FROM public.goal_sets s
+          JOIN public.goals g    ON g.id = s.goal_id
+          JOIN public.profiles p ON p.id = g.user_id
+          WHERE p.family_id = ${familyId}
+          GROUP BY 1, 2, 3
+      ), running AS (
+          SELECT user_id, unit, set_date,
+                 SUM(amt) OVER (PARTITION BY user_id, unit ORDER BY set_date) AS cum,
+                 SUM(amt) OVER (PARTITION BY user_id, unit) AS total
+          FROM daily
+      )
+      SELECT r.user_id, r.unit, t.at::float8 AS at, MIN(r.set_date)::text AS day, MAX(r.total)::float8 AS total
+      FROM running r
+      JOIN unnest(${LIFETIME_REPS.map((x) => x.at)}::int[]) AS t(at) ON r.cum >= t.at
+      GROUP BY 1, 2, 3
+    `,
+    // Most reps in one day: the first day each line was reached.
+    sql<{ user_id: string; unit: string; at: number; day: string }[]>`
+      WITH daily AS (
+          SELECT g.user_id, lower(COALESCE(NULLIF(g.unit, ''), 'reps')) AS unit, s.set_date, SUM(s.amount) AS amt
+          FROM public.goal_sets s
+          JOIN public.goals g    ON g.id = s.goal_id
+          JOIN public.profiles p ON p.id = g.user_id
+          WHERE p.family_id = ${familyId}
+          GROUP BY 1, 2, 3
+      )
+      SELECT d.user_id, d.unit, t.at::float8 AS at, MIN(d.set_date)::text AS day
+      FROM daily d
+      JOIN unnest(${DAY_REPS}::int[]) AS t(at) ON d.amt >= t.at
+      GROUP BY 1, 2, 3
+    `,
+    // Streaks: days in a row with a check-in on any one goal. Gaps and islands: checkin_date minus
+    // its row number is the same for every day of one unbroken run. A streak of N was reached on
+    // its first day + N - 1.
+    sql<{ user_id: string; at: number; day: string }[]>`
+      WITH islands AS (
+          SELECT g.user_id, MIN(x.checkin_date) AS first_day, COUNT(*) AS len
           FROM (SELECT c.goal_id, c.checkin_date,
                        c.checkin_date - (ROW_NUMBER() OVER (PARTITION BY c.goal_id ORDER BY c.checkin_date))::int AS island
                 FROM public.checkins c) x
@@ -91,11 +185,26 @@ export async function earnMilestones(familyId: string): Promise<void> {
           JOIN public.profiles p ON p.id = g.user_id
           WHERE p.family_id = ${familyId}
           GROUP BY g.user_id, x.goal_id, x.island
-      ) runs
-      GROUP BY user_id
+      )
+      SELECT i.user_id, t.at::float8 AS at, MIN(i.first_day + t.at - 1)::text AS day
+      FROM islands i
+      JOIN unnest(${STREAKS.map((x) => x.at)}::int[]) AS t(at) ON i.len >= t.at
+      GROUP BY 1, 2
     `,
-    sql<{ user_id: string; event_id: string; title: string; result_seconds: number }[]>`
-      SELECT ep.user_id, e.id AS event_id, e.title, ep.result_seconds
+    // Fastest mile and 5K (Strava best efforts, sql/24): the first run under each line, and its time.
+    sql<{ user_id: string; dist: string; metal: string; day: string; secs: number }[]>`
+      SELECT DISTINCT ON (a.profile_id, t.dist, t.metal)
+             a.profile_id AS user_id, t.dist, t.metal, a.activity_date::text AS day, e.elapsed_s::float8 AS secs
+      FROM public.strava_best_efforts e
+      JOIN public.strava_activities a ON a.id = e.activity_id
+      JOIN public.profiles p ON p.id = a.profile_id
+      JOIN json_to_recordset(${sql.json(paceLines)}::json) AS t(dist text, effort text, metal text, under int)
+        ON e.name = t.effort AND e.elapsed_s < t.under
+      WHERE p.family_id = ${familyId}
+      ORDER BY a.profile_id, t.dist, t.metal, a.activity_date, e.elapsed_s
+    `,
+    sql<{ user_id: string; event_id: string; title: string; result_seconds: number; day: string }[]>`
+      SELECT ep.user_id, e.id AS event_id, e.title, ep.result_seconds, e.event_date::text AS day
       FROM public.event_people ep
       JOIN public.events e ON e.id = ep.event_id
       WHERE e.family_id = ${familyId} AND ep.result_seconds IS NOT NULL
@@ -104,62 +213,134 @@ export async function earnMilestones(familyId: string): Promise<void> {
     sql<{ user_id: string }[]>`
       SELECT em.user_id FROM public.earned_milestones em
       JOIN public.profiles p ON p.id = em.user_id
-      WHERE p.family_id = ${familyId} AND em.code = '_init'
+      WHERE p.family_id = ${familyId} AND em.code = '_init:medals'
     `,
   ]);
 
   const met: Earned[] = [];
-  for (const m of miles) {
-    for (const l of LIFETIME_MILES) {
-      if (m.miles >= l.at) {
-        met.push({ user_id: m.user_id, code: `miles:${l.at}`, label: `${n(l.at)} miles`, detail: milesLine(l.at), tier: l.tier, value: m.miles });
-      }
-    }
-    for (const l of LONGEST_RUN) {
-      if (m.longest_run >= l.at) {
-        met.push({ user_id: m.user_id, code: `run:${l.at}`, label: l.label, detail: l.detail, tier: "big", value: m.longest_run });
-      }
-    }
+  for (const s of singles) {
+    const line = SINGLES[s.sport as keyof typeof SINGLES]?.find((l) => l.key === s.key);
+    if (!line) continue;
+    met.push({
+      user_id: s.user_id,
+      code: `${s.sport}:${s.key}`,
+      label: line.label,
+      detail: `From your ${NOUN[s.sport]} on ${dayLabel(s.day)}.`,
+      tier: line.celebrate,
+      value: line.m,
+      earned_on: s.day,
+    });
+  }
+  for (const f of firsts) {
+    met.push({
+      user_id: f.user_id,
+      code: `first:${f.sport}`,
+      label: `First ${NOUN[f.sport]}`,
+      detail: `Your first ${NOUN[f.sport]} on the app, ${dayLabel(f.day)}.`,
+      tier: "small",
+      value: 1,
+      earned_on: f.day,
+    });
+  }
+  for (const l of lifetime) {
+    if (!l.day) continue;
+    const metal = (l.grp === "all" ? LIFETIME_MILES : SPORT_LIFETIME[l.grp as keyof typeof SPORT_LIFETIME]).find((r) => r.at === l.at)?.metal;
+    const what = l.grp === "all" ? "miles" : l.grp === "walk" ? "walking miles" : `${NOUN[l.grp]} miles`;
+    met.push({
+      user_id: l.user_id,
+      code: l.grp === "all" ? `miles:${l.at}` : `life:${l.grp}:${l.at}`,
+      label: `${n(l.at)} ${what}`,
+      detail: milesLine(l.at),
+      tier: metal === "bronze" ? "small" : "big",
+      value: l.total,
+      earned_on: l.day,
+    });
   }
   for (const r of reps) {
-    for (const l of REPS) {
-      if (r.total >= l.at) {
-        met.push({ user_id: r.user_id, code: `reps:${r.unit}:${l.at}`, label: `${n(l.at)} ${r.unit}`, detail: "Every single one counted.", tier: l.tier, value: r.total });
-      }
-    }
+    met.push({
+      user_id: r.user_id,
+      code: `reps:${r.unit}:${r.at}`,
+      label: `${n(r.at)} ${r.unit}`,
+      detail: "Every single one counted.",
+      tier: r.at >= 10000 ? "big" : "small",
+      value: r.total,
+      earned_on: r.day,
+    });
+  }
+  for (const d of dayReps) {
+    met.push({
+      user_id: d.user_id,
+      code: `day:${d.unit}:${d.at}`,
+      label: `${n(d.at)} ${d.unit} in a day`,
+      detail: `${n(d.at)} ${d.unit} on ${dayLabel(d.day)}.`,
+      tier: d.at >= 200 ? "big" : "small",
+      value: d.at,
+      earned_on: d.day,
+    });
   }
   for (const s of streaks) {
-    for (const l of STREAK) {
-      if (s.best >= l.at) {
-        met.push({ user_id: s.user_id, code: `streak:${l.at}`, label: `${l.at} days in a row`, detail: l.at >= 30 ? "A habit now." : "A full week, no gaps.", tier: l.tier, value: s.best });
-      }
-    }
+    met.push({
+      user_id: s.user_id,
+      code: `streak:${s.at}`,
+      label: `${s.at} days in a row`,
+      detail: s.at >= 30 ? "A habit now." : "A full week, no gaps.",
+      tier: s.at >= 30 ? "big" : "small",
+      value: s.at,
+      earned_on: s.day,
+    });
+  }
+  for (const p of pace) {
+    const rung = PACE[p.dist as keyof typeof PACE].find((r) => r.metal === p.metal)!;
+    const name = p.dist === "mile" ? "mile" : "5K";
+    met.push({
+      user_id: p.user_id,
+      code: `pace:${p.dist}:${p.metal}`,
+      label: `${name === "mile" ? "Mile" : "5K"} under ${clock(rung.at)}`,
+      detail: `A ${clock(p.secs)} ${name} inside your run on ${dayLabel(p.day)}.`,
+      tier: p.metal === "bronze" ? "small" : "big",
+      value: p.secs,
+      earned_on: p.day,
+    });
   }
   for (const r of races) {
-    met.push({ user_id: r.user_id, code: `race:${r.event_id}`, label: `Finished ${r.title}`, detail: `Time: ${formatSeconds(r.result_seconds)}`, tier: "big", value: r.result_seconds });
+    met.push({
+      user_id: r.user_id,
+      code: `race:${r.event_id}`,
+      label: `Finished ${r.title}`,
+      detail: `Time: ${formatSeconds(r.result_seconds)}`,
+      tier: "big",
+      value: r.result_seconds,
+      earned_on: r.day,
+    });
   }
   for (const p of personal) {
     if (p.progress >= Number(p.target)) {
-      met.push({ user_id: p.user_id, code: `pm:${p.id}`, label: p.title, detail: `${n(Number(p.target))} ${p.metric === "miles" ? "miles" : p.unit}. Done.`, tier: "big", value: p.progress });
+      met.push({ user_id: p.user_id, code: `pm:${p.id}`, label: p.title, detail: `${n(Number(p.target))} ${p.metric === "miles" ? "miles" : p.unit}. Done.`, tier: "big", value: p.progress, earned_on: null });
     }
   }
 
-  // The first check for a person marks everything they had ALREADY earned as backfill and seen,
-  // so day one doesn't fire a dozen celebrations. '_init' remembers that it happened.
+  // A person's first check with medallions marks everything found as history, so day one shows
+  // one quiet card instead of a dozen celebrations. '_init:medals' remembers that it happened.
+  // After that, anything earned on an activity more than 14 days old is history too (a newly
+  // connected Strava, a best effort read from an old run).
   const initialized = new Set(inits.map((r) => r.user_id));
   const fresh = people.filter((p) => !initialized.has(p.id)).map((p) => p.id);
   const rows = [
     ...met.map((m) => ({ ...m, backfill: !initialized.has(m.user_id) })),
-    ...fresh.map((id) => ({ user_id: id, code: "_init", label: "init", detail: null, tier: "small" as const, value: 0, backfill: true })),
+    ...fresh.map((id) => ({ user_id: id, code: "_init:medals", label: "init", detail: null, tier: "small" as const, value: 0, earned_on: null, backfill: true })),
   ];
   if (rows.length === 0) return;
+  // Already earned (sql/22 rows included): keep the row, and fill in its real date if missing.
   await sql`
-    INSERT INTO public.earned_milestones (user_id, code, label, detail, tier, value, backfill, seen_at)
-    SELECT x.user_id, x.code, x.label, x.detail, x.tier, x.value, x.backfill,
-           CASE WHEN x.backfill THEN now() END
+    INSERT INTO public.earned_milestones AS em (user_id, code, label, detail, tier, value, earned_on, backfill, seen_at)
+    SELECT x.user_id, x.code, x.label, x.detail, x.tier, x.value, x.earned_on,
+           x.backfill OR COALESCE(x.earned_on < CURRENT_DATE - ${HISTORY_DAYS}::int, false),
+           CASE WHEN x.code = '_init:medals' THEN now() END
     FROM json_to_recordset(${sql.json(rows)}::json)
-         AS x(user_id uuid, code text, label text, detail text, tier text, value numeric, backfill boolean)
-    ON CONFLICT (user_id, code) DO NOTHING
+         AS x(user_id uuid, code text, label text, detail text, tier text, value numeric, earned_on date, backfill boolean)
+    ON CONFLICT (user_id, code) DO UPDATE
+      SET earned_on = COALESCE(em.earned_on, EXCLUDED.earned_on)
+      WHERE em.earned_on IS NULL AND EXCLUDED.earned_on IS NOT NULL
   `;
 }
 
@@ -171,7 +352,7 @@ export function formatSeconds(s: number): string {
 }
 
 // ------------------------------------------------------------
-// Celebrations and the trophy case
+// Celebrations, the history card, and the trophy case
 // ------------------------------------------------------------
 export type EarnedMilestone = {
   user_id: string;
@@ -180,19 +361,36 @@ export type EarnedMilestone = {
   label: string;
   detail: string | null;
   tier: "small" | "big";
-  earned_at: string; // "Dec 2"
+  value: number | null;
+  earned_at: string; // "Dec 2": the day it was really earned
 };
 
-// Yours, not celebrated yet, biggest first.
+const EARNED_SELECT = (fmt: string) => sql`
+  SELECT em.user_id, split_part(p.full_name, ' ', 1) AS first_name, em.code, em.label, em.detail, em.tier,
+         em.value::float8 AS value,
+         to_char(COALESCE(em.earned_on, (em.earned_at AT TIME ZONE p.timezone)::date), ${fmt}) AS earned_at
+  FROM public.earned_milestones em
+  JOIN public.profiles p ON p.id = em.user_id
+`;
+
+// Yours, new, not celebrated yet, biggest first.
 export async function getMyUncelebrated(meId: string): Promise<EarnedMilestone[]> {
   await connection();
   return sql<EarnedMilestone[]>`
-    SELECT em.user_id, split_part(p.full_name, ' ', 1) AS first_name, em.code, em.label, em.detail, em.tier,
-           to_char(em.earned_at AT TIME ZONE p.timezone, 'Mon FMDD') AS earned_at
-    FROM public.earned_milestones em
-    JOIN public.profiles p ON p.id = em.user_id
-    WHERE em.user_id = ${meId} AND em.seen_at IS NULL AND em.code <> '_init'
+    ${EARNED_SELECT("Mon FMDD")}
+    WHERE em.user_id = ${meId} AND em.seen_at IS NULL AND NOT em.backfill AND em.code NOT LIKE '\\_init%'
     ORDER BY (em.tier = 'big') DESC, em.value DESC
+  `;
+}
+
+// Yours, found in your history and not shown yet: the "From your history" card on Today.
+export async function getMyHistoryMedals(meId: string): Promise<EarnedMilestone[]> {
+  await connection();
+  return sql<EarnedMilestone[]>`
+    ${EARNED_SELECT("Mon FMDD, YYYY")}
+    WHERE em.user_id = ${meId} AND em.seen_at IS NULL AND em.backfill AND em.code NOT LIKE '\\_init%'
+    ORDER BY COALESCE(em.earned_on, em.earned_at::date) DESC, (em.tier = 'big') DESC,
+             (em.code LIKE '%:gold') DESC, (em.code LIKE '%:silver') DESC, em.value DESC
   `;
 }
 
@@ -200,30 +398,68 @@ export async function getMyUncelebrated(meId: string): Promise<EarnedMilestone[]
 export async function getFamilyMoments(familyId: string, meId: string): Promise<EarnedMilestone[]> {
   await connection();
   return sql<EarnedMilestone[]>`
-    SELECT em.user_id, split_part(p.full_name, ' ', 1) AS first_name, em.code, em.label, em.detail, em.tier,
-           to_char(em.earned_at AT TIME ZONE p.timezone, 'Mon FMDD') AS earned_at
-    FROM public.earned_milestones em
-    JOIN public.profiles p ON p.id = em.user_id
+    ${EARNED_SELECT("Mon FMDD")}
     WHERE p.family_id = ${familyId}
       AND em.user_id <> ${meId}
       AND NOT em.backfill
-      AND em.code <> '_init'
+      AND em.code NOT LIKE '\\_init%'
       AND em.earned_at > now() - INTERVAL '3 days'
     ORDER BY em.earned_at DESC
     LIMIT 5
   `;
 }
 
+// Everything a person has earned, newest first.
 export async function getTrophies(userId: string, familyId: string): Promise<EarnedMilestone[]> {
   await connection();
   return sql<EarnedMilestone[]>`
-    SELECT em.user_id, split_part(p.full_name, ' ', 1) AS first_name, em.code, em.label, em.detail, em.tier,
-           to_char(em.earned_at AT TIME ZONE p.timezone, 'Mon FMDD, YYYY') AS earned_at
-    FROM public.earned_milestones em
-    JOIN public.profiles p ON p.id = em.user_id
-    WHERE em.user_id = ${userId} AND p.family_id = ${familyId} AND em.code <> '_init'
-    ORDER BY (em.tier = 'big') DESC, em.earned_at DESC, em.value DESC
+    ${EARNED_SELECT("Mon FMDD, YYYY")}
+    WHERE em.user_id = ${userId} AND p.family_id = ${familyId} AND em.code NOT LIKE '\\_init%'
+    ORDER BY COALESCE(em.earned_on, em.earned_at::date) DESC, (em.tier = 'big') DESC, em.value DESC
   `;
+}
+
+// ------------------------------------------------------------
+// Next up: the next medallion on each ladder this person has started
+// ------------------------------------------------------------
+export type NextUp = { code: string; label: string; hint: string };
+
+export async function getNextUp(userId: string, earnedCodes: Set<string>): Promise<NextUp[]> {
+  await connection();
+  const [row] = await sql<
+    { longest_run: number; longest_walk: number; longest_ride: number; most_climb_ft: number; all_mi: number }[]
+  >`
+    SELECT COALESCE(MAX(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Run'), 0)::float8  / ${M_PER_MI} AS longest_run,
+           COALESCE(MAX(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Walk'), 0)::float8 / ${M_PER_MI} AS longest_walk,
+           COALESCE(MAX(a.distance_m) FILTER (WHERE a.sport_type LIKE '%Ride'), 0)::float8 / ${M_PER_MI} AS longest_ride,
+           COALESCE(MAX(a.elevation_gain_m) FILTER (WHERE a.sport_type = 'Hike'), 0)::float8 * ${FT_PER_M} AS most_climb_ft,
+           COALESCE(SUM(a.distance_m) FILTER (WHERE ${sql.unsafe(DISTANCE)}), 0)::float8 / ${M_PER_MI} AS all_mi
+    FROM public.strava_activities a
+    WHERE a.profile_id = ${userId}
+  `;
+  if (!row) return [];
+  const out: NextUp[] = [];
+  const one = (x: number) => (x >= 10 ? Math.round(x).toString() : x.toFixed(1));
+  // Single-activity ladders: only for sports this person already does.
+  const ladders: [keyof typeof SINGLES, number, string][] = [
+    ["run", row.longest_run, "Longest run so far"],
+    ["ride", row.longest_ride, "Longest ride so far"],
+    ["walk", row.longest_walk, "Longest walk so far"],
+  ];
+  for (const [sport, best, words] of ladders) {
+    if (best <= 0) continue;
+    const next = SINGLES[sport].find((l) => !earnedCodes.has(`${sport}:${l.key}`));
+    if (next) out.push({ code: `${sport}:${next.key}`, label: next.label, hint: `${words}: ${one(best)} mi` });
+  }
+  if (row.most_climb_ft > 0) {
+    const next = SINGLES.hike.find((l) => !earnedCodes.has(`hike:${l.key}`));
+    if (next) out.push({ code: `hike:${next.key}`, label: next.label, hint: `Biggest climb: ${n(row.most_climb_ft)} ft` });
+  }
+  const nextMiles = LIFETIME_MILES.find((r) => !earnedCodes.has(`miles:${r.at}`));
+  if (nextMiles && row.all_mi > 0) {
+    out.push({ code: `miles:${nextMiles.at}`, label: `${n(nextMiles.at)} miles`, hint: `${n(row.all_mi)} of ${n(nextMiles.at)}` });
+  }
+  return out.slice(0, 4);
 }
 
 // ------------------------------------------------------------

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { createGoal, deleteGoal, endGoal, pauseGoal, renameGoal, resumeGoal, setGoalStrava } from "@/app/actions";
 import { createCountGoal, startChallenge } from "@/app/challenge-actions";
-import { addEvent, addPersonalMilestone } from "@/app/moment-actions";
+import { addEvent } from "@/app/moment-actions";
 import { ChallengeForm, CountGoalForm } from "@/components/challenge-forms";
-import { EventForm, MilestoneForm } from "@/components/moment-forms";
+import { EventForm } from "@/components/moment-forms";
 import { EventList, MilestoneList } from "@/components/moments";
 import { ActionButton, GoalForm, RenameGoalForm, StravaTypeForm } from "@/components/forms";
 import { Tip } from "@/components/charts";
@@ -39,8 +39,6 @@ export default async function GoalsPage() {
     getFamilyEvents(me.family_id, me.id, me.today),
     getPersonalMilestones(me.family_id, me.id),
   ]);
-  // Units of your counted goals ("pushups"), offered when you add a reps milestone.
-  const myUnits = [...new Set(goals.filter((g) => g.user_id === me.id && g.unit).map((g) => g.unit!.toLowerCase()))];
   // What each goal card draws: the days checked in this month, and the current streak.
   const monthDays = lastDays(
     `${me.month.slice(0, 8)}${new Date(Date.UTC(Number(me.month.slice(0, 4)), Number(me.month.slice(5, 7)), 0)).getUTCDate()}`,
@@ -176,25 +174,20 @@ export default async function GoalsPage() {
             </details>
           </div>
         </Card>
-        <Card>
-          <div id="milestones" className="scroll-mt-24">
-            <h2 className={`${titleClass} mb-1`}>Your milestones</h2>
-            <p className="mb-4 text-sm text-muted text-pretty">
-              A big number to work toward, like 1,000 miles this year. Cross it and the app celebrates. Built-in ones
-              (lifetime miles, streaks, reps) are earned automatically.
-            </p>
-            {milestones.length > 0 && <MilestoneList milestones={milestones} today={me.today} editable />}
-            <details className="mt-4 border-t border-divider pt-4" open={milestones.length === 0}>
-              <summary className={summaryClass}>
-                <ChevronIcon />
-                Add a milestone
-              </summary>
-              <div className="mt-3">
-                <MilestoneForm action={addPersonalMilestone} monthStart={me.month} units={myUnits} />
-              </div>
-            </details>
-          </div>
-        </Card>
+        {/* Medallions are earned automatically now (sql/24), so there's no form to add one. Goals set
+            before that still show here until they're done or deleted. */}
+        {milestones.length > 0 && (
+          <Card>
+            <div id="milestones" className="scroll-mt-24">
+              <h2 className={`${titleClass} mb-1`}>Your milestones</h2>
+              <p className="mb-4 text-sm text-muted text-pretty">
+                Medallions are earned automatically now, from your workouts, reps, and streaks. These are
+                milestones you set earlier.
+              </p>
+              <MilestoneList milestones={milestones} today={me.today} editable />
+            </div>
+          </Card>
+        )}
       </div>
 
       <p className="text-sm text-muted text-pretty">

@@ -165,6 +165,7 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
 
   let imported = 0;
   let checkedIn = 0;
+  let newIds: string[] = [];
   await sql.begin(async (tx) => {
     // An activity imported before keeps its row: ON CONFLICT only fills in the detail
     // columns (so activities saved before those columns existed get them on the next sync).
@@ -188,6 +189,7 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
       inserted = saved.filter((r) => r.is_new);
     }
     imported = inserted.length;
+    newIds = inserted.map((r) => r.id);
 
     if (inserted.length > 0) {
       const ids = inserted.map((r) => r.id);
@@ -221,7 +223,92 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
       UPDATE public.strava_connections SET last_synced_at = now() WHERE profile_id = ${me.id}
     `;
   });
+  // New runs: read their fastest mile and 5K for the speed medallions (sql/24). Never fails the sync.
+  if (newIds.length > 0) {
+    await fetchBestEfforts(me.id, token, { ids: newIds, limit: 5 }).catch((err) =>
+      console.error("Strava best efforts failed:", err),
+    );
+  }
   return { imported, checkedIn };
+}
+
+// ------------------------------------------------------------
+// Best efforts: the fastest mile and 5K inside a run (sql/24)
+// ------------------------------------------------------------
+// Only Strava's single-activity endpoint has them, one request per run. New runs are read as they
+// sync. Older runs are read a few per person each night (backfillBestEfforts), fastest pace first,
+// so the runs most likely to hold a best mile are read on night one.
+class RateLimited extends Error {}
+
+async function fetchBestEfforts(
+  memberId: string,
+  token: string,
+  { ids, limit }: { ids?: string[]; limit: number },
+): Promise<number> {
+  const runs = await sql<{ id: string }[]>`
+    SELECT a.id::text AS id
+    FROM public.strava_activities a
+    WHERE a.profile_id = ${memberId}
+      AND a.sport_type LIKE '%Run'
+      AND a.distance_m >= 1600
+      AND a.efforts_checked_at IS NULL
+      AND (${ids ?? null}::bigint[] IS NULL OR a.id = ANY(${ids ?? null}::bigint[]))
+    ORDER BY a.moving_time_s / NULLIF(a.distance_m, 0)
+    LIMIT ${limit}
+  `;
+  let read = 0;
+  for (const r of runs) {
+    const res = await fetch(`${STRAVA}/api/v3/activities/${r.id}?include_all_efforts=false`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (res.status === 429) throw new RateLimited("Strava request limit reached");
+    if (res.ok) {
+      const detail = (await res.json()) as { best_efforts?: { name: string; elapsed_time: number }[] };
+      const efforts = (detail.best_efforts ?? [])
+        .filter((e) => e.name && e.elapsed_time > 0)
+        .map((e) => ({ activity_id: r.id, name: e.name.slice(0, 40), elapsed_s: Math.round(e.elapsed_time) }));
+      if (efforts.length > 0) {
+        await sql`
+          INSERT INTO public.strava_best_efforts ${sql(efforts)}
+          ON CONFLICT (activity_id, name) DO UPDATE SET elapsed_s = EXCLUDED.elapsed_s
+        `;
+      }
+    } else if (res.status !== 404) {
+      // Anything else (a Strava outage, an expired token): try this run again another night.
+      throw new Error(`Strava activity request failed (${res.status})`);
+    }
+    // Read (or gone on Strava): don't ask again.
+    await sql`UPDATE public.strava_activities SET efforts_checked_at = now() WHERE id = ${r.id}`;
+    read++;
+  }
+  return read;
+}
+
+// The nightly part: a few older runs per connected person, stopping at Strava's request limit
+// (100 reads per 15 minutes for the whole app) or when the time budget runs out.
+export async function backfillBestEfforts(perPerson = 10, budgetMs = 30_000): Promise<number> {
+  const started = Date.now();
+  const people = await sql<{ id: string }[]>`
+    SELECT sc.profile_id AS id
+    FROM public.strava_connections sc
+    WHERE EXISTS (SELECT 1 FROM public.strava_activities a
+                  WHERE a.profile_id = sc.profile_id AND a.sport_type LIKE '%Run'
+                    AND a.distance_m >= 1600 AND a.efforts_checked_at IS NULL)
+  `;
+  let total = 0;
+  for (const p of people) {
+    if (Date.now() - started > budgetMs) break;
+    try {
+      const c = await getConnection(p.id);
+      if (!c) continue;
+      total += await fetchBestEfforts(p.id, await freshAccessToken(p.id, c), { limit: perPerson });
+    } catch (err) {
+      if (err instanceof RateLimited) break;
+      console.error("Best efforts backfill failed for one person:", err);
+    }
+  }
+  return total;
 }
 
 // Step 4: the past year, for the Volume page. Saves activities from the 12 months BEFORE this

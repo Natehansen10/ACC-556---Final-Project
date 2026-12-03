@@ -5,7 +5,7 @@ import { DEEP_DIVE_RANGES, StravaDeepDive, rangeStart } from "@/components/deep-
 import { Avatar, Card, ChevronIcon, HeartIcon, ProgressBar, titleClass } from "@/components/ui";
 import { TodayWorkout, WorkoutTipLines, workoutSentence } from "@/components/workout";
 import { requireMember } from "@/lib/auth";
-import { getPersonalMilestones, getTrophies as getMilestoneTrophies } from "@/lib/moments";
+import { getNextUp, getPersonalMilestones, getTrophies as getMilestoneTrophies } from "@/lib/moments";
 import { MilestoneList, TrophyCase } from "@/components/moments";
 import {
   formatDate,
@@ -82,6 +82,9 @@ export default async function PersonPage({
     getMilestoneTrophies(person.id, me.family_id),
     getPersonalMilestones(me.family_id, person.id),
   ]);
+
+  // Medallions not earned yet: the next one on each ladder this person has started (sql/24).
+  const nextUp = await getNextUp(person.id, new Set(earned.map((e) => e.code)));
 
   // A past day with no workout has nothing to show, so the card stays on today.
   const shownDay = workouts.some((w) => w.day === askedDay) ? askedDay : me.today;
@@ -290,7 +293,7 @@ export default async function PersonPage({
       </div>
 
       <Card className="rise [animation-delay:220ms]">
-        <TrophyCase trophies={earned} name={person.full_name} />
+        <TrophyCase trophies={earned} name={person.full_name} nextUp={nextUp} />
         {milestones.length > 0 && (
           <div className="mt-5 border-t border-divider pt-4">
             <h3 className="mb-3 text-sm font-semibold">Working toward</h3>
