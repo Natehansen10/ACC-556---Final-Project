@@ -5,6 +5,8 @@ import { DEEP_DIVE_RANGES, StravaDeepDive, rangeStart } from "@/components/deep-
 import { Avatar, Card, ChevronIcon, HeartIcon, ProgressBar, titleClass } from "@/components/ui";
 import { TodayWorkout, WorkoutTipLines, workoutSentence } from "@/components/workout";
 import { requireMember } from "@/lib/auth";
+import { getPersonalMilestones, getTrophies as getMilestoneTrophies } from "@/lib/moments";
+import { MilestoneList, TrophyCase } from "@/components/moments";
 import {
   formatDate,
   formatDay,
@@ -57,7 +59,7 @@ export default async function PersonPage({
   // (?day=2026-11-14, what a grid square links to). Anything else falls back to today.
   const askedDay = dayParam && gridList.includes(dayParam) ? dayParam : me.today;
 
-  const [workouts, streaks, records, trophies, fans, recent, goals, deepDive] = await Promise.all([
+  const [workouts, streaks, records, trophies, fans, recent, goals, deepDive, earned, milestones] = await Promise.all([
     // Every workout in the grid's window, newest first. The route line comes back for one day
     // only: the day the workout card is showing, which draws it on a map.
     getWorkouts(me.family_id, {
@@ -76,6 +78,9 @@ export default async function PersonPage({
     person.strava_connected
       ? getDeepDive(me.family_id, person.id, rangeStart(range, me.today))
       : Promise.resolve(null),
+    // Milestones (sql/22): everything they've earned, and the ones they're working toward.
+    getMilestoneTrophies(person.id, me.family_id),
+    getPersonalMilestones(me.family_id, person.id),
   ]);
 
   // A past day with no workout has nothing to show, so the card stays on today.
@@ -283,6 +288,16 @@ export default async function PersonPage({
           )}
         </Card>
       </div>
+
+      <Card className="rise [animation-delay:220ms]">
+        <TrophyCase trophies={earned} name={person.full_name} />
+        {milestones.length > 0 && (
+          <div className="mt-5 border-t border-divider pt-4">
+            <h3 className="mb-3 text-sm font-semibold">Working toward</h3>
+            <MilestoneList milestones={milestones} today={me.today} />
+          </div>
+        )}
+      </Card>
 
       <Card className="rise [animation-delay:240ms]">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">

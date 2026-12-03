@@ -144,14 +144,14 @@ export function ChallengeCard({ challenge: c, today }: { challenge: Challenge; t
 }
 
 // Up to five overlapping faces, then "+7".
-function Faces({ people }: { people: { id: string; full_name: string }[] }) {
+function Faces({ people }: { people: { id: string; full_name: string; avatar_url: string | null }[] }) {
   if (people.length === 0) return null;
   const shown = people.slice(0, 5);
   return (
     <span className="flex shrink-0 items-center" aria-hidden>
       {shown.map((p, i) => (
         <span key={p.id} className={`rounded-full outline-2 outline-surface ${i > 0 ? "-ml-2" : ""}`}>
-          <Avatar id={p.id} name={p.full_name} size={28} />
+          <Avatar id={p.id} name={p.full_name} photo={p.avatar_url} size={28} />
         </span>
       ))}
       {people.length > 5 && (
@@ -197,7 +197,7 @@ export function ChallengeStandings({
             return (
               <li key={r.id} className="flex items-center gap-3 py-2.5">
                 <span className="w-6 shrink-0 text-center font-display text-lg tabular-nums text-muted">{r.place}</span>
-                <Avatar id={r.id} name={r.full_name} size={32} />
+                <Avatar id={r.id} name={r.full_name} photo={r.avatar_url} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate ${r.id === meId ? "font-semibold" : "font-medium"}`}>{r.full_name}</span>
                   <span className="mt-1 block h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-accent-200" aria-hidden>

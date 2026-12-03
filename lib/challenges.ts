@@ -88,7 +88,7 @@ export type Challenge = {
   starts_on: string;
   ends_on: string;
   created_by_name: string | null;
-  people: { id: string; full_name: string }[]; // who joined, first to join first
+  people: { id: string; full_name: string; avatar_url: string | null }[]; // who joined, first to join first
   joined_by_me: boolean;
   my_goal_id: string | null;
   family_total: number; // everyone's reps so far
@@ -120,7 +120,7 @@ async function readChallenges(familyId: string, meId: string, when: ReturnType<t
            ch.starts_on::text,
            ch.ends_on::text,
            cp.full_name AS created_by_name,
-           COALESCE((SELECT json_agg(json_build_object('id', p.id, 'full_name', p.full_name) ORDER BY g.created_at)
+           COALESCE((SELECT json_agg(json_build_object('id', p.id, 'full_name', p.full_name, 'avatar_url', p.avatar_url) ORDER BY g.created_at)
                      FROM public.goals g JOIN public.profiles p ON p.id = g.user_id
                      WHERE g.challenge_id = ch.id), '[]') AS people,
            EXISTS (SELECT 1 FROM public.goals g WHERE g.challenge_id = ch.id AND g.user_id = ${meId}) AS joined_by_me,
@@ -143,6 +143,7 @@ async function readChallenges(familyId: string, meId: string, when: ReturnType<t
 export type ChallengeStanding = {
   id: string;
   full_name: string;
+  avatar_url: string | null;
   days_done: number;
   reps: number;
   place: number;
@@ -154,6 +155,7 @@ export async function getChallengeStandings(challengeId: string, familyId: strin
     sql<ChallengeStanding[]>`
       SELECT p.id,
              p.full_name,
+             p.avatar_url,
              (SELECT COUNT(*) FROM public.checkins c
                WHERE c.goal_id = g.id AND c.checkin_date BETWEEN ch.starts_on AND ch.ends_on)::int AS days_done,
              COALESCE((SELECT SUM(s.amount) FROM public.goal_sets s
