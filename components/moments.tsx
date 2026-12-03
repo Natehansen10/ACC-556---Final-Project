@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { deleteEvent, deletePersonalMilestone, joinEvent, leaveEvent, saveResult } from "@/app/moment-actions";
 import { formatDate, formatDay } from "@/lib/format";
-import { formatSeconds, projectedDate, type EarnedMilestone, type FamilyEvent, type PersonalMilestone } from "@/lib/moments";
+import { formatSeconds, projectedDate, type EarnedMilestone, type FamilyEvent, type NextUp, type PersonalMilestone } from "@/lib/moments";
+import { Medallion } from "./medallion";
 import { ActionButton } from "./forms";
 import { Avatar, CheckIcon, ProgressBar, titleClass } from "./ui";
 
@@ -28,7 +29,7 @@ export function FamilyMoments({ moments }: { moments: EarnedMilestone[] }) {
     <ul className="rise flex flex-col gap-1.5 rounded-[24px] border border-divider bg-surface px-4 py-3 [animation-delay:60ms]">
       {moments.map((m) => (
         <li key={`${m.user_id}:${m.code}`} className="flex items-center gap-2.5 text-sm">
-          <Medal />
+          <Medallion code={m.code} value={m.value} size={28} className="shrink-0" />
           <Link href={`/people/${m.user_id}#trophies`} className="min-w-0 flex-1 text-pretty hover:underline">
             <span className="font-semibold">{m.first_name}</span> {momentPhrase(m)}
           </Link>
@@ -39,25 +40,12 @@ export function FamilyMoments({ moments }: { moments: EarnedMilestone[] }) {
   );
 }
 
-// "hit 1,000 miles", "ran 13.1 miles in one go", "finished Turkey Trot 5K", "reached 10,000 pushups".
+// "hit 1,000 miles", "earned First 10K", "finished Turkey Trot 5K", "reached a goal: ...".
 function momentPhrase(m: EarnedMilestone): string {
   if (m.code.startsWith("race:")) return m.label.replace(/^Finished/, "finished");
-  if (m.code === "run:10") return "ran 10 miles in one go for the first time";
-  if (m.code === "run:13.1") return "ran a half marathon distance";
-  if (m.code === "run:26.2") return "ran a marathon distance";
   if (m.code.startsWith("pm:")) return `reached a milestone: ${m.label}`;
-  return `hit ${m.label}`;
-}
-
-function Medal({ size = 20 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden className="shrink-0">
-      <path d="M38 6h18l8 30H46z" fill="#9a6417" />
-      <path d="M82 6H64l-8 30h18z" fill="#b8893f" />
-      <circle cx="60" cy="72" r="42" fill="#e3b04b" />
-      <path d="M60 50l6.5 13.2 14.5 2.1-10.5 10.2 2.5 14.5L60 83.2l-13 6.8 2.5-14.5L39 65.3l14.5-2.1z" fill="#fffdf8" />
-    </svg>
-  );
+  if (/^(miles|life|reps|streak):/.test(m.code)) return `hit ${m.label}`;
+  return `earned ${m.label}`;
 }
 
 // Goals page: the family's races and big days. Upcoming first (soonest on top), then the last
@@ -189,7 +177,7 @@ export function MilestoneList({
               <p className="font-medium text-pretty break-words">{m.title}</p>
               {m.done && (
                 <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-success-700">
-                  <Medal size={16} /> Done
+                  <CheckIcon /> Done
                 </span>
               )}
             </div>
@@ -216,32 +204,64 @@ export function MilestoneList({
   );
 }
 
-// Person page: every milestone they've earned. Big ones get a medal, small ones a dot.
-export function TrophyCase({ trophies, name }: { trophies: EarnedMilestone[]; name: string }) {
+// Person page: every medallion they've earned, newest first, then the next few on the ladders
+// they've started. Long lists show the first 12 and fold the rest behind "Show all".
+const FIRST_SHOWN = 12;
+
+function MedalTile({ code, value, label, sub, locked = false }: { code: string; value: number | null; label: string; sub: string; locked?: boolean }) {
+  return (
+    <li className="flex flex-col items-center text-center">
+      <Medallion code={code} value={value} size={84} locked={locked} />
+      <span className={`mt-1.5 text-[13px] leading-4 font-semibold text-pretty ${locked ? "text-muted" : ""}`}>{label}</span>
+      <span className="mt-0.5 text-xs text-muted text-pretty tabular-nums">{sub}</span>
+    </li>
+  );
+}
+
+const gridClass = "grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4 lg:grid-cols-6";
+
+export function TrophyCase({ trophies, name, nextUp = [] }: { trophies: EarnedMilestone[]; name: string; nextUp?: NextUp[] }) {
+  const first = trophies.slice(0, FIRST_SHOWN);
+  const rest = trophies.slice(FIRST_SHOWN);
   return (
     <section id="trophies" aria-labelledby="trophies-title" className="scroll-mt-24">
-      <h2 id="trophies-title" className={`${titleClass} mb-3`}>
-        Trophy case
+      <h2 id="trophies-title" className={`${titleClass} mb-1`}>
+        Medallions
       </h2>
-      {trophies.length === 0 ? (
-        <p className="text-sm text-muted text-pretty">
-          No milestones yet. They come from miles, streaks, reps, races, and {name.split(" ")[0]}&apos;s own milestones.
-        </p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {trophies.map((t) => (
-            <li
-              key={t.code}
-              className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 ${t.tier === "big" ? "bg-[var(--viz-track)]" : "bg-accent-100"}`}
-            >
-              {t.tier === "big" ? <Medal size={28} /> : <span className="mx-1.5 h-3 w-3 shrink-0 rounded-full bg-[var(--viz-1)]" aria-hidden />}
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-pretty break-words">{t.label}</span>
-                <span className="block text-xs text-muted">{t.earned_at}</span>
-              </span>
-            </li>
+      <p className="mb-4 text-sm text-muted text-pretty">
+        {trophies.length === 0
+          ? `None yet. ${name.split(" ")[0]} earns them automatically from runs, rides, walks, hikes, swims, reps, and streaks.`
+          : `${trophies.length} earned automatically from Strava, logged reps, streaks, and races.`}
+      </p>
+      {first.length > 0 && (
+        <ul className={gridClass}>
+          {first.map((t) => (
+            <MedalTile key={t.code} code={t.code} value={t.value} label={t.label} sub={t.earned_at} />
           ))}
         </ul>
+      )}
+      {rest.length > 0 && (
+        <details className="group mt-5">
+          <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-foreground">
+            <span className="group-open:hidden">Show all {trophies.length}</span>
+            <span className="hidden group-open:inline">Show fewer</span>
+          </summary>
+          <ul className={`${gridClass} mt-4`}>
+            {rest.map((t) => (
+              <MedalTile key={t.code} code={t.code} value={t.value} label={t.label} sub={t.earned_at} />
+            ))}
+          </ul>
+        </details>
+      )}
+      {nextUp.length > 0 && (
+        <div className="mt-6 border-t border-divider pt-4">
+          <h3 className="mb-3 text-sm font-semibold">Next up</h3>
+          <ul className={gridClass}>
+            {nextUp.map((u) => (
+              <MedalTile key={u.code} code={u.code} value={null} label={u.label} sub={u.hint} locked />
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

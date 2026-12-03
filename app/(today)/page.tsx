@@ -40,7 +40,8 @@ import {
 import { requireMember } from "@/lib/auth";
 import { getActiveChallenges, getMyRepGoals, type RepGoal } from "@/lib/challenges";
 import { getFavorites } from "@/lib/favorites";
-import { earnMilestones, getFamilyMoments, getMyMilesThisWeek, getMyNextEvent, getMyUncelebrated } from "@/lib/moments";
+import { earnMilestones, getFamilyMoments, getMyHistoryMedals, getMyMilesThisWeek, getMyNextEvent, getMyUncelebrated } from "@/lib/moments";
+import { MedalHistory } from "@/components/medal-history";
 import { PRIZE_PCT, formatDay, formatMonth, formatNames, formatWeekday, weekDays } from "@/lib/format";
 import { checkinsToWin, getPrizePlan } from "@/lib/prizes";
 import {
@@ -110,7 +111,7 @@ export default async function TodayPage({
   // Like Strava, a failure here must never break Today.
   await earnMilestones(me.family_id).catch((err) => console.error("Milestones failed:", err));
 
-  const [members, cells, pulse, newCheers, workouts, repGoals, challenges, nextEvent, uncelebrated, moments, weekMiles] = await Promise.all([
+  const [members, cells, pulse, newCheers, workouts, repGoals, challenges, nextEvent, uncelebrated, moments, weekMiles, historyMedals] = await Promise.all([
     getFamilyMembers(me.family_id),
     getTodayBoard(me.family_id, me.today, me.id),
     getPulse(me.family_id, me.today, me.timezone),
@@ -125,6 +126,8 @@ export default async function TodayPage({
     getMyUncelebrated(me.id),
     getFamilyMoments(me.family_id, me.id),
     getMyMilesThisWeek(me.id, weekDays(me.today)[0], me.today),
+    // Medallions found in your older workouts (sql/24): one quiet card, not a celebration each.
+    getMyHistoryMedals(me.id),
   ]);
   // The month's prize and the journey with the nearest finish date (sql/23).
   const [board, prizePlan, journeys, familyPace] = await Promise.all([
@@ -334,6 +337,12 @@ export default async function TodayPage({
 
       {/* The family's new milestones: "Mom hit 1,000 miles." */}
       <FamilyMoments moments={moments} />
+
+      {/* Medallions found in your history: shown once, then "Nice" puts them away. */}
+      <MedalHistory
+        medals={historyMedals.map((m) => ({ code: m.code, label: m.label, value: m.value }))}
+        profileHref={`/people/${me.id}#trophies`}
+      />
 
       {/* This month's prize, and where you stand against the 90% line. */}
       {myBoard && myBoard.target > 0 && (

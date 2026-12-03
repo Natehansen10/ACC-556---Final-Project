@@ -2,16 +2,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { markCelebrated } from "@/app/moment-actions";
+import { Medallion } from "./medallion";
 import { buzz } from "./social";
 
-type Moment = { code: string; label: string; detail: string | null; tier: "small" | "big" };
+type Moment = { code: string; label: string; detail: string | null; tier: "small" | "big"; value: number | null };
 
 const COLORS = ["var(--viz-1)", "var(--heart)", "#5c6f5d", "#b8893f", "#4a4741", "#e3b04b"];
 
 // Earned celebrations. Earned, never random: this only renders milestones you crossed since
 // you last opened Today, and each one plays once.
-//   big   (500 miles, a race finished, a personal milestone): the full-screen moment. A dark scrim,
-//         the badge drops in and flips, confetti bursts from behind it, the phone buzzes.
+//   big   (500 miles, a first 10K, a race finished): the full-screen moment. A dark scrim,
+//         the medallion drops in and flips, confetti bursts from behind it, the phone buzzes.
 //         One tap anywhere closes it.
 //   small (100 miles, a 7-day streak): a toast at the bottom for four seconds.
 // Reduced motion: no confetti and no flip; the badge fades in (globals.css).
@@ -90,9 +91,9 @@ export function Celebration({ moments }: { moments: Moment[] }) {
               />
             ))}
           </span>
-          <Badge />
+          <Medallion code={main.code} value={main.value} size={168} className="badge-drop drop-shadow-xl" />
           <p className="badge-drop mt-6 text-sm font-medium tracking-wide text-white/70 uppercase [animation-delay:350ms]">
-            Milestone earned
+            New medallion
           </p>
           <h2 className="badge-drop mt-1 max-w-sm font-display text-4xl leading-tight text-balance [animation-delay:450ms]">
             {main.label}
@@ -119,7 +120,7 @@ export function Celebration({ moments }: { moments: Moment[] }) {
         role="status"
         className="moment-toast fixed inset-x-4 bottom-24 z-[60] mx-auto flex max-w-sm items-center gap-3 rounded-2xl bg-[#19191c] px-4 py-3 text-white shadow-lg sm:bottom-8"
       >
-        <Badge small />
+        <Medallion code={small[0].code} value={small[0].value} size={44} className="shrink-0" />
         <div className="min-w-0">
           <p className="font-semibold">{small.map((m) => m.label).join(" · ")}</p>
           {small[0].detail && <p className="text-sm text-white/75">{small[0].detail}</p>}
@@ -128,21 +129,4 @@ export function Celebration({ moments }: { moments: Moment[] }) {
     );
   }
   return null;
-}
-
-// The badge: a gold medal with a star. Drawn, so it stays sharp at any size.
-function Badge({ small = false }: { small?: boolean }) {
-  const s = small ? 40 : 132;
-  return (
-    <svg viewBox="0 0 120 120" width={s} height={s} aria-hidden className={small ? "shrink-0" : "badge-drop drop-shadow-xl"}>
-      <path d="M38 6h18l8 30H46z" fill="#9a6417" />
-      <path d="M82 6H64l-8 30h18z" fill="#b8893f" />
-      <circle cx="60" cy="72" r="42" fill="#e3b04b" />
-      <circle cx="60" cy="72" r="34" fill="none" stroke="#9a6417" strokeWidth="3" />
-      <path
-        d="M60 50l6.5 13.2 14.5 2.1-10.5 10.2 2.5 14.5L60 83.2l-13 6.8 2.5-14.5L39 65.3l14.5-2.1z"
-        fill="#fffdf8"
-      />
-    </svg>
-  );
 }
