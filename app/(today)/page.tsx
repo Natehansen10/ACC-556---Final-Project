@@ -14,7 +14,8 @@ import { ActionButton, CheckRow, NoteCheckinForm, PulseRefresh } from "@/compone
 import { Pulse } from "@/components/pulse";
 import { ChallengeCard, RepGoalRow } from "@/components/challenges";
 import { CheerButton, ThanksButton } from "@/components/social";
-import { RouteSketch } from "@/components/together";
+import { JourneyStrip, RouteSketch } from "@/components/together";
+import { PrizeCard } from "@/components/prize";
 import { WorkoutTipLines, workoutSentence } from "@/components/workout";
 import { WorkoutPeek } from "@/components/workout-peek";
 import { Celebration } from "@/components/celebration";
@@ -40,9 +41,13 @@ import { requireMember } from "@/lib/auth";
 import { getActiveChallenges, getMyRepGoals, type RepGoal } from "@/lib/challenges";
 import { getFavorites } from "@/lib/favorites";
 import { earnMilestones, getFamilyMoments, getMyMilesThisWeek, getMyNextEvent, getMyUncelebrated } from "@/lib/moments";
-import { formatDay, formatNames, formatWeekday, weekDays } from "@/lib/format";
+import { PRIZE_PCT, formatDay, formatMonth, formatNames, formatWeekday, weekDays } from "@/lib/format";
+import { checkinsToWin, getPrizePlan } from "@/lib/prizes";
 import {
   getFamilyMembers,
+  getFamilyPace,
+  getJourneys,
+  getLeaderboard,
   getMyStravaActivities,
   getNewCheers,
   getPrizeStatus,
@@ -121,6 +126,26 @@ export default async function TodayPage({
     getFamilyMoments(me.family_id, me.id),
     getMyMilesThisWeek(me.id, weekDays(me.today)[0], me.today),
   ]);
+  // The month's prize and the journey with the nearest finish date (sql/23).
+  const [board, prizePlan, journeys, familyPace] = await Promise.all([
+    getLeaderboard(me.family_id, me.month),
+    getPrizePlan(me.family_id, me.month),
+    getJourneys(me.family_id),
+    getFamilyPace(me.family_id, me.today),
+  ]);
+  const myBoard = board.find((r) => r.id === me.id);
+  const toWin = myBoard && myBoard.target > 0 ? checkinsToWin(myBoard.target, PRIZE_PCT) : 0;
+  const lockedIn = board
+    .filter((r) => r.id !== me.id && r.target > 0 && r.checkins >= checkinsToWin(r.target, PRIZE_PCT))
+    .map((r) => r.full_name.split(" ")[0]);
+  const [ty, tm, td] = me.today.split("-").map(Number);
+  const monthDaysLeft = new Date(Date.UTC(ty, tm, 0)).getUTCDate() - td + 1;
+  // Only journeys still racing a finish date: not there yet, and the date hasn't passed.
+  const racing = journeys
+    .filter((j) => j.end_date && j.end_date >= me.today && j.start_date <= me.today)
+    .filter((j) => j.shares.reduce((a, s) => a + s.meters, 0) / 1609.344 < j.target_miles)
+    .sort((a, b) => a.end_date!.localeCompare(b.end_date!));
+  const journeyStrip = racing[0];
   // Under a countdown that's a week or more out: "Weeks left: 6. Miles this week: 14."
   const training =
     nextEvent && nextEvent.days_away >= 7 && nextEvent.kind !== "trip" && nextEvent.kind !== "other"
@@ -309,6 +334,33 @@ export default async function TodayPage({
 
       {/* The family's new milestones: "Mom hit 1,000 miles." */}
       <FamilyMoments moments={moments} />
+
+      {/* This month's prize, and where you stand against the 90% line. */}
+      {myBoard && myBoard.target > 0 && (
+        <PrizeCard
+          monthLabel={formatMonth(me.month).split(" ")[0]}
+          title={prizePlan?.title ?? null}
+          details={prizePlan?.details ?? null}
+          checkins={myBoard.checkins}
+          target={myBoard.target}
+          toWin={toWin}
+          prizePct={PRIZE_PCT}
+          lockedIn={lockedIn}
+          daysLeft={monthDaysLeft}
+          isAdmin={me.role === "admin"}
+        />
+      )}
+
+      {/* A family journey racing a finish date: your part of the bar, and the pace it needs. */}
+      {journeyStrip && (
+        <JourneyStrip
+          journey={journeyStrip}
+          shares={journeyStrip.shares}
+          meId={me.id}
+          milesPerDay={familyPace.meters_per_day / 1609.344}
+          today={me.today}
+        />
+      )}
 
       {challenges.length > 0 && (
         <div className="flex flex-col gap-3">

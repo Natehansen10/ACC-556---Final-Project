@@ -1,4 +1,6 @@
 import { deleteJourney, setJourney } from "@/app/actions";
+import { setJourneyFinish } from "@/app/prize-actions";
+import { JourneyFinishForm } from "@/components/prize-forms";
 import { ActionButton } from "@/components/forms";
 import { JourneyPicker } from "@/components/journey-map";
 import { Milestones } from "@/components/milestones";
@@ -70,9 +72,21 @@ export default async function JourneyPage({ searchParams }: { searchParams: Prom
                 startLabel={formatDate(j.start_date)}
                 milesPerDay={milesPerDay}
                 todayMeters={j.start_date <= me.today ? today.meters : 0}
+                today={me.today}
               >
                 {isAdmin && (
-                  <div className="mt-3 flex justify-end border-t border-divider pt-2">
+                  <div className="mt-3 flex flex-wrap items-start justify-between gap-x-3 border-t border-divider pt-2">
+                    <details className="min-w-0 flex-1">
+                      <summary className={summaryClass}>
+                        <ChevronIcon />
+                        {j.end_date || j.reward ? "Change the finish line" : "Add a finish date and reward"}
+                      </summary>
+                      <JourneyFinishForm
+                        action={setJourneyFinish.bind(null, j.id)}
+                        minDate={j.start_date}
+                        defaults={{ end_date: j.end_date ?? "", reward: j.reward ?? "" }}
+                      />
+                    </details>
                     <ActionButton
                       action={deleteJourney.bind(null, j.id)}
                       label="Delete journey"

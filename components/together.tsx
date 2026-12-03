@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import type { FamilyToday, Journey, JourneyShare, VolumeRow } from "@/lib/queries";
-import { hoursMinutes, howLong } from "@/lib/format";
+import Link from "next/link";
+import { formatDate, formatDay, hoursMinutes, howLong } from "@/lib/format";
 import { decodePolyline, greatCircle, partOfLine, type LatLng } from "@/lib/geo";
 import { JourneyMap } from "./journey-map";
 import { Tip } from "./charts";
-import { Card, titleClass } from "./ui";
+import { Card, ChevronIcon, titleClass } from "./ui";
 
 // The family's joint numbers: everyone's Strava distance added together and who brought how
 // much (Volume page), and a journey card (Journey page). Drawn on the server, no chart library.
@@ -108,6 +109,45 @@ function daysAndMonths(days: number) {
   return days < 60 ? exact : `${exact} (${howLong(days)})`;
 }
 
+// A journey's finish line (sql/23), in one sentence, with how it's going:
+//   "Finish by Mar 1: 89 days left. Needs 4.2 miles a day; the family averages 5.1." (on pace)
+//   "Missed the Mar 1 finish. 120 miles to go." / "We made it. Reward: pizza night."
+// Days left counts today, so on the finish date itself there is 1 day left.
+// short = the Today strip's version, without the date and reward (the strip shows the reward itself).
+export type FinishLine = { text: string; short: string; tone: "good" | "behind" | "done" | "missed" };
+
+export function finishLine(journey: Journey, miles: number, milesPerDay: number, today: string): FinishLine | null {
+  const reward = journey.reward ? ` Reward: ${journey.reward}.` : "";
+  if (miles >= journey.target_miles) {
+    return journey.reward ? { text: `We made it. Reward: ${journey.reward}.`, short: "We made it.", tone: "done" } : null;
+  }
+  if (!journey.end_date) {
+    return journey.reward ? { text: `Reward when we get there: ${journey.reward}.`, short: "", tone: "good" } : null;
+  }
+  const left = journey.target_miles - miles;
+  const end = journey.end_date.slice(0, 4) === today.slice(0, 4) ? formatDay(journey.end_date) : formatDate(journey.end_date);
+  const daysLeft = Math.round((Date.parse(journey.end_date) - Date.parse(today)) / 86_400_000) + 1;
+  if (daysLeft <= 0) {
+    return { text: `Missed the ${end} finish. ${fmtMiles(left)} miles to go.`, short: `Missed the ${end} finish.`, tone: "missed" };
+  }
+  const needed = left / daysLeft;
+  const onPace = milesPerDay >= needed;
+  const days = daysLeft === 1 ? "last day" : `${daysLeft} days left`;
+  const pace = milesPerDay > 0 ? `; the family averages ${milesPerDay.toFixed(1)}` : "";
+  return {
+    text: `Finish by ${end}: ${days}. Needs ${needed.toFixed(1)} miles a day${pace}.${reward}`,
+    short: `${days[0].toUpperCase() + days.slice(1)}. Needs ${needed.toFixed(1)} mi a day${milesPerDay > 0 ? ` (family pace ${milesPerDay.toFixed(1)})` : ""}.`,
+    tone: onPace ? "good" : "behind",
+  };
+}
+
+const TONE: Record<FinishLine["tone"], string> = {
+  good: "text-success-700",
+  behind: "text-heart-ink",
+  done: "font-semibold text-success-700",
+  missed: "text-muted",
+};
+
 // The trail: a winding line from start to finish. The solid part is how far the family has
 // come; the marker sits at the front of it. Points are worked out here so the marker can be
 // placed exactly at "progress" along the line's length.
@@ -147,6 +187,7 @@ export function JourneyCard({
   startLabel,
   milesPerDay,
   todayMeters = 0,
+  today,
   children,
 }: {
   journey: Journey;
@@ -154,6 +195,7 @@ export function JourneyCard({
   startLabel: string;
   milesPerDay: number; // the family's pace (each person's own daily average, added up), for "how long until we arrive"
   todayMeters?: number; // what the family added today (0 when the journey starts after today)
+  today: string; // for the finish line's days left
   children?: ReactNode; // the admin's controls
 }) {
   const miles = mi(shares.reduce((a, s) => a + s.meters, 0));
@@ -170,6 +212,7 @@ export function JourneyCard({
       : `${daysAndMonths(left / milesPerDay)} to go at ${milesPerDay.toFixed(1)} miles a day`;
   // Picked on the map: draw the real road. With no road saved (across an ocean, to a pole),
   // the journey is the shortest line over the globe, and the marker is a boat.
+  const finish = finishLine(journey, miles, milesPerDay, today);
   let mapLine: LatLng[] | null = null;
   let bySea = false;
   if (journey.start_lat !== null && journey.start_lng !== null && journey.end_lat !== null && journey.end_lng !== null) {
@@ -198,6 +241,7 @@ export function JourneyCard({
         {!arrived && ` ${fmtMiles(journey.target_miles - miles)} to go.`}
       </p>
       {eta && <p className="mt-0.5 text-sm font-medium text-heart-ink">{eta[0].toUpperCase() + eta.slice(1)}.</p>}
+      {finish && <p className={`mt-0.5 text-sm text-pretty tabular-nums ${TONE[finish.tone]}`}>{finish.text}</p>}
 
       {mapLine ? (
         <div className="mt-3">
@@ -318,5 +362,60 @@ export function TodayLine({ today }: { today: FamilyToday }) {
       </p>
       {checked && <p className="text-xs text-muted">Strava last checked {checked}.</p>}
     </div>
+  );
+}
+
+// Today: the journey with the nearest finish date, as a slim strip. One bar for the whole way,
+// with your miles drawn first so you can see your part of it. Links to the Journey page.
+export function JourneyStrip({
+  journey,
+  shares,
+  meId,
+  milesPerDay,
+  today,
+}: {
+  journey: Journey;
+  shares: JourneyShare[];
+  meId: string;
+  milesPerDay: number;
+  today: string;
+}) {
+  const total = mi(shares.reduce((a, s) => a + s.meters, 0));
+  const mine = mi(shares.find((s) => s.member_id === meId)?.meters ?? 0);
+  const of = (m: number) => `${Math.min(100, (100 * m) / journey.target_miles)}%`;
+  const finish = finishLine(journey, total, milesPerDay, today);
+  return (
+    <Link
+      href="/journey"
+      className="rise group flex items-center gap-3 rounded-[24px] border border-divider bg-surface px-4 py-3 [animation-delay:50ms]"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="truncate font-semibold">{journey.title}</span>
+          <span className="shrink-0 text-sm text-muted tabular-nums">
+            {fmtMiles(total)} of {journey.target_miles.toLocaleString("en-US")} mi
+          </span>
+        </span>
+        <span
+          className="relative mt-1.5 block h-2.5 w-full overflow-hidden rounded-full bg-accent-200"
+          role="img"
+          aria-label={`${Math.round((100 * total) / journey.target_miles)}% of the way. Your part: ${fmtMiles(mine)} miles.`}
+        >
+          <span className="grow-x absolute inset-y-0 left-0 rounded-full bg-heart/40" style={{ width: of(total) }} />
+          <span className="grow-x absolute inset-y-0 left-0 rounded-full bg-heart" style={{ width: of(mine) }} />
+        </span>
+        <span className="mt-1 block text-sm text-pretty tabular-nums">
+          <span className="font-medium text-heart-ink">You: {fmtMiles(mine)} mi.</span>{" "}
+          {finish?.short && <span className={finish.tone === "behind" ? "text-muted" : TONE[finish.tone]}>{finish.short}</span>}
+        </span>
+        {journey.reward && (
+          <span className="block text-sm text-pretty">
+            <span className="text-muted">Reward: </span>
+            <span className="font-medium">{journey.reward}</span>
+          </span>
+        )}
+      </span>
+      <ChevronIcon className="h-4 w-4 shrink-0 text-muted group-hover:text-foreground" />
+    </Link>
   );
 }

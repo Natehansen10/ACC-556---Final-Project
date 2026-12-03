@@ -546,6 +546,9 @@ export type Journey = {
   end_lat: number | null;
   end_lng: number | null;
   route_polyline: string | null;
+  // Optional finish line (sql/23): finish by this date, and what the family gets for it.
+  end_date: string | null;
+  reward: string | null;
 };
 export type JourneyShare = { member_id: string; full_name: string; meters: number };
 export type JourneyWithShares = Journey & { shares: JourneyShare[] };
@@ -554,8 +557,10 @@ export type JourneyWithShares = Journey & { shares: JourneyShare[] };
 // has added since that journey's own start date. Every mile counts toward every journey.
 //   CROSS JOIN journeys x connected people = one row per (journey, person), even with no
 //   activities yet (LEFT JOIN keeps it as 0).
-const JOURNEY_COLUMNS_WITH_MAP = `j.start_lat::float8, j.start_lng::float8, j.end_lat::float8, j.end_lng::float8, j.route_polyline`;
-const JOURNEY_COLUMNS_NO_MAP = `NULL::float8 AS start_lat, NULL::float8 AS start_lng, NULL::float8 AS end_lat, NULL::float8 AS end_lng, NULL::text AS route_polyline`;
+const JOURNEY_COLUMNS_ALL = `j.start_lat::float8, j.start_lng::float8, j.end_lat::float8, j.end_lng::float8, j.route_polyline, j.end_date::text, j.reward`;
+const NO_FINISH = `NULL::text AS end_date, NULL::text AS reward`;
+const JOURNEY_COLUMNS_WITH_MAP = `j.start_lat::float8, j.start_lng::float8, j.end_lat::float8, j.end_lng::float8, j.route_polyline, ${NO_FINISH}`;
+const JOURNEY_COLUMNS_NO_MAP = `NULL::float8 AS start_lat, NULL::float8 AS start_lng, NULL::float8 AS end_lat, NULL::float8 AS end_lng, NULL::text AS route_polyline, ${NO_FINISH}`;
 
 export async function getJourneys(familyId: string): Promise<JourneyWithShares[]> {
   await connection();
@@ -566,15 +571,18 @@ export async function getJourneys(familyId: string): Promise<JourneyWithShares[]
       WHERE j.family_id = ${familyId}
       ORDER BY j.created_at
     `;
-  let journeys: Journey[];
-  try {
-    journeys = await read(JOURNEY_COLUMNS_WITH_MAP);
-  } catch (err) {
-    // The map columns don't exist until sql/13_journey_map.sql has been run. Until then,
-    // read the journeys without them, so the page works either way.
-    if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN) throw err;
-    journeys = await read(JOURNEY_COLUMNS_NO_MAP);
+  // Newer columns come from later SQL files (map: sql/13, finish line: sql/23). Until a file has
+  // been run, read the journeys without its columns, so the page works either way.
+  let journeys: Journey[] | null = null;
+  for (const columns of [JOURNEY_COLUMNS_ALL, JOURNEY_COLUMNS_WITH_MAP, JOURNEY_COLUMNS_NO_MAP]) {
+    try {
+      journeys = await read(columns);
+      break;
+    } catch (err) {
+      if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN || columns === JOURNEY_COLUMNS_NO_MAP) throw err;
+    }
   }
+  if (!journeys) return [];
   if (journeys.length === 0) return [];
   const shares = await sql<(JourneyShare & { journey_id: string })[]>`
     SELECT j.id AS journey_id,

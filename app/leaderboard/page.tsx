@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { awardPrize } from "@/app/actions";
+import { setPrizePlan } from "@/app/prize-actions";
+import { PrizeShelf } from "@/components/prize";
+import { PrizePlanForm } from "@/components/prize-forms";
 import { ActionButton } from "@/components/forms";
 import { ChallengeStandings } from "@/components/challenges";
 import { Podium } from "@/components/podium";
@@ -19,6 +22,7 @@ import {
 import { PRIZE_PCT, formatMonth, formatNames, formatShortMonth, pct } from "@/lib/format";
 import { requireMember } from "@/lib/auth";
 import { getChallengeStandings, getChallengesInMonth } from "@/lib/challenges";
+import { getPrizePlan, getPrizeShelf } from "@/lib/prizes";
 import {
   getGoalBreakdown,
   getLeaderboard,
@@ -56,11 +60,13 @@ export default async function LeaderboardPage({
   const month = months.includes(params.month ?? "") ? params.month! : months[0];
   const href = (m: string) => `/leaderboard?month=${m}`;
 
-  const [rows, breakdown, prize, challenges] = await Promise.all([
+  const [rows, breakdown, prize, challenges, plan, shelf] = await Promise.all([
     getLeaderboard(family.id, month),
     getGoalBreakdown(family.id, month),
     getPrizeStatus(family.id, month, me.today),
     getChallengesInMonth(family.id, me.id, month),
+    getPrizePlan(family.id, month),
+    getPrizeShelf(family.id),
   ]);
   const standings = await Promise.all(challenges.map((c) => getChallengeStandings(c.id, family.id, me.today)));
 
@@ -73,6 +79,15 @@ export default async function LeaderboardPage({
   const [y, mo, d] = me.today.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   const pace = (100 * (d - 1)) / daysInMonth; // complete days only: today isn't over yet
+  // Admins name the prize for the month in progress, and in its last 10 days, next month's too.
+  const nextMonth = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10);
+  const planMonths =
+    me.role === "admin" && inProgress && !prize.awarded_at
+      ? [
+          { value: month, label: formatMonth(month).split(" ")[0] },
+          ...(daysInMonth - d < 10 ? [{ value: nextMonth, label: formatMonth(nextMonth).split(" ")[0] }] : []),
+        ]
+      : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -107,6 +122,26 @@ export default async function LeaderboardPage({
                     ? `In progress: day ${d} of ${daysInMonth}. The dark mark on each bar is where an on-track rate would be after yesterday.`
                     : "The prize is awarded after the month ends."}
             </p>
+            {plan && (
+              <p className="mt-2 text-sm text-pretty">
+                <span className="text-muted">The prize: </span>
+                <span className="font-semibold">{plan.title}</span>
+                {plan.details && <span className="text-muted"> · {plan.details}</span>}
+              </p>
+            )}
+            {planMonths.length > 0 && (
+              <details className="mt-1">
+                <summary className={summaryClass}>
+                  <ChevronIcon />
+                  {plan ? "Change the prize" : "Name the prize"}
+                </summary>
+                <PrizePlanForm
+                  action={setPrizePlan}
+                  months={planMonths}
+                  defaults={{ title: plan?.title ?? "", details: plan?.details ?? "" }}
+                />
+              </details>
+            )}
             <Link
               href={`/month/${month.slice(0, 7)}${prize.awarded_at ? "?reveal=1" : ""}`}
               className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-700 hover:text-accent-900"
@@ -192,6 +227,13 @@ export default async function LeaderboardPage({
               />
             ))}
           </div>
+        </Card>
+      )}
+
+      {/* Every prize the family has awarded, and who won it (sql/23 adds the names). */}
+      {shelf.length > 0 && (
+        <Card>
+          <PrizeShelf prizes={shelf} />
         </Card>
       )}
     </div>

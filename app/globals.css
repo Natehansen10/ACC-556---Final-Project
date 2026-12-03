@@ -1303,3 +1303,23 @@ html[data-launch] .splash {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------
+   Prize card (Today): past the prize line, the bar shines. A soft light sweeps across it
+   every few seconds. Reduced motion: the gold stays, the sweep doesn't.
+   ------------------------------------------------------------ */
+.prize-shine {
+  position: relative;
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 246 214 / 0.75) 50%, transparent 70%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  /* Keeps the bar's grow-in (.grow-x) and adds the sweep after it. */
+  animation: grow-x 700ms var(--ease-out-expo) both, prize-shine 2.8s ease-in-out 0.9s infinite;
+}
+@keyframes prize-shine {
+  0% { background-position: 150% 0; }
+  60%, 100% { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prize-shine { animation: none; background-image: none; transform: none; }
+}

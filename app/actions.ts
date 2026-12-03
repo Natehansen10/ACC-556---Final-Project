@@ -925,6 +925,15 @@ export async function setJourney(_prev: ActionState, formData: FormData): Promis
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start > me.today) {
     return { ok: false, message: "Pick a start date that is today or earlier." };
   }
+  // Optional (sql/23): a finish date and a reward for making it in time.
+  const endDate = text(formData, "end_date") || null;
+  const reward = text(formData, "reward") || null;
+  if (endDate && (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < start)) {
+    return { ok: false, message: "Pick a finish date on or after the start date." };
+  }
+  if (reward && (reward.length < 2 || reward.length > 80)) {
+    return { ok: false, message: "Keep the reward to 2 to 80 characters." };
+  }
   const [{ n }] = await sql<{ n: number }[]>`
     SELECT COUNT(*)::int AS n FROM public.family_journeys WHERE family_id = ${me.family_id}
   `;
@@ -947,26 +956,36 @@ export async function setJourney(_prev: ActionState, formData: FormData): Promis
   const route = onMap && routeRaw.length > 0 && routeRaw.length <= 20000 && /^[\x3f-\x7e]+$/.test(routeRaw) ? routeRaw : null;
 
   try {
+    let rows: { id: string }[];
     if (onMap) {
       try {
-        await sql`
+        rows = await sql<{ id: string }[]>`
           INSERT INTO public.family_journeys
             (family_id, title, target_miles, start_date, created_by, start_lat, start_lng, end_lat, end_lng, route_polyline)
           VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id},
                   ${startLat}, ${startLng}, ${endLat}, ${endLng}, ${route})
+          RETURNING id
         `;
       } catch (err) {
         // sql/13_journey_map.sql hasn't been run yet: save the journey without its map.
         if (pgErrorCode(err) !== PG_UNDEFINED_COLUMN) throw err;
-        await sql`
+        rows = await sql<{ id: string }[]>`
           INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
           VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
+          RETURNING id
         `;
       }
     } else {
-      await sql`
+      rows = await sql<{ id: string }[]>`
         INSERT INTO public.family_journeys (family_id, title, target_miles, start_date, created_by)
         VALUES (${me.family_id}, ${title}, ${target}, ${start}, ${me.id})
+        RETURNING id
+      `;
+    }
+    if (endDate || reward) {
+      await sql`
+        UPDATE public.family_journeys SET end_date = ${endDate}, reward = ${reward}
+        WHERE id = ${rows[0].id}
       `;
     }
   } catch (err) {
