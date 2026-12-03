@@ -17,7 +17,11 @@ import { CheerButton, ThanksButton } from "@/components/social";
 import { RouteSketch } from "@/components/together";
 import { WorkoutTipLines, workoutSentence } from "@/components/workout";
 import { WorkoutPeek } from "@/components/workout-peek";
+import { Celebration } from "@/components/celebration";
+import { Countdown } from "@/components/countdown";
 import { FamilyFaces, type Face } from "@/components/family-faces";
+import { FamilyMoments, eventLine } from "@/components/moments";
+import { saveResult } from "@/app/moment-actions";
 import { InstallGuide } from "@/components/install-guide";
 import {
   Alert,
@@ -35,6 +39,7 @@ import {
 import { requireMember } from "@/lib/auth";
 import { getActiveChallenges, getMyRepGoals, type RepGoal } from "@/lib/challenges";
 import { getFavorites } from "@/lib/favorites";
+import { earnMilestones, getFamilyMoments, getMyMilesThisWeek, getMyNextEvent, getMyUncelebrated } from "@/lib/moments";
 import { formatDay, formatNames, formatWeekday, weekDays } from "@/lib/format";
 import {
   getFamilyMembers,
@@ -96,7 +101,11 @@ export default async function TodayPage({
   const yesterdayClosed =
     yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
 
-  const [members, cells, pulse, newCheers, workouts, repGoals, challenges] = await Promise.all([
+  // Milestones: check everyone's totals against the lines and save what's newly crossed (sql/22).
+  // Like Strava, a failure here must never break Today.
+  await earnMilestones(me.family_id).catch((err) => console.error("Milestones failed:", err));
+
+  const [members, cells, pulse, newCheers, workouts, repGoals, challenges, nextEvent, uncelebrated, moments, weekMiles] = await Promise.all([
     getFamilyMembers(me.family_id),
     getTodayBoard(me.family_id, me.today, me.id),
     getPulse(me.family_id, me.today, me.timezone),
@@ -106,7 +115,17 @@ export default async function TodayPage({
     // Count goals (100 pushups a day) and family challenges (sql/21).
     getMyRepGoals(me.id, me.today, me.month),
     getActiveChallenges(me.family_id, me.id, me.today),
+    // Races and milestones (sql/22): your next big day, your new milestones, the family's.
+    getMyNextEvent(me.family_id, me.id, me.today, me.timezone),
+    getMyUncelebrated(me.id),
+    getFamilyMoments(me.family_id, me.id),
+    getMyMilesThisWeek(me.id, weekDays(me.today)[0], me.today),
   ]);
+  // Under a countdown that's a week or more out: "Weeks left: 6. Miles this week: 14."
+  const training =
+    nextEvent && nextEvent.days_away >= 7 && nextEvent.kind !== "trip" && nextEvent.kind !== "other"
+      ? `Weeks left: ${Math.floor(nextEvent.days_away / 7)}. Miles this week: ${weekMiles.toFixed(weekMiles < 10 ? 1 : 0)}.`
+      : null;
   // This week, Sunday to Saturday. The board query returns the last 7 days, which always
   // covers Sunday through today; later days this week are drawn as empty slots.
   const days = weekDays(me.today);
@@ -275,6 +294,22 @@ export default async function TodayPage({
       />
 
       {/* Family challenges: join one, or see the family's total for the one you're in. */}
+      {/* Your next race or big day, counting down. */}
+      {nextEvent && (
+        <Countdown
+          id={nextEvent.id}
+          title={nextEvent.title}
+          dateLabel={eventLine(nextEvent)}
+          daysAway={nextEvent.days_away}
+          startsAtMs={nextEvent.starts_at_ms}
+          training={training}
+          saveResult={saveResult.bind(null, nextEvent.id)}
+        />
+      )}
+
+      {/* The family's new milestones: "Mom hit 1,000 miles." */}
+      <FamilyMoments moments={moments} />
+
       {challenges.length > 0 && (
         <div className="flex flex-col gap-3">
           {challenges.map((c) => (
@@ -383,6 +418,9 @@ export default async function TodayPage({
         </section>
       )}
       </div>
+
+      {/* Milestones you crossed since your last visit: the full-screen moment or a toast, once. */}
+      {uncelebrated.length > 0 && <Celebration moments={uncelebrated} />}
     </div>
   );
 }

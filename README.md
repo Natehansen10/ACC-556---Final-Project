@@ -45,6 +45,7 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/19_accounts.sql` | **Run before deploying sign-up.** Adds `families.invite_code` (the invite link) and an index on `profiles.family_id`. Deletes nothing. |
 | `sql/20_profiles.sql` | **Run before deploying profiles.** Adds the bio, prompts, and birthday columns to `profiles`, and `profile_photos` (one small photo per person). Deletes nothing. |
 | `sql/21_goal_kinds_and_challenges.sql` | **Run before deploying the pushup challenge.** Adds goal kinds (`habit`, `count`, `distance`), `goal_sets` (each logged set of reps), `checkins.amount`, and `challenges` (family challenges like "100 pushups a day"). Every existing goal becomes a `habit` and works as before. Deletes nothing; safe to re-run. |
+| `sql/22_milestones_and_events.sql` | **Run before deploying milestones.** Adds `events` and `event_people` (races and big days, who is in, and each person's finish time), `personal_milestones` ("1,000 miles this year"), and `earned_milestones` (every milestone earned, and whether its celebration has played). Deletes nothing; safe to re-run. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
 | `lib/auth.ts` | Who is logged in → their profile → their family, in one SQL lookup. |

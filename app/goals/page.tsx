@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { createGoal, deleteGoal, endGoal, pauseGoal, renameGoal, resumeGoal, setGoalStrava } from "@/app/actions";
 import { createCountGoal, startChallenge } from "@/app/challenge-actions";
+import { addEvent, addPersonalMilestone } from "@/app/moment-actions";
 import { ChallengeForm, CountGoalForm } from "@/components/challenge-forms";
+import { EventForm, MilestoneForm } from "@/components/moment-forms";
+import { EventList, MilestoneList } from "@/components/moments";
 import { ActionButton, GoalForm, RenameGoalForm, StravaTypeForm } from "@/components/forms";
 import { Tip } from "@/components/charts";
 import {
@@ -19,6 +22,7 @@ import {
 import { requireMember } from "@/lib/auth";
 import { formatDay, formatMonth, lastDays } from "@/lib/format";
 import { getFamilyGoals, getFamilyMembers, getGoalDays, getStravaStatus, type FamilyGoal } from "@/lib/queries";
+import { getFamilyEvents, getPersonalMilestones } from "@/lib/moments";
 import { findReport, runReport } from "@/lib/reports";
 import { stravaConfigured } from "@/lib/strava";
 
@@ -26,13 +30,17 @@ import { stravaConfigured } from "@/lib/strava";
 // Progress is this month: check-ins so far / the month's target from the view.
 export default async function GoalsPage() {
   const me = await requireMember();
-  const [members, goals, strava, goalDays, streakReport] = await Promise.all([
+  const [members, goals, strava, goalDays, streakReport, events, milestones] = await Promise.all([
     getFamilyMembers(me.family_id),
     getFamilyGoals(me.family_id, me.month),
     stravaConfigured() ? getStravaStatus(me.id) : Promise.resolve({ connected: false, last_synced: null }),
     getGoalDays(me.family_id, me.month),
     runReport(findReport("streaks"), me.family_id, null, me.today),
+    getFamilyEvents(me.family_id, me.id, me.today),
+    getPersonalMilestones(me.family_id, me.id),
   ]);
+  // Units of your counted goals ("pushups"), offered when you add a reps milestone.
+  const myUnits = [...new Set(goals.filter((g) => g.user_id === me.id && g.unit).map((g) => g.unit!.toLowerCase()))];
   // What each goal card draws: the days checked in this month, and the current streak.
   const monthDays = lastDays(
     `${me.month.slice(0, 8)}${new Date(Date.UTC(Number(me.month.slice(0, 4)), Number(me.month.slice(5, 7)), 0)).getUTCDate()}`,
@@ -146,6 +154,47 @@ export default async function GoalsPage() {
           </ul>
         </section>
       )}
+      </div>
+
+      {/* Races and big days (the family's), and your own milestones (sql/22). */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+        <Card>
+          <div id="events" className="scroll-mt-24">
+            <h2 className={`${titleClass} mb-1`}>Races and big days</h2>
+            <p className="mb-4 text-sm text-muted text-pretty">
+              Your next one counts down on Today. Afterward, add your time and it goes in your trophy case.
+            </p>
+            <EventList events={events} meId={me.id} isAdmin={me.role === "admin"} />
+            <details className="mt-4 border-t border-divider pt-4">
+              <summary className={summaryClass}>
+                <ChevronIcon />
+                Add a race or big day
+              </summary>
+              <div className="mt-3">
+                <EventForm action={addEvent} today={me.today} />
+              </div>
+            </details>
+          </div>
+        </Card>
+        <Card>
+          <div id="milestones" className="scroll-mt-24">
+            <h2 className={`${titleClass} mb-1`}>Your milestones</h2>
+            <p className="mb-4 text-sm text-muted text-pretty">
+              A big number to work toward, like 1,000 miles this year. Cross it and the app celebrates. Built-in ones
+              (lifetime miles, streaks, reps) are earned automatically.
+            </p>
+            {milestones.length > 0 && <MilestoneList milestones={milestones} today={me.today} editable />}
+            <details className="mt-4 border-t border-divider pt-4" open={milestones.length === 0}>
+              <summary className={summaryClass}>
+                <ChevronIcon />
+                Add a milestone
+              </summary>
+              <div className="mt-3">
+                <MilestoneForm action={addPersonalMilestone} monthStart={me.month} units={myUnits} />
+              </div>
+            </details>
+          </div>
+        </Card>
       </div>
 
       <p className="text-sm text-muted text-pretty">
