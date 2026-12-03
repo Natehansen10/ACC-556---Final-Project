@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { createGoal, deleteGoal, endGoal, pauseGoal, renameGoal, resumeGoal, setGoalStrava } from "@/app/actions";
+import { createCountGoal, startChallenge } from "@/app/challenge-actions";
+import { ChallengeForm, CountGoalForm } from "@/components/challenge-forms";
 import { ActionButton, GoalForm, RenameGoalForm, StravaTypeForm } from "@/components/forms";
 import { Tip } from "@/components/charts";
 import {
@@ -81,6 +83,38 @@ export default async function GoalsPage() {
               </p>
             </div>
             <GoalForm action={createGoal} showStrava={strava.connected} />
+            <details className="mt-2 border-t border-divider pt-3">
+              <summary className={summaryClass}>
+                <ChevronIcon />
+                Count it instead (like 100 pushups a day)
+              </summary>
+              <div className="mt-2 flex flex-col gap-3">
+                <p className="text-sm text-muted text-pretty">
+                  On Today it becomes one big button: one tap logs the full number, and the + logs a partial set.
+                  The day counts as done once your sets add up.
+                </p>
+                <CountGoalForm action={createCountGoal} />
+              </div>
+            </details>
+          </div>
+        </details>
+
+        <details className="mt-5 border-t border-divider pt-4">
+          <summary className={summaryClass}>
+            <ChevronIcon />
+            Start a family challenge
+          </summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <p className="text-sm text-muted text-pretty">
+              Everyone sees it on Today and can join with one tap. Joining adds it to their goals. The standings rank
+              days completed, not total reps, so a kid doing the full number every day ties with anyone.
+            </p>
+            <ChallengeForm
+              action={startChallenge}
+              defaultTitle={`${formatMonth(me.month).split(" ")[0]} Pushups`}
+              today={me.today}
+              monthEnd={monthDays[monthDays.length - 1]}
+            />
           </div>
         </details>
       </Card>

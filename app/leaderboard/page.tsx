@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { awardPrize } from "@/app/actions";
 import { ActionButton } from "@/components/forms";
+import { ChallengeStandings } from "@/components/challenges";
 import { Podium } from "@/components/podium";
 import { Race } from "@/components/race";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui";
 import { PRIZE_PCT, formatMonth, formatNames, formatShortMonth, pct } from "@/lib/format";
 import { requireMember } from "@/lib/auth";
+import { getChallengeStandings, getChallengesInMonth } from "@/lib/challenges";
 import {
   getGoalBreakdown,
   getLeaderboard,
@@ -54,11 +56,13 @@ export default async function LeaderboardPage({
   const month = months.includes(params.month ?? "") ? params.month! : months[0];
   const href = (m: string) => `/leaderboard?month=${m}`;
 
-  const [rows, breakdown, prize] = await Promise.all([
+  const [rows, breakdown, prize, challenges] = await Promise.all([
     getLeaderboard(family.id, month),
     getGoalBreakdown(family.id, month),
     getPrizeStatus(family.id, month, me.today),
+    getChallengesInMonth(family.id, me.id, month),
   ]);
+  const standings = await Promise.all(challenges.map((c) => getChallengeStandings(c.id, family.id, me.today)));
 
   const ranked = rows.filter((r) => r.place !== null);
   const unranked = rows.filter((r) => r.place === null);
@@ -173,6 +177,23 @@ export default async function LeaderboardPage({
         )}
       </Card>
 
+      {/* Family challenges that ran this month (sql/21): ranked by days completed. */}
+      {challenges.length > 0 && (
+        <Card>
+          <div id="challenges" className="flex scroll-mt-24 flex-col gap-6">
+            {challenges.map((c, i) => (
+              <ChallengeStandings
+                key={c.id}
+                challenge={c}
+                rows={standings[i].rows}
+                daysSoFar={standings[i].days_so_far}
+                daysTotal={standings[i].days_total}
+                meId={me.id}
+              />
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
