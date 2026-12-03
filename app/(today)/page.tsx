@@ -24,6 +24,7 @@ import { FamilyFaces, type Face } from "@/components/family-faces";
 import { FamilyMoments, eventLine } from "@/components/moments";
 import { saveResult } from "@/app/moment-actions";
 import { InstallGuide } from "@/components/install-guide";
+import { WorkoutPlans } from "@/components/plans";
 import {
   Alert,
   Avatar,
@@ -60,6 +61,7 @@ import {
 import { stravaConfigured, syncStrava } from "@/lib/strava";
 import { stravaTypeLabel } from "@/lib/strava-types";
 import { getWorkouts } from "@/lib/workouts";
+import { getUpcomingPlans } from "@/lib/plans";
 
 // Messages after coming back from strava.com (?strava=...).
 const STRAVA_NOTICES: Record<string, { ok: boolean; text: string }> = {
@@ -130,11 +132,13 @@ export default async function TodayPage({
     getMyHistoryMedals(me.id),
   ]);
   // The month's prize and the journey with the nearest finish date (sql/23).
-  const [board, prizePlan, journeys, familyPace] = await Promise.all([
+  const [board, prizePlan, journeys, familyPace, plans] = await Promise.all([
     getLeaderboard(me.family_id, me.month),
     getPrizePlan(me.family_id, me.month),
     getJourneys(me.family_id),
     getFamilyPace(me.family_id, me.today),
+    // Workouts the family planned together (sql/25).
+    getUpcomingPlans(me.family_id, me.id, me.timezone),
   ]);
   const myBoard = board.find((r) => r.id === me.id);
   const toWin = myBoard && myBoard.target > 0 ? checkinsToWin(myBoard.target, PRIZE_PCT) : 0;
@@ -299,6 +303,11 @@ export default async function TodayPage({
   const everyoneDone = todayCells.length > 0 && todayCells.every((c) => c.done);
 
   const hour = Math.floor(pulse.nowMinute / 60);
+  // The plan form starts at the next half hour (or 7:00 AM late at night).
+  const nextHalf = Math.ceil((pulse.nowMinute + 1) / 30) * 30;
+  const planTime =
+    nextHalf >= 22 * 60 ? "07:00" : `${String(Math.floor(nextHalf / 60)).padStart(2, "0")}:${String(nextHalf % 60).padStart(2, "0")}`;
+  const tomorrow = new Date(Date.parse(`${me.today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
@@ -334,6 +343,15 @@ export default async function TodayPage({
           saveResult={saveResult.bind(null, nextEvent.id)}
         />
       )}
+
+      {/* Walks and rides the family planned: tap to join, or plan one. */}
+      <WorkoutPlans
+        plans={plans}
+        me={me}
+        people={others.map((o) => ({ id: o.id, name: o.full_name }))}
+        tomorrow={tomorrow}
+        defaultTime={planTime}
+      />
 
       {/* The family's new milestones: "Mom hit 1,000 miles." */}
       <FamilyMoments moments={moments} />
