@@ -19,6 +19,7 @@ export type CurrentMember = {
   today: string; // YYYY-MM-DD in the member's own timezone
   yesterday: string;
   month: string; // first day of the current month, YYYY-MM-01
+  avatar_url?: string | null; // their photo (header); only getCurrentMember fills it in
 };
 
 // cache(): runs once per request, however many components ask.
@@ -37,6 +38,7 @@ export const getCurrentMember = cache(async (): Promise<CurrentMember | null> =>
     SELECT p.id,
            p.full_name,
            p.role,
+           p.avatar_url,
            p.family_id,
            f.name AS family_name,
            p.timezone,

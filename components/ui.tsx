@@ -169,12 +169,14 @@ export function Avatar({
   size = 40,
   ring,
   done = false,
+  photo,
 }: {
   id: string;
   name: string;
   size?: number;
   ring?: number;
   done?: boolean;
+  photo?: string | null; // profiles.avatar_url: the person's photo, drawn in place of the initial
 }) {
   const [bg, ink] = personTint(id);
   const r = 46;
@@ -198,7 +200,7 @@ export function Avatar({
         </svg>
       )}
       <span
-        className="flex items-center justify-center rounded-full font-display"
+        className="flex items-center justify-center overflow-hidden rounded-full font-display"
         style={{
           width: ring !== undefined ? size - 10 : size,
           height: ring !== undefined ? size - 10 : size,
@@ -207,7 +209,13 @@ export function Avatar({
           fontSize: size * 0.4,
         }}
       >
-        {name.trim()[0]?.toUpperCase()}
+        {photo ? (
+          // A plain <img>: the photo is already a small square made for this, so next/image adds nothing.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="" loading="lazy" decoding="async" className="photo-in h-full w-full object-cover" />
+        ) : (
+          name.trim()[0]?.toUpperCase()
+        )}
       </span>
       {done && (
         <span className="absolute -right-0.5 -bottom-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-success-600 text-white outline-2 outline-surface">

@@ -27,6 +27,7 @@ export function memberProgress(db: Db, familyId: string, month: string) {
     SELECT p.id,
            p.full_name,
            p.role,
+           p.avatar_url,
            COUNT(gp.goal_id)::int                 AS goals,
            COALESCE(SUM(gp.checkins), 0)::int     AS checkins,
            COALESCE(SUM(gp.target), 0)::int       AS target
@@ -46,7 +47,7 @@ export function memberProgress(db: Db, familyId: string, month: string) {
         GROUP BY g.user_id, t.goal_id, t.target
     ) gp ON gp.user_id = p.id
     WHERE p.family_id = ${familyId}
-    GROUP BY p.id, p.full_name, p.role
+    GROUP BY p.id, p.full_name, p.role, p.avatar_url
   `;
 }
 
@@ -77,6 +78,7 @@ export type LeaderboardRow = {
   id: string;
   full_name: string;
   role: string;
+  avatar_url: string | null;
   goals: number;
   checkins: number;
   target: number;
@@ -172,12 +174,12 @@ export async function getPrizeStatus(
 // ------------------------------------------------------------
 // Family members
 // ------------------------------------------------------------
-export type FamilyMember = { id: string; full_name: string; role: string };
+export type FamilyMember = { id: string; full_name: string; role: string; avatar_url: string | null };
 
 export async function getFamilyMembers(familyId: string): Promise<FamilyMember[]> {
   await connection();
   return sql<FamilyMember[]>`
-    SELECT p.id, p.full_name, p.role
+    SELECT p.id, p.full_name, p.role, p.avatar_url
     FROM public.profiles p
     WHERE p.family_id = ${familyId}
     ORDER BY p.full_name

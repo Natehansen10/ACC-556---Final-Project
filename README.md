@@ -42,6 +42,8 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
 | `sql/15_demo_family.sql` | "The Demo Family": 5 fictional people, their goals, check-ins, and cheers for the last two months up to today, for the professor's access. Safe to re-run (it rebuilds itself and never touches The Hansen Family). Part 2 adds the professor's login. |
 | `sql/16_strava_deep_dive.sql` | **Run before deploying the deep dive.** Adds Strava's Relative Effort and start point to `strava_activities`, and the view `v_strava_activity_metrics` (miles, mph, pace, route key per activity) that the Strava deep dive on each person's page reads. Then tap **Sync everyone** on Volume to fill the new columns. |
+| `sql/19_accounts.sql` | **Run before deploying sign-up.** Adds `families.invite_code` (the invite link) and an index on `profiles.family_id`. Deletes nothing. |
+| `sql/20_profiles.sql` | **Run before deploying profiles.** Adds the bio, prompts, and birthday columns to `profiles`, and `profile_photos` (one small photo per person). Deletes nothing. |
 | `sql/06_showcase_query.sql` | The "SQL I'm proud of", for the video: who is winning the month. A CTE, `LEFT JOIN`, `GROUP BY`, and `RANK()`. Runs as is in the SQL Editor. |
 | `proxy.ts` | Runs before every page: refreshes the login cookie, sends signed-out visitors to `/login`. |
 | `lib/auth.ts` | Who is logged in → their profile → their family, in one SQL lookup. |
@@ -103,7 +105,8 @@ running and calculates `ROUND(frequency × days_in_month / 7)`.
 
 ### 1. Supabase (project "ACC556 Final Project")
 
-1. **Authentication > Sign In / Providers:** turn **off** "Allow new users to sign up". Keep Email on.
+1. **Authentication > Sign In / Providers:** turn **on** "Allow new users to sign up" (people create
+   their own accounts and join with an invite link; see Accounts and invites). Keep Email on.
 2. **SQL Editor:** run `sql/01_schema.sql`, then `sql/03_lock_down_api.sql`. (`01` wipes everything;
    never run it again once the family is using the app.) If the database still has the old demo
    data, run `sql/02_remove_demo_data.sql` once.
@@ -167,9 +170,9 @@ What's left after that is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Known limits (honest list)
 
-- Accounts are created by hand in the Supabase dashboard; there's no sign-up or invite yet.
-  Password reset works once Supabase has a custom email sender (see Password reset); a signed-in
-  person can change their password at `/reset`.
+- One family per person. Someone in two families (yours and the in-laws') isn't supported yet.
+- Password reset and sign-up confirmation emails only reach family members once Supabase has a
+  custom email sender (see Password reset). A signed-in person can change their password at `/reset`.
 - Real data starts in November 2026, so there is no earlier history, and the first prize can be
   awarded on Dec 1.
 - The demo family has no Strava data, so the professor sees Volume and Journey empty.
@@ -260,6 +263,72 @@ not synced in the last 6 hours, in case a webhook was missed.
 3. Add `STRAVA_WEBHOOK_SUBSCRIPTION_ID` (that id) in Vercel and redeploy.
 4. Check: upload or edit a Strava activity, then look for `Strava webhook activity ...` in Vercel's
    logs. `node scripts/strava-webhook.mjs view` shows the subscription; `delete <id>` removes it.
+
+
+## Accounts and invites
+
+Anyone can create an account (**Create an account** on the sign-in card). A new account belongs to
+no family until setup (`/setup`): **Start a family** (they become its first admin) or **Join a
+family** with an invite code. Until then they see nothing.
+
+The **Family** page (`/family`, the **Invite** link on Today) has the family's invite link,
+`/join/<code>`. Anyone with the link can join, so an admin can **Make a new link** at any time (the
+old one stops working). The link opens a page naming the family, then sign-up or sign-in, then setup
+with the family already filled in. On the same page admins can make others admins, remove someone,
+and rename the family. Anyone can leave. Removing or leaving only unlinks the person: their login,
+goals, and check-ins stay with them, and they can join again with a link. A family always keeps at
+least one admin.
+
+| Rule | Why |
+| --- | --- |
+| One family per person (`profiles.family_id`). Setup refuses if you already have one. | Every query scopes to the viewer's one family. Two families per person would touch all of them. |
+| Invite codes: 8 characters from 31 letters and digits with no look-alikes (0/O, 1/I/L). | Easy to read out loud; about 850 billion codes, so guessing one doesn't work. |
+| Before joining, an invite page shows only the family name, size, and up to four first names. | Enough to know it's the right family, nothing more. |
+| The time zone comes from the person's phone at setup. | "Today" is right for family in other time zones. |
+
+**Setup (once)**
+
+1. Run `sql/19_accounts.sql` in the Supabase SQL Editor.
+2. Supabase > Authentication > Sign In / Providers: turn on **Allow new users to sign up**.
+3. Same page, Email: **Confirm email**. Until Supabase has a custom email sender (see Password
+   reset), turn it **off**, or new family members never get the confirmation email. With it off,
+   someone could sign up with an email they don't own, but they still see nothing until they have an
+   invite link. Turn it back on once custom SMTP is set up.
+4. In URL Configuration, keep `https://<your-app>.vercel.app/auth/confirm` in Redirect URLs (the
+   confirmation link uses it too).
+
+
+## Profiles
+
+Everyone has a profile page (`/profile`, **Edit profile** on your own page): a photo, your name, a
+160-character bio, three short prompts (training for, favorite workout, fun fact), and an optional
+birthday (month and day only). The family sees them at the top of your page. The photo replaces
+your initial everywhere a circle with your name shows (Today, Goals, the race, Family, the header).
+
+The photo is cropped in the browser (drag to move, slide to zoom) and saved as a 512 x 512 JPEG of
+about 40 to 80 KB in `profile_photos`. It is served by `/api/photo/<id>`, which, like every page,
+only answers people in the same family. Each new photo gets a new address (`?v=<time>`), so phones
+can keep it cached. Run `sql/20_profiles.sql` before deploying.
+
+## Big families on Today
+
+Up to 8 other people, Today shows a full tile for each. From 9, the Family section becomes a
+grid of faces (newest check-in first, then people still to go, then people with no goals today).
+The ring around each face fills as they check in; a check badge means done for the day. Filter
+chips switch between All, Checked in, and Not yet. Tap a face and their full tile (goals, week,
+cheer, workout) slides up in a sheet. **Pin** up to 6 people to keep their full tile above the
+grid. Pins are saved in a cookie on that phone or laptop, not in the database, so there is no SQL
+to run and each device keeps its own.
+
+On a busy day (more than 24 check-ins), beats on the Family pulse that land within about 35
+minutes of each other share one taller spike, and its card lists who checked in.
+
+## Add to Home Screen
+
+On an iPhone or iPad, Today shows a small "Put it on your home screen" card until the app is
+opened from the home screen. **Show me** opens a three-step guide (Share, Add to Home Screen,
+Add). On Android and desktop Chrome the card appears only when the browser offers to install,
+and its **Install** button opens that prompt. **Not now** hides the card on that device for 14 days.
 
 ## Password reset
 
