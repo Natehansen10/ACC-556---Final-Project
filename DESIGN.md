@@ -24,6 +24,13 @@ colors:
   olive-700: "#34432f"
   error-800: "#991b1b"
   error-50: "#fef2f2"
+  heart: "#b05a48"
+  heart-ink: "#8a3f30"
+  heart-100: "#f6e8e2"
+  gold: "#b8860b"
+  medal-gold: "#d9b23c"
+  medal-silver: "#a9adb4"
+  medal-bronze: "#c0814a"
   strava: "#c93b00"
   strava-ink: "#b33400"
   viz-series: "#9a6417"
@@ -71,6 +78,7 @@ rounded:
   xl: "12px"
   card: "28px"
   card-lg: "32px"
+  card-row: "24px"
   full: "9999px"
 spacing:
   xs: "4px"
@@ -145,9 +153,28 @@ components:
 
 # Design System: Family Health Tracker
 
-This file records the visual system after the Nov 2026 "Oatmeal" redesign (branch `feat/oatmeal-redesign`). Change it together with `app/globals.css` and `components/ui.tsx`.
+This file records the visual system after the Nov 2026 "Oatmeal" redesign (branch `feat/oatmeal-redesign`). Change it together with `app/globals.css` and `components/ui.tsx`. Last checked against the app on Dec 3, 2026, through PR 62 (medallions, celebrations, countdowns, the prize card, count goals, workout plans, the face grid).
+
+This is the app recipe that `CLAUDE.md` and the nate-taste skill point to. Who wins when sources disagree: Nate's words now, then this file, then nate-taste's core rules. Where this file is silent, ask or offer options; don't fill the gap with a default.
 
 The system was adapted from `design/DESIGN.reference.md`, an analysis of Oura's design language (OpenDesignMD, MIT). That file is a reference for feel only. The tokens in this file win wherever the two differ. We do not use Oura's logo, photos, product names, or its blue call-to-action color.
+
+## Recipe at a glance
+
+How this app sits on the nate-taste options menu. Numbers are field guide effects (`.design-guide/catalog/index.md`).
+
+| Dimension | This app |
+| --- | --- |
+| Palette | Own palette, "Oatmeal Journal": oatmeal page, cream cards, charcoal actions, olive for done, heart red for the pulse, ochre for charts. Muted throughout. |
+| Type | Bold sans: Inter only, 600 with tight tracking for titles (11). |
+| Depth in light mode | Hairline flat. Surface steps, no card shadows. Shadows only on tooltips and the celebration (see Elevation). |
+| Corners | Round: 28 to 32px cards, 24px row cards, 12px inside cards, pills everywhere else. Concentric (18). |
+| Character | None as a ground. The character lives in the drawings instead: the pulse line, Journey pictures, medallions, the podium. |
+| Motion personality | Calm ease-out (`--ease-out-expo`) with springy pills (`--ease-spring`). Rich and intentional: a launch moment, entrances, earned celebrations, small loops that mean something. |
+| Layout | Stacked cards on phones; goals left, family right on laptops. Large families switch to a face grid. |
+| Dark mode | None. Light only. |
+
+Effects in use: 01 easing and spring, 02 entrances (Rise), 05 microinteractions (press, pops, bursts), 07 text reveals (login, launch), 18 concentric corners, 21 optimistic check-ins, 23 reduced motion, 25 haptics (Android), 27 interruptible sliding pills, 33 earned celebrations, 39 sheets that ease in and out. Not in use: 14 layered shadows, 15 texture, 31 rolling digits (counts animate by counting up, not by rolling).
 
 ## Overview
 
@@ -181,6 +208,18 @@ Warm neutrals, one charcoal action ramp, and one olive for success. Token names 
 
 ### Heart
 - **Heart** `--heart` #b05a48, text `--heart-ink` #8a3f30, tint `--heart-100` #f6e8e2. Only for the family pulse line, the heartbeat line on the launch screen and the login page, the heartbeat line and the route on "Today's workout", cheers, and the family journey trail. Never for errors or missed days. A day with no workout is drawn in stone (`accent-500`), not in heart: resting, not an alarm.
+
+### Gold
+- **Gold** `--gold` #b8860b: a whole-family day on the monthly page's "Everyone's month" grid (a non-text mark, 3.2:1 on surface). Never text.
+- **Medal metals** (Leaderboard podium only): gold #d9b23c, silver #a9adb4, bronze #c0814a ring the top three.
+- **Prize and countdown "gold"** reuse the chart ochre: the prize bar past the 90% line is `--viz-1` with a shine; a countdown inside 7 days turns its card `--viz-track` and its ring `--viz-1`.
+
+### Medallions (illustration only)
+Medallions are original SVG artwork (`lib/medallion-face.ts`), so they get their own colors. Nothing else in the UI may borrow them.
+- **Sport colors** [face, edge]: run #c0614d/#8a3f30, walk #6f8a70/#435544, hike #8a6a3c/#553f1e, ride #4f7593/#2d4a62, swim #3a8f92/#1f5e61, strength #7a5a8c/#4c3560, streak #d08a2c/#94580f, pace #b8502f/#7c2f17, lifetime total #5a5650/#2e2c29, race #3f4a6b/#232a40, old goal #9a6417/#6b4510.
+- **Metal rims** for ladders (lifetime totals, streaks, pace) [edge, highlight, middle]: bronze #7a4a24/#d79a64/#a2683b, silver #7d8792/#eef1f4/#a9b2bc, gold #8f6408/#f6d77d/#c4952a.
+- **Locked**: grey and dashed, no shine.
+- **Celebration confetti** mixes ochre, heart, olive #5c6f5d, #b8893f, stone #4a4741 and a warm yellow #e3b04b. Confetti only, never UI.
 
 ### Chart palette (Trends only)
 - **Series Ochre** `--viz-1` #9a6417 (4.9:1 on surface), **Track** `--viz-track` #efe0c2 with a `--viz-track-edge` #9a6417 outline, month ramp oldest to newest `--viz-month-1` #b8893f, `--viz-month-2` #9a6417, `--viz-month-3` #6b4510, gridlines `--viz-grid` #e1dcd3, marks and goal ticks `--viz-ink` #1c1b1a. Text never uses series colors.
@@ -220,7 +259,7 @@ Phones and tablets: a single centered column, max width 56rem, 16px side gutter.
 
 ## Elevation & Depth
 
-Flat. Depth comes from surface color steps (oatmeal page, cream card, then a tint) and 1px hairlines. Cards have a hairline border and no shadow. The active segment is a surface step with a hairline, not a lift. Tooltips are the one exception: a single soft warm shadow (`0 4px 12px rgb(28 27 26 / 0.08)`). No nested cards.
+Flat. Depth comes from surface color steps (oatmeal page, cream card, then a tint) and 1px hairlines. Cards have a hairline border and no shadow. The active segment is a surface step with a hairline, not a lift. Exceptions, and only these: tooltips get a single soft warm shadow (`0 4px 12px rgb(28 27 26 / 0.08)`); the small celebration toast (charcoal, `shadow-lg`) and the big celebration's medallion (`drop-shadow-xl`) float over the page; sheets sit over a 45% black backdrop. No nested cards.
 
 ## Motion
 
@@ -252,11 +291,21 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Login entrance | The login page, after Launch when that plays. The headline rises word by word from behind an invisible edge. Under it a small heartbeat line (three beats, the Family pulse in small), exactly as wide as the intro sentence, draws left to right once with a dot at its head. The intro sentence below is uncovered left to right at the same speed, so the dot seems to write it. The dot stops at the end with the same breathing ring as the Pulse. Then the sign-in card and the example week fade up (Rise). The example week fills in left to right, a beat per day, and one "today" ring gets its check. Once, never looping. Reduced motion: everything is in place, with the ring already checked and no breathing ring. | 650ms per word, 70ms apart; 1400ms line; 420ms per mark, 80ms per day; about 2.5s in all | `--ease-out-expo`, `--ease-spring` (marks) |
 | Login crown | A crown in the Leaderboard's gold falls like a feather onto the sign-in card: it swings side to side, less each time, tipping into each swing. It comes to rest around the card's top right corner. The crown is drawn in two pieces, its back wall behind the card and its front band in front, so the corner pokes up through the ring. On landing it gives one small hop and throws eight small specks (gold, heart and olive) up and out, once. It only swings to the left of where it lands, so nothing crosses the edge of a phone screen. A hint that there are rankings inside. Decorative: hidden from screen readers. Reduced motion: the crown is simply resting on the corner, with no specks. | 2400ms fall, 900ms specks | ease in-out, `--ease-out-expo` (hop, specks) |
 | Waiting spinner | The Sign in button while the server answers: a small ring turns beside "Signing in…". Hidden under reduced motion (the words still change). | 700ms a turn | linear |
-| Haptics | A short buzz on check-in, cheer, finishing the day, and each reveal step, on phones that support it (Android). | 8 to 60ms | n/a |
+| Photo in | A profile photo fades in over the initial as it loads, settling from 106%. | 400ms | `--ease-out-expo` |
+| Face grid | Today for families of 9 or more. Faces pop in one after another (from 85%, 25ms apart, capped at 400ms). Each face's ring fills as that person checks in. | 420ms | `--ease-out-expo` |
+| Sheet | A person's card from the face grid, and the home screen guide. Slides up from the bottom on phones; from 640px it fades up 16px from 98% in the middle. The backdrop fades in. Closes without animation. | 380ms in, 300ms backdrop | `--ease-out-expo`, ease-out |
+| Install nudge | The home screen guide: the share icon and "Add" nudge up 4px like a tap, and the menu row glows (iOS blue #0a84ff, the one place that blue appears, because it mirrors Safari). Three times, then rest. | 1.4s, 3 times | ease in-out |
+| Count goal fill | A count goal (pushups, reps) on Today: a soft wash slides across the pill as the day's number is reached. On the tap that reaches it, the circle glows out once and twelve specks (heart, olive, ochre) burst. | 700ms fill, 800ms glow, 900ms burst | `--ease-out-expo` |
+| Big celebration | A big earned milestone (500 miles, a first 10K, a race finished), once, the next time you open Today. A charcoal scrim fades in, the medallion drops from above and flips into view, 36 confetti pieces burst up from behind it and tumble down, and the phone buzzes a short pattern. One tap anywhere closes it. Reduced motion: the badge fades in, no flip, no confetti. | 300ms scrim, 1100ms drop (150ms wait), 1900ms confetti | `--ease-out-expo`, cubic-bezier(0.2, 0.7, 0.4, 1) |
+| Small celebration | A small milestone (100 miles, a 7-day streak): a charcoal toast slides up from the bottom, waits, and slides away. Reduced motion: it fades. | 4200ms in all | `--ease-out-expo` |
+| Countdown flip | The days number on the countdown card flips down like an airport board when it changes since this phone last saw it. The ring around it fills as the day gets closer (last 60 days). Inside 24 hours it ticks hours, minutes and seconds. | 600ms flip, 700ms ring | `--ease-out-expo` |
+| Race day | On the day, once the start time passes, a small heart beats twice, then rests, looping. Off under reduced motion. | 1400ms loop | ease in-out |
+| Prize shine | The prize card on Today: past the 90% prize line the bar turns ochre and a soft light sweeps across it every few seconds, after it grows in. Reduced motion: the color stays, the sweep doesn't. | 2.8s loop, after 0.9s | ease in-out |
+| Haptics | A short buzz on check-in, cheer, finishing the day, reaching a count goal, each reveal step, and celebrations (a longer pattern for a big one), on phones that support it (Android). | 8 to 120ms | n/a |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
 - **Durations:** 150 to 450ms for anything a tap causes.
-- **Only `transform` and `opacity` animate** (plus plain color changes). Never width, height, top, left, or margin. The measured pills set their width in one step and slide with `transform`.
+- **Only `transform` and `opacity` animate** (plus plain color changes). Never width, height, top, left, or margin. The measured pills set their width in one step and slide with `transform`. Known exceptions in the code today: the count goal's wash animates `width`, the countdown and goal rings animate `stroke-dashoffset`, and the install glow animates `box-shadow`. Don't add more.
 - **Reduced motion** (`prefers-reduced-motion: reduce`): no press dip, no tile lift, no slide (the pill jumps to its place), no check-in pop. The global rule in `globals.css` sets every transition to 0ms.
 - Adding a new motion means adding a row to this table first.
 
@@ -265,7 +314,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 
 ## Shapes
 
-Full rounding on buttons, segments, chips, day dots, place badges, progress bars, and the nav pills. 28px on cards (32px from 640px). 12px on everything that sits inside a card: inputs, the check-in button, alerts, empty states, the "not running" row, and the "Change this goal" panel.
+Full rounding on buttons, segments, chips, day dots, place badges, progress bars, and the nav pills. 28px on cards (32px from 640px). 24px on single-row cards added in Phase 1 and 2 (count goals, plans, moments, medal history, the countdown, the install card), which have 12 to 16px of padding. Sheets have 28px top corners on phones and 28px all round from 640px. 12px on everything that sits inside a card: inputs, the check-in button, alerts, empty states, the "not running" row, and the "Change this goal" panel.
 
 ### Named Rules
 **The Concentric Rule.** When a rounded shape sits inside another with padding between them, outer radius = inner radius + padding. Cards have 16px of padding (20px from 640px) around 12px shapes, so cards are 28px (32px). The segmented track is 26px: a 22px pill plus 4px of padding. A card with no padding (the Family list) keeps the card radius and clips its dividers with `overflow-hidden`. Pills (`rounded-full`) are left alone.
@@ -323,6 +372,32 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - A square in the 26-week grid that has a workout is a link: it opens that day in the workout card above ("Past workout", the date, and "Back to today"), with the same heartbeat and map. The day being shown gets a dark ring (`accent-900`). Squares with no workout stay hover cards only.
 - "Today's workout" (person page): the heartbeat line with the bpm number beside it (under it on phones), then each workout: title, one muted line (sport, start time, goal), a map of the route (h-56, h-72 from `sm`; the Journey map's tiles, border, and radius), then the numbers as tint tiles (the deep dive's tile). The route is a heart line 4px wide over a faint stone line, drawn whole from start to finish, with a small dark dot at the start and the heart dot at the head. One finger scrolls the page, not the map. Everywhere else a route is a sketch with no map behind it.
 
+### Medallions and the trophy case
+- Earned automatically from Strava, reps, and streaks (sql/24), shown on profiles. Each sport has its own outline (run: milled coin, walk: hexagon, hike: pentagon, ride: cog, swim: wavy disc, strength: octagon, streak: sunburst, pace: stopwatch, lifetime and race: rosette). Colors are in Colors, Medallions.
+- Text never crosses the inner ring: `layoutFace()` measures with Inter's real widths and shrinks the number first; the unit word is never smaller than 7.25 units, with short copy ("MI WALK", "FT UP", "10K"). Faces that can't fit fall back to shorter words.
+- Medallions found in old history arrive together in one quiet Today card ("Nice" dismisses it), never as a celebration each.
+
+### Celebrations
+- Earned, never random: only milestones you crossed since you last opened Today, each played once. Big ones are full screen; small ones are a toast. See Motion.
+
+### Countdown card
+- Today, for your next big day: the days number inside a ring, the event's name, an ochre card inside 7 days, a live clock inside 24 hours, "Race day" with a beating heart on the day, and "How did it go?" with a time box after it, which goes into the trophy case.
+
+### Prize card
+- Today: this month's completion as a bar with a mark at the 90% prize line. It counts check-ins against the whole month's target, so it only climbs. Past the line it turns ochre and shines.
+
+### Count goals (reps)
+- A count goal (for example pushups) is a 64px pill like the check-in row, with a wash that fills toward the day's number, the week's dots under it, your numbers, and quick-add chips (44px, tabular). Challenges and standings sit in row cards (24px).
+
+### Face grid and person sheet
+- From 9 people, Today's Family section becomes a grid of faces with a ring per person and a check badge when done. Up to 6 pinned people keep their full card above the grid. Tapping a face opens their full card in a sheet.
+
+### Workout plans
+- Plan a walk or ride; family members tap to join. Plans show on Today as row cards. The first line reads like a sentence ("Family walk", "Ride with Katie", "Mom invited you to a ride").
+
+### Home screen guide
+- A row card on Today for anyone in a phone browser. iPhone opens a three-step sheet; Android opens the browser's install prompt. "Not now" hides it for 14 days on that device.
+
 ### Sign-in page (front door)
 - Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
 - The example board reuses the day-dot marks, is `aria-hidden` and uses generic goal names only. No real names, stats, or quotes.
@@ -338,7 +413,8 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - **Do** keep olive for completion only, and never show a month in progress as a decline.
 - **Do** keep the table one tap away on Trends.
 - **Do** keep titles in `font-display` (Inter 600, tight tracking) and don't add a second font.
-- **Don't** add a second filled action color, or put a shadow on anything but a tooltip.
+- **Don't** add a second filled action color, or put a shadow on anything but a tooltip and the celebrations.
+- **Don't** reduce or remove an animation on this list unless Nate asks. Calm means layout and color, not stillness.
 - **Don't** add a chart, component, icon, or animation library. Icons are inline SVG on a 24px grid, 1.75 stroke.
 - **Don't** nest cards, or use unicode glyphs as icons.
 - **Don't** add motion that isn't on the allowed list in the Motion section. Every animation is switched off under `prefers-reduced-motion`.
