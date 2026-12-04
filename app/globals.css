@@ -139,6 +139,26 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Installed to the home screen (app/layout.tsx puts data-standalone on <html>): no scrollbar,
+   like a native app. iPhone won't hide the page's own scroll bar with CSS (WebKit bug 236586),
+   so here the page stops scrolling and <body> scrolls inside it instead, with its bar hidden.
+   Fixed things (tab bar, sheets, the launch moment) still pin to the screen. Tapping the
+   status bar can't reach an inner scroller, so tapping the current tab scrolls to the top
+   instead (components/nav.tsx). In a browser tab nothing changes. */
+html[data-standalone] {
+  height: 100%;
+  overflow: hidden;
+}
+html[data-standalone] body {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+html[data-standalone] body::-webkit-scrollbar {
+  display: none;
+}
+
 /* Titles: the same font as the body, set semibold with tighter letter spacing.
    Unlayered on purpose, so it wins over any font-weight or tracking utility on the same element. */
 .font-display {
