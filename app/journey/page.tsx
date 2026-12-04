@@ -9,7 +9,7 @@ import { Card, ChevronIcon, EmptyState, PageHeader, SegmentedNav, summaryClass, 
 import { requireMember } from "@/lib/auth";
 import { formatDate, lastDays } from "@/lib/format";
 import { getFamilyDistance, getFamilyPace, getFamilyToday, getJourneys } from "@/lib/queries";
-import { stravaConfigured, syncStrava } from "@/lib/strava";
+import { PAGE_STRAVA_MS, stravaConfigured, syncStrava } from "@/lib/strava";
 
 // The time ranges for "How far we've come". days = how far back to count; null = everything.
 const RANGES = [
@@ -25,8 +25,9 @@ const RANGES = [
 export default async function JourneyPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const me = await requireMember();
   // Pull your new Strava activities first (at most every 10 minutes, like Today), so your miles
-  // from today are on the journeys when you look. A Strava outage must never break the page.
-  await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
+  // from today are on the journeys when you look. Strava gets 4 seconds, then this visit skips it.
+  // Awaited, so it never overlaps the page's own queries. A Strava outage must never break the page.
+  await syncStrava(me, false, AbortSignal.timeout(PAGE_STRAVA_MS)).catch((err) => console.error("Strava sync skipped:", err));
   const chosen = (await searchParams).range;
   const range = RANGES.find((r) => r.key === chosen) ?? RANGES[3];
   // "the last 30 days" includes today, so it starts 29 days back.
