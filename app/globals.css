@@ -52,6 +52,10 @@
   --color-heart-ink: var(--heart-ink);
   --color-heart-100: var(--heart-100);
   --color-gold: var(--gold);
+  /* Game numbers (sql/26, DESIGN.md "The Two Ledgers Rule"): ochre text means a game number. */
+  --color-game: var(--viz-1);
+  --color-game-100: var(--viz-track);
+  --color-coin: var(--viz-month-1);
   --color-strava: var(--strava);
   --color-strava-ink: var(--strava-ink);
 
@@ -1341,4 +1345,96 @@ html[data-launch] .splash {
 }
 @media (prefers-reduced-motion: reduce) {
   .prize-shine { animation: none; background-image: none; transform: none; }
+}
+
+/* ============================================================================================
+   The game layer (sql/26). Rows for each of these are in DESIGN.md's motion table.
+   ============================================================================================ */
+
+/* Coin flight: three coins arc from what you tapped into the header's count. */
+@keyframes coin-fly {
+  0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  12% { opacity: 1; }
+  50% { transform: translate(calc(var(--dx) * 0.5), calc(var(--dy) * 0.5 + var(--lift))) scale(1); }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.75); opacity: 0.2; }
+}
+.coin-fly {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  width: 18px;
+  height: 18px;
+  animation: coin-fly 650ms var(--ease-out-expo) both;
+}
+
+/* The runner: arms and legs swing in opposite pairs; --stride sets the pace (faster on a sprint). */
+@keyframes stride {
+  0%, 100% { transform: rotate(32deg); }
+  50% { transform: rotate(-32deg); }
+}
+.run-leg-f, .run-arm-b { animation: stride var(--stride, 520ms) ease-in-out infinite; }
+.run-leg-b, .run-arm-f { animation: stride var(--stride, 520ms) ease-in-out infinite reverse; }
+
+/* Character breath: a slow 2px bob on the Me tab. */
+@keyframes breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+.breathe { animation: breathe 3s ease-in-out infinite; }
+
+/* A new hat or top drops on and settles. */
+@keyframes gear-drop {
+  0% { transform: translateY(-14px); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.gear-drop { animation: gear-drop 420ms var(--ease-spring) both; }
+
+/* Locker drop: a bought item lands in its slot with one bounce. */
+@keyframes locker-drop {
+  0% { transform: translateY(-24px) scale(0.9); opacity: 0; }
+  70% { transform: translateY(2px) scale(1.02); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.locker-drop { animation: locker-drop 420ms var(--ease-spring) both; }
+
+/* Speed lines behind a sprinting runner. */
+@keyframes speed-lines {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-8px); }
+}
+.speed-lines { animation: speed-lines 600ms var(--ease-out-expo) both; }
+
+/* The spin's pointer ticks as each peg passes. */
+@keyframes peg-tick {
+  50% { transform: rotate(-16deg); }
+}
+.peg-tick { animation: peg-tick 120ms ease-out; transform-origin: 50% 20%; }
+
+/* The undo toast's timer line drains over 5 seconds and pauses on hover. */
+@keyframes undo-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.undo-drain { transform-origin: left; animation: undo-drain 5s linear both; }
+.undo-toast:hover .undo-drain { animation-play-state: paused; }
+
+/* The store's item sheet: the same motion as the app's other sheets (Sheet row in DESIGN.md). */
+.game-sheet { animation: sheet-up 380ms var(--ease-out-expo); }
+.game-backdrop { animation: backdrop-in 300ms ease-out; }
+@media (min-width: 40rem) {
+  .game-sheet { animation-name: sheet-pop; }
+}
+
+/* The family-name confetti cannon (an easter egg). */
+@keyframes cannon {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; }
+}
+.cannon-piece { position: fixed; z-index: 70; pointer-events: none; animation: cannon 1400ms cubic-bezier(0.2, 0.7, 0.4, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-fly, .cannon-piece { display: none; }
+  .run-leg-f, .run-leg-b, .run-arm-f, .run-arm-b, .breathe, .gear-drop, .locker-drop,
+  .speed-lines, .peg-tick, .undo-drain, .game-sheet, .game-backdrop { animation: none; }
 }

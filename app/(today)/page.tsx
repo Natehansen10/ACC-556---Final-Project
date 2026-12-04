@@ -62,6 +62,9 @@ import { stravaConfigured, syncStrava } from "@/lib/strava";
 import { stravaTypeLabel } from "@/lib/strava-types";
 import { getWorkouts } from "@/lib/workouts";
 import { getUpcomingPlans } from "@/lib/plans";
+import { settleQuietly } from "@/lib/tokens";
+import { SECRETS, findServerSecrets } from "@/lib/secrets";
+import { SecretToast } from "@/components/game/secret-toast";
 
 // Messages after coming back from strava.com (?strava=...).
 const STRAVA_NOTICES: Record<string, { ok: boolean; text: string }> = {
@@ -112,6 +115,10 @@ export default async function TodayPage({
   // Milestones: check everyone's totals against the lines and save what's newly crossed (sql/22).
   // Like Strava, a failure here must never break Today.
   await earnMilestones(me.family_id).catch((err) => console.error("Milestones failed:", err));
+  // The game (sql/26): pay tokens for anything new (Strava, medallions), and look for secrets.
+  // Like milestones, the game must never break Today.
+  await settleQuietly(me.id, me.timezone, me.today);
+  const newSecrets = await findServerSecrets(me.id, me.today).catch(() => [] as string[]);
 
   const [members, cells, pulse, newCheers, workouts, repGoals, challenges, nextEvent, uncelebrated, moments, weekMiles, historyMedals] = await Promise.all([
     getFamilyMembers(me.family_id),
@@ -507,6 +514,9 @@ export default async function TodayPage({
 
       {/* Milestones you crossed since your last visit: the full-screen moment or a toast, once. */}
       {uncelebrated.length > 0 && <Celebration moments={uncelebrated} />}
+      {uncelebrated.length === 0 && newSecrets.length > 0 && (
+        <SecretToast names={newSecrets.map((c) => SECRETS[c]?.name ?? c)} />
+      )}
     </div>
   );
 }
