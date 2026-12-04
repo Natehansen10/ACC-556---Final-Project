@@ -19,9 +19,6 @@ export { STRAVA_SPORT_TYPES } from "./strava-types";
 
 const STRAVA = "https://www.strava.com";
 const SYNC_EVERY_MINUTES = 10;
-// Every call to Strava gives up after this long. Without it, a slow Strava could hold a page or
-// a button for the whole minute Vercel allows before anything showed.
-const STRAVA_TIMEOUT_MS = 10_000;
 
 export function stravaConfigured(): boolean {
   return Boolean(process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET);
@@ -55,7 +52,7 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
       client_secret: process.env.STRAVA_CLIENT_SECRET,
       ...body,
     }),
-    cache: "no-store", signal: AbortSignal.timeout(STRAVA_TIMEOUT_MS),
+    cache: "no-store",
   });
   if (!res.ok) throw new Error(`Strava token request failed (${res.status})`);
   return (await res.json()) as TokenResponse;
@@ -159,7 +156,7 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
   const after = Math.floor(new Date(`${me.month}T00:00:00Z`).getTime() / 1000) - 14 * 3600;
   const res = await fetch(`${STRAVA}/api/v3/athlete/activities?after=${after}&per_page=100`, {
     headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store", signal: AbortSignal.timeout(STRAVA_TIMEOUT_MS),
+    cache: "no-store",
   });
   if (!res.ok) throw new Error(`Strava activities request failed (${res.status})`);
   const activities = (await res.json()) as StravaActivity[];
@@ -263,7 +260,7 @@ async function fetchBestEfforts(
   for (const r of runs) {
     const res = await fetch(`${STRAVA}/api/v3/activities/${r.id}?include_all_efforts=false`, {
       headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store", signal: AbortSignal.timeout(STRAVA_TIMEOUT_MS),
+      cache: "no-store",
     });
     if (res.status === 429) throw new RateLimited("Strava request limit reached");
     if (res.ok) {
@@ -336,7 +333,7 @@ export async function importStravaHistory(me: CurrentMember): Promise<number | n
   for (let page = 1; page <= HISTORY_MAX_PAGES; page++) {
     const res = await fetch(
       `${STRAVA}/api/v3/athlete/activities?after=${after}&before=${before}&per_page=${HISTORY_PAGE_SIZE}&page=${page}`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(STRAVA_TIMEOUT_MS) },
+      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
     );
     if (!res.ok) throw new Error(`Strava activities request failed (${res.status})`);
     const activities = (await res.json()) as StravaActivity[];
@@ -469,7 +466,7 @@ export async function disconnectStrava(memberId: string): Promise<void> {
     await fetch(`${STRAVA}/oauth/deauthorize`, {
       method: "POST",
       headers: { Authorization: `Bearer ${c.access_token}` },
-      cache: "no-store", signal: AbortSignal.timeout(STRAVA_TIMEOUT_MS),
+      cache: "no-store",
     }).catch(() => undefined); // already revoked on Strava's side is fine
   }
   await sql.begin(async (tx) => {
