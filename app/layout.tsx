@@ -50,8 +50,12 @@ export const metadata: Metadata = {
 };
 
 // viewport-fit=cover lets the phone tab bar sit above the home indicator (safe-area inset).
+// maximumScale/userScalable: no pinch-zoom on pages, and no zoom-in when a text box gets focus
+// (globals.css also sets touch-action on <html>, which is what iOS Safari honors). Maps still zoom.
 export const viewport: Viewport = {
   viewportFit: "cover",
+  maximumScale: 1,
+  userScalable: false,
   themeColor: "#f7f1e8",
 };
 
