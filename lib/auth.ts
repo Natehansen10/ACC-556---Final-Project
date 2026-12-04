@@ -23,12 +23,14 @@ export type CurrentMember = {
 };
 
 // cache(): runs once per request, however many components ask.
+// getClaims() checks the login token's signature on this server with Supabase's public key,
+// so a page no longer waits on a round trip to Supabase Auth before it can start
+// (proxy.ts has already refreshed the token if it was about to run out).
 export const getSessionUser = cache(async () => {
   const supabase = await createSupabase();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user ? { id: user.id, email: user.email ?? "" } : null;
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  return claims?.sub ? { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" } : null;
 });
 
 export const getCurrentMember = cache(async (): Promise<CurrentMember | null> => {
