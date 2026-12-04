@@ -132,6 +132,12 @@
   will-change: transform;
 }
 
+/* Pages don't pinch-zoom or double-tap-zoom, like a native app. Scrolling still works both ways.
+   The maps opt back in: Leaflet sets touch-action:none on its own box and does the pinch itself. */
+html {
+  touch-action: pan-x pan-y;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
