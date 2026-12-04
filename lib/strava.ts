@@ -19,6 +19,12 @@ export { STRAVA_SPORT_TYPES } from "./strava-types";
 
 const STRAVA = "https://www.strava.com";
 const SYNC_EVERY_MINUTES = 10;
+// Every call to Strava gives up after this long, so a slow Strava can never hold a page or a
+// button for the full minute Vercel allows. A timed-out call throws, and every caller already
+// treats a Strava error as "skip it this time".
+const STRAVA_TIMEOUT_MS = 10_000;
+// One time limit for a call: the caller's own deadline when it has one, else the default.
+const deadline = (signal?: AbortSignal) => signal ?? AbortSignal.timeout(STRAVA_TIMEOUT_MS);
 
 export function stravaConfigured(): boolean {
   return Boolean(process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET);
@@ -43,7 +49,7 @@ type TokenResponse = {
   athlete?: { id: number };
 };
 
-async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
+async function tokenRequest(body: Record<string, string>, signal?: AbortSignal): Promise<TokenResponse> {
   const res = await fetch(`${STRAVA}/oauth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -53,6 +59,7 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
       ...body,
     }),
     cache: "no-store",
+    signal: deadline(signal),
   });
   if (!res.ok) throw new Error(`Strava token request failed (${res.status})`);
   return (await res.json()) as TokenResponse;
@@ -95,9 +102,9 @@ async function getConnection(memberId: string): Promise<Connection | null> {
 }
 
 // Access tokens last 6 hours. When one has expired, swap the refresh token for a new pair.
-async function freshAccessToken(memberId: string, c: Connection): Promise<string> {
+async function freshAccessToken(memberId: string, c: Connection, signal?: AbortSignal): Promise<string> {
   if (!c.expired) return c.access_token;
-  const t = await tokenRequest({ refresh_token: c.refresh_token, grant_type: "refresh_token" });
+  const t = await tokenRequest({ refresh_token: c.refresh_token, grant_type: "refresh_token" }, signal);
   await sql`
     UPDATE public.strava_connections
     SET access_token = ${t.access_token},
@@ -157,6 +164,7 @@ export async function syncStrava(me: CurrentMember, force = false): Promise<Sync
   const res = await fetch(`${STRAVA}/api/v3/athlete/activities?after=${after}&per_page=100`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
+    signal: deadline(),
   });
   if (!res.ok) throw new Error(`Strava activities request failed (${res.status})`);
   const activities = (await res.json()) as StravaActivity[];
@@ -261,6 +269,7 @@ async function fetchBestEfforts(
     const res = await fetch(`${STRAVA}/api/v3/activities/${r.id}?include_all_efforts=false`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
+      signal: deadline(),
     });
     if (res.status === 429) throw new RateLimited("Strava request limit reached");
     if (res.ok) {
@@ -333,7 +342,7 @@ export async function importStravaHistory(me: CurrentMember): Promise<number | n
   for (let page = 1; page <= HISTORY_MAX_PAGES; page++) {
     const res = await fetch(
       `${STRAVA}/api/v3/athlete/activities?after=${after}&before=${before}&per_page=${HISTORY_PAGE_SIZE}&page=${page}`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
+      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: deadline() },
     );
     if (!res.ok) throw new Error(`Strava activities request failed (${res.status})`);
     const activities = (await res.json()) as StravaActivity[];
@@ -467,6 +476,7 @@ export async function disconnectStrava(memberId: string): Promise<void> {
       method: "POST",
       headers: { Authorization: `Bearer ${c.access_token}` },
       cache: "no-store",
+      signal: deadline(),
     }).catch(() => undefined); // already revoked on Strava's side is fine
   }
   await sql.begin(async (tx) => {
