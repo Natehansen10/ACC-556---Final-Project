@@ -124,13 +124,11 @@ function BrandMark() {
 // Runs before the first paint. The first page load of a visit (a new tab, or opening the
 // installed app) gets data-launch on <html>, which switches on the launch moment in
 // globals.css. Later loads in the same visit (a refresh, coming back from Strava) skip it.
-// Opened from the home screen, <html> also gets data-standalone, which hides the scrollbar
-// (globals.css, "Installed to the home screen").
-const launchScript = `try{var d=document.documentElement;if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)d.setAttribute("data-standalone","");if(!sessionStorage.getItem("fht-launched")){sessionStorage.setItem("fht-launched","1");d.setAttribute("data-launch","")}}catch(e){}`;
+const launchScript = `try{if(!sessionStorage.getItem("fht-launched")){sessionStorage.setItem("fht-launched","1");document.documentElement.setAttribute("data-launch","")}}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    // suppressHydrationWarning: the script above may add data-launch and data-standalone before React starts.
+    // suppressHydrationWarning: the script above may add data-launch before React starts.
     <html lang="en" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
         <script dangerouslySetInnerHTML={{ __html: launchScript }} />

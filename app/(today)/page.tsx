@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { after } from "next/server";
 import {
   cheer,
   disconnectStrava,
@@ -96,11 +95,9 @@ export default async function TodayPage({
   searchParams: Promise<{ strava?: string; password?: string; joined?: string }>;
 }) {
   const me = await requireMember();
-  // Strava's webhook already brings new activities in within seconds of an upload. This sync
-  // (at most every 10 minutes) is only a safety net, so it runs after the page has been sent
-  // (after()) instead of making you wait on Strava before you see anything. Whatever it finds
-  // shows on your next visit. A Strava outage must never break the page, so errors are only logged.
-  after(() => syncStrava(me).catch((err) => console.error("Strava sync failed:", err)));
+  // Pull new Strava activities first (at most every 10 minutes), so auto check-ins show below.
+  // A Strava outage must never break the page, so errors are only logged.
+  await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
   const params = await searchParams;
   const notice =
     params.password === "updated"
@@ -112,15 +109,14 @@ export default async function TodayPage({
   // On the 1st, yesterday belongs to last month. If that month's prize is already awarded, it is
   // closed, so the "yesterday" buttons are not offered.
   const yesterdayMonth = `${me.yesterday.slice(0, 7)}-01`;
-
   const yesterdayClosed =
     yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
 
   // Milestones: check everyone's totals against the lines and save what's newly crossed (sql/22).
-  // Then the game (sql/26) pays tokens for anything new (Strava, medallions), and looks for secrets.
-  // These run one after another on purpose: run side by side (Dec 4, PR 65) they held the
-  // database connection pool and Today never finished loading. None may ever break Today.
+  // Like Strava, a failure here must never break Today.
   await earnMilestones(me.family_id).catch((err) => console.error("Milestones failed:", err));
+  // The game (sql/26): pay tokens for anything new (Strava, medallions), and look for secrets.
+  // Like milestones, the game must never break Today.
   await settleQuietly(me.id, me.timezone, me.today);
   const newSecrets = await findServerSecrets(me.id, me.today).catch(() => [] as string[]);
 
