@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import type { ActionState } from "@/app/actions";
 import { formatNames } from "@/lib/format";
 import { Alert, HeartIcon, quietButtonClass } from "./ui";
+import { markCoinSource } from "./game/coin-chip";
 
 type ButtonAction = (prev: ActionState) => Promise<ActionState>;
 
@@ -48,7 +49,10 @@ export function CheerButton({
         aria-pressed={shown}
         aria-label={shown ? `Cheered. ${who}. Tap to take it back.` : who ? `${label}. ${who}.` : label}
         title={who || label}
-        onClick={() => buzz(shown ? 8 : [10, 40, 14])}
+        onClick={(e) => {
+          buzz(shown ? 8 : [10, 40, 14]);
+          markCoinSource(e.currentTarget);
+        }}
         className={`relative inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border px-2.5 text-sm font-semibold tabular-nums press ${
           shown
             ? "border-transparent bg-heart-100 text-heart-ink"

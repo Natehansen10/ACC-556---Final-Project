@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { settleQuietly } from "@/lib/tokens";
 import type { TransactionSql } from "postgres";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -475,6 +476,8 @@ export async function logCheckin(
     }
     return fail(err);
   }
+  // The game (sql/26): pay or take back tokens now, so the coins fly while you watch.
+  await settleQuietly(me.id, me.timezone, me.today);
   refresh();
   return { ok: true, message: "Checked in." };
 }
@@ -498,6 +501,8 @@ export async function undoCheckin(
   } catch (err) {
     return fail(err);
   }
+  // The game (sql/26): pay or take back tokens now, so the coins fly while you watch.
+  await settleQuietly(me.id, me.timezone, me.today);
   refresh();
   return { ok: true, message: "Check-in removed." };
 }
@@ -535,6 +540,8 @@ export async function cheer(checkinId: string, _prev: ActionState): Promise<Acti
   } catch (err) {
     return fail(err);
   }
+  // The game (sql/26): pay or take back tokens now, so the coins fly while you watch.
+  await settleQuietly(me.id, me.timezone, me.today);
   refresh();
   return { ok: true, message: "Cheered." };
 }
@@ -550,6 +557,8 @@ export async function uncheer(checkinId: string, _prev: ActionState): Promise<Ac
   } catch (err) {
     return fail(err);
   }
+  // The game (sql/26): pay or take back tokens now, so the coins fly while you watch.
+  await settleQuietly(me.id, me.timezone, me.today);
   refresh();
   return { ok: true, message: "Cheer removed." };
 }

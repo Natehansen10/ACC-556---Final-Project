@@ -6,6 +6,9 @@ import { signOut } from "@/app/actions";
 import { TabBar, TopNav } from "@/components/nav";
 import { Splash } from "@/components/splash";
 import { getCurrentMember } from "@/lib/auth";
+import { getBalance } from "@/lib/tokens";
+import { CoinChip } from "@/components/game/coin-chip";
+import { FamilyName } from "@/components/game/eggs";
 import "./globals.css";
 
 // One font for the whole app: Inter. It is downloaded at build time and served from this site
@@ -56,17 +59,20 @@ export const viewport: Viewport = {
 // pages move to a tab bar at the bottom. Hidden pieces on /login and /setup.
 async function Header() {
   const me = await getCurrentMember().catch(() => null);
+  // The game's coin count (sql/26). Hidden until that SQL runs, and never allowed to break the header.
+  const balance = me ? await getBalance(me.id).catch(() => null) : null;
   return (
     <>
       <header className="border-b border-divider bg-background pt-[env(safe-area-inset-top)] text-foreground">
         <div className="mx-auto flex min-h-14 max-w-4xl items-center justify-between gap-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:max-w-[96rem] lg:px-8">
           <Link href="/" className="flex min-w-0 items-center gap-2.5 py-3 font-display text-lg leading-tight">
             {!me && <BrandMark />}
-            <span className="truncate">{me ? me.family_name : "Family Health Tracker"}</span>
+            {me ? <FamilyName name={me.family_name} /> : <span className="truncate">Family Health Tracker</span>}
           </Link>
           {me && (
             <div className="flex shrink-0 items-center gap-2">
               <TopNav />
+              {balance !== null && <CoinChip balance={balance} />}
               <form action={signOut} className="flex items-center sm:ml-2 sm:border-l sm:border-divider sm:pl-3">
                 <Link
                   href={`/people/${me.id}`}

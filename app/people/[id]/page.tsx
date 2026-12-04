@@ -27,6 +27,8 @@ import { getDeepDive } from "@/lib/deep-dive";
 import { getFamilyGoals } from "@/lib/queries";
 import { findReport, runReport } from "@/lib/reports";
 import { getWorkouts, type Workout } from "@/lib/workouts";
+import { getLooks } from "@/lib/store";
+import { BannerArt, FrameArt, Portrait } from "@/components/game/art";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKS = 26;
@@ -50,6 +52,8 @@ export default async function PersonPage({
   if (!person) notFound();
 
   const isMe = person.id === me.id;
+  // Their game look (sql/26). Null until the game is switched on, and the page stays as it was.
+  const look = (await getLooks([person.id]).catch(() => new Map())).get(person.id) ?? null;
   const first = person.full_name.split(" ")[0];
   // The grid ends on this week's Saturday, so today sits in the last column.
   const dow = new Date(`${me.today}T00:00:00Z`).getUTCDay();
@@ -140,9 +144,23 @@ export default async function PersonPage({
           <ChevronIcon className="h-4 w-4 rotate-180" />
           Family
         </Link>
+        {look?.banner && (
+          <BannerArt id={look.banner} className="rise mt-1 mb-2 block h-20 w-full overflow-hidden rounded-[20px]" />
+        )}
         <div className="mt-1 flex items-center gap-4">
           {person.avatar_url ? (
-            <Avatar id={person.id} name={person.full_name} size={72} photo={person.avatar_url} />
+            <span className="relative shrink-0">
+              <Avatar id={person.id} name={person.full_name} size={72} photo={person.avatar_url} />
+              {look?.frame && (
+                <span className="pointer-events-none absolute -inset-1.5">
+                  <FrameArt id={look.frame} />
+                </span>
+              )}
+            </span>
+          ) : look ? (
+            <span className="h-[84px] w-[84px] shrink-0">
+              <Portrait look={look} />
+            </span>
           ) : (
             <span
               aria-hidden

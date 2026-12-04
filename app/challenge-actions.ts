@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { settleQuietly } from "@/lib/tokens";
 import type postgres from "postgres";
 import type { ActionState } from "@/app/actions";
 import { getCurrentMember } from "@/lib/auth";
@@ -125,6 +126,7 @@ export async function logReps(
   } catch (err) {
     return fail(err);
   }
+  await settleQuietly(me.id, me.timezone, me.today); // the game (sql/26): reps pay tokens
   refresh();
   return { ok: true, message: total >= target ? `Done: ${total.toLocaleString("en-US")}.` : `${total} of ${target}.` };
 }
@@ -150,6 +152,7 @@ export async function undoLastSet(goalId: string, date: string, _prev: ActionSta
   } catch (err) {
     return fail(err);
   }
+  await settleQuietly(me.id, me.timezone, me.today); // the game (sql/26): reps pay tokens
   refresh();
   return { ok: true, message: "Last set removed." };
 }
@@ -168,6 +171,7 @@ export async function clearRepDay(goalId: string, date: string, _prev: ActionSta
   } catch (err) {
     return fail(err);
   }
+  await settleQuietly(me.id, me.timezone, me.today); // the game (sql/26): reps pay tokens
   refresh();
   return { ok: true, message: "Day cleared." };
 }
