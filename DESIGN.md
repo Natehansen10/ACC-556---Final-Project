@@ -229,6 +229,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Motion | Where | Duration | Easing |
 | --- | --- | --- | --- |
 | Press | Buttons, the check-in row, nav links, segments dip to 97% while held (98% for the 64px check-in row). Disabled controls don't move. | 200ms | `--ease-out-expo` |
+| Tile lift | The family tiles on Today. The whole tile opens that person's page. With a mouse it lifts 2px and its hairline darkens to stone-500; pressing it dips to 98%. Phones get the press only. No shadow, so the page stays flat. | 200ms | `--ease-out-expo` |
 | Sliding pill | One pill slides between tabs (TabBar, TopNav) and segments (SegmentedNav). It slides on tap, is placed without animation on first render and on resize, and retargets from wherever it is on rapid taps. | 450ms | `--ease-spring` |
 | Check-in pop | The check mark lands after a tap. | 420ms | `--ease-out-expo` |
 | Color changes | Hover, active tab label, done state. | 150 to 200ms | default |
@@ -256,7 +257,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
 - **Durations:** 150 to 450ms for anything a tap causes.
 - **Only `transform` and `opacity` animate** (plus plain color changes). Never width, height, top, left, or margin. The measured pills set their width in one step and slide with `transform`.
-- **Reduced motion** (`prefers-reduced-motion: reduce`): no press dip, no slide (the pill jumps to its place), no check-in pop. The global rule in `globals.css` sets every transition to 0ms.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): no press dip, no tile lift, no slide (the pill jumps to its place), no check-in pop. The global rule in `globals.css` sets every transition to 0ms.
 - Adding a new motion means adding a row to this table first.
 
 ### Loading screens: removed
