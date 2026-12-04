@@ -184,11 +184,16 @@ export default async function TodayPage({
     const firstName = m.full_name.split(" ")[0];
     const theirWorkouts = workouts.filter((w) => w.member_id === m.id);
     return (
-      <div className="rounded-[24px] border border-divider bg-surface p-3.5">
-        {/* The name opens their page. The arrow previews today's workout (hover, tap,
-            or keyboard focus) and opens the "Today's workout" card on their page. */}
+      <div className="tile-lift relative rounded-[24px] border border-divider bg-surface p-3.5">
+        {/* The whole tile opens their page: the name's link stretches over the card (tile-link).
+            The arrow, the week badge and the cheer hearts sit above it (relative z-10). The arrow
+            previews today's workout (hover, tap, or keyboard focus) and opens the "Today's
+            workout" card on their page. */}
         <div className="-m-1 flex items-center gap-1">
-        <Link href={`/people/${m.id}`} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1">
+        <Link
+          href={`/people/${m.id}`}
+          className="tile-link group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 after:absolute after:inset-0 after:rounded-[24px] after:content-['']"
+        >
           <Avatar
             id={m.id}
             name={m.full_name}
@@ -236,7 +241,7 @@ export default async function TodayPage({
                       {g.title}
                     </p>
                     <p
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                      className={`relative z-10 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                         week >= g.frequency_per_week ? "bg-success-100 text-success-700" : "bg-accent-100 text-muted"
                       }`}
                       title={`${week} of ${g.frequency_per_week} this week`}
@@ -248,13 +253,15 @@ export default async function TodayPage({
                   <div className="flex items-end justify-between gap-2">
                     <DayDots goal={g} days={days} today={me.today} compact />
                     {latest?.checkin_id && (
-                      <CheerButton
-                        key={latest.checkin_id}
-                        action={(latest.cheered_by_me ? uncheer : cheer).bind(null, latest.checkin_id)}
-                        cheered={latest.cheered_by_me}
-                        label={latest.day === me.today ? `Cheer ${m.full_name.split(" ")[0]}` : `Cheer ${m.full_name.split(" ")[0]}'s ${formatWeekday(latest.day)}`}
-                        names={cheerNames(latest, me.full_name)}
-                      />
+                      <span className="relative z-10">
+                        <CheerButton
+                          key={latest.checkin_id}
+                          action={(latest.cheered_by_me ? uncheer : cheer).bind(null, latest.checkin_id)}
+                          cheered={latest.cheered_by_me}
+                          label={latest.day === me.today ? `Cheer ${m.full_name.split(" ")[0]}` : `Cheer ${m.full_name.split(" ")[0]}'s ${formatWeekday(latest.day)}`}
+                          names={cheerNames(latest, me.full_name)}
+                        />
+                      </span>
                     )}
                   </div>
                   {note && <p className="text-sm text-foreground/85 text-pretty">&ldquo;{note}&rdquo;</p>}
@@ -464,7 +471,7 @@ export default async function TodayPage({
         <Card className="rise [animation-delay:160ms]">
           <h2 className={titleClass}>Invite your family</h2>
           <p className="mt-1 mb-4 text-sm text-muted text-pretty">
-            It&apos;s just you so far. Send the invite link and everyone&apos;s progress shows up here.
+            Just you so far. Invite everyone to see their progress here.
           </p>
           <Link href="/family" className={buttonClass}>
             Get the invite link
@@ -712,8 +719,7 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
     return (
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-4">
         <p className="max-w-md text-sm text-muted text-pretty">
-          Use Strava? Connect it and your runs, walks, and rides check in matching goals for you.
-          The family sees each workout, and your distance totals on Volume.
+          Connect Strava and your workouts check in matching goals for you. Your family sees them too.
         </p>
         {/* A plain link, not a form: the route redirects to strava.com. */}
         <a
@@ -740,7 +746,7 @@ async function StravaPanel({ memberId, hasGoals }: { memberId: string; hasGoals:
         </span>
       </summary>
       <div className="mt-2 flex flex-col gap-3">
-        <p className="text-sm text-muted">Your recent activities. Your family can see each workout too: on the Pulse, on your tile, and on your page.</p>
+        <p className="text-sm text-muted">Recent activities. Your family sees these too.</p>
         {activities.length === 0 ? (
           <p className="text-sm text-muted">No Strava activities this month yet.</p>
         ) : (

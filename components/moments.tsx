@@ -52,7 +52,7 @@ function momentPhrase(m: EarnedMilestone): string {
 // 60 days with everyone's results.
 export function EventList({ events, meId, isAdmin }: { events: FamilyEvent[]; meId: string; isAdmin: boolean }) {
   if (events.length === 0) {
-    return <p className="text-sm text-muted text-pretty">Nothing on the calendar yet. Add a race, a hike, or a trip, and everyone can tap &ldquo;I&apos;m in.&rdquo;</p>;
+    return <p className="text-sm text-muted text-pretty">Nothing planned yet. Add a race, hike or trip, and the family can join.</p>;
   }
   return (
     <ul className="flex flex-col divide-y divide-divider">

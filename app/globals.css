@@ -105,6 +105,23 @@
     transform: scale(0.98);
   }
 }
+/* A whole card that opens a page (the family tiles on Today). Its link stretches over the card
+   (.tile-link with an ::after); buttons inside sit above it with `relative z-10`. With a mouse the
+   card lifts 2px and its hairline darkens; pressing the link dips it to 98%. Still flat: no shadow. */
+@utility tile-lift {
+  transition:
+    transform 200ms var(--ease-out-expo),
+    border-color 200ms;
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+      border-color: var(--color-accent-500);
+    }
+  }
+  &:has(.tile-link:active) {
+    transform: scale(0.98);
+  }
+}
 /* The sliding pill behind the current tab or segment. Only transform moves. */
 @utility pill-slide {
   transition: transform 450ms var(--ease-spring);
@@ -1151,9 +1168,11 @@ html[data-launch] .splash {
   .ring-glow {
     display: none;
   }
-  /* No press dip. */
+  /* No press dip, no tile lift. */
   .press:active:not(:disabled),
-  .press-lg:active:not(:disabled) {
+  .press-lg:active:not(:disabled),
+  .tile-lift:hover,
+  .tile-lift:has(.tile-link:active) {
     transform: none;
   }
   /* Launch: the mark and the name are simply there, then the whole screen fades away. */

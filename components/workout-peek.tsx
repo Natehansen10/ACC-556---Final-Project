@@ -37,7 +37,7 @@ export function WorkoutPeek({
   }, [open]);
 
   return (
-    <span ref={box} data-open={open || undefined} className="group/peek relative shrink-0">
+    <span ref={box} data-open={open || undefined} className="group/peek relative z-10 shrink-0">
       <Link
         href={href}
         aria-label={label}
