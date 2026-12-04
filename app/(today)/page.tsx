@@ -58,7 +58,7 @@ import {
   getTodayBoard,
   type TodayCell,
 } from "@/lib/queries";
-import { stravaConfigured, syncStrava } from "@/lib/strava";
+import { PAGE_STRAVA_MS, stravaConfigured, syncStrava } from "@/lib/strava";
 import { stravaTypeLabel } from "@/lib/strava-types";
 import { getWorkouts } from "@/lib/workouts";
 import { getUpcomingPlans } from "@/lib/plans";
@@ -96,8 +96,11 @@ export default async function TodayPage({
 }) {
   const me = await requireMember();
   // Pull new Strava activities first (at most every 10 minutes), so auto check-ins show below.
+  // Strava gets 4 seconds; if it's slower, this visit skips it (the webhook, the next visit or
+  // "Sync now" catch up). It is awaited on purpose: everything after it runs only once it is
+  // done, so it never shares the database with the milestone queries (the Dec 4 outage).
   // A Strava outage must never break the page, so errors are only logged.
-  await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
+  await syncStrava(me, false, AbortSignal.timeout(PAGE_STRAVA_MS)).catch((err) => console.error("Strava sync skipped:", err));
   const params = await searchParams;
   const notice =
     params.password === "updated"

@@ -24,6 +24,8 @@ const SYNC_EVERY_MINUTES = 10;
 // treats a Strava error as "skip it this time".
 const STRAVA_TIMEOUT_MS = 10_000;
 // One time limit for a call: the caller's own deadline when it has one, else the default.
+// Pages that sync on open (Today, Journey) give Strava this long in total, then skip it.
+export const PAGE_STRAVA_MS = 4_000;
 const deadline = (signal?: AbortSignal) => signal ?? AbortSignal.timeout(STRAVA_TIMEOUT_MS);
 
 export function stravaConfigured(): boolean {
@@ -152,19 +154,22 @@ function toRow(a: StravaActivity, memberId: string) {
 export type SyncResult = { imported: number; checkedIn: number } | null;
 
 // Steps 2 and 3. Skips quietly when not connected or synced recently (unless force).
-export async function syncStrava(me: CurrentMember, force = false): Promise<SyncResult> {
+// `signal`: an overall deadline for the Strava part (Today and Journey pass a short one, so a
+// slow Strava is skipped instead of making the page wait). The database writes only start once
+// Strava has answered, and the caller awaits the whole sync, so nothing overlaps other queries.
+export async function syncStrava(me: CurrentMember, force = false, signal?: AbortSignal): Promise<SyncResult> {
   if (!stravaConfigured()) return null;
   const c = await getConnection(me.id);
   if (!c || (!c.due && !force)) return null;
 
-  const token = await freshAccessToken(me.id, c);
+  const token = await freshAccessToken(me.id, c, signal);
 
   // This month's activities (Strava counts as proof, so it can fill in missed days this month).
   const after = Math.floor(new Date(`${me.month}T00:00:00Z`).getTime() / 1000) - 14 * 3600;
   const res = await fetch(`${STRAVA}/api/v3/athlete/activities?after=${after}&per_page=100`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
-    signal: deadline(),
+    signal: deadline(signal),
   });
   if (!res.ok) throw new Error(`Strava activities request failed (${res.status})`);
   const activities = (await res.json()) as StravaActivity[];
