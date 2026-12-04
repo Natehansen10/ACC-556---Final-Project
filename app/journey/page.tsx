@@ -1,4 +1,3 @@
-import { after } from "next/server";
 import { deleteJourney, setJourney } from "@/app/actions";
 import { setJourneyFinish } from "@/app/prize-actions";
 import { JourneyFinishForm } from "@/components/prize-forms";
@@ -25,10 +24,9 @@ const RANGES = [
 // so only people who connected Strava move the family along.
 export default async function JourneyPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const me = await requireMember();
-  // Strava's webhook already brings new activities in within seconds. This sync (at most every
-  // 10 minutes, like Today) is a safety net that runs after the page is sent, so the page never
-  // waits on Strava. A Strava outage must never break the page.
-  after(() => syncStrava(me).catch((err) => console.error("Strava sync failed:", err)));
+  // Pull your new Strava activities first (at most every 10 minutes, like Today), so your miles
+  // from today are on the journeys when you look. A Strava outage must never break the page.
+  await syncStrava(me).catch((err) => console.error("Strava sync failed:", err));
   const chosen = (await searchParams).range;
   const range = RANGES.find((r) => r.key === chosen) ?? RANGES[3];
   // "the last 30 days" includes today, so it starts 29 days back.

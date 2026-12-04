@@ -284,8 +284,7 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | --- | --- | --- | --- |
 | Press | Buttons, the check-in row, nav links, segments dip to 97% while held (98% for the 64px check-in row). Disabled controls don't move. | 200ms | `--ease-out-expo` |
 | Tile lift | The family tiles on Today. The whole tile opens that person's page. With a mouse it lifts 2px and its hairline darkens to stone-500; pressing it dips to 98%. Phones get the press only. No shadow, so the page stays flat. | 200ms | `--ease-out-expo` |
-| Sliding pill | One pill slides between tabs (TabBar, TopNav) and segments (SegmentedNav). It slides the moment a tab is tapped, before the new page arrives (on the phone tab bar the icon and label turn white with it), is placed without animation on first render and on resize, and retargets from wherever it is on rapid taps. | 450ms | `--ease-spring` |
-| Back to top | Tapping the phone tab you are already on glides the page back to the top (the native status-bar tap, which can't reach the page in the installed app). Already at the top, the tap reloads that page's default view. Reduced motion: it jumps. | browser smooth scroll | browser default |
+| Sliding pill | One pill slides between tabs (TabBar, TopNav) and segments (SegmentedNav). It slides on tap, is placed without animation on first render and on resize, and retargets from wherever it is on rapid taps. | 450ms | `--ease-spring` |
 | Check-in pop | The check mark lands after a tap. | 420ms | `--ease-out-expo` |
 | Color changes | Hover, active tab label, done state. | 150 to 200ms | default |
 | Rise | Cards fade up 8px when a page opens, staggered by 40 to 80ms. | 500ms | `--ease-out-expo` |
@@ -353,7 +352,7 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Header: page color with a 1px hairline under it. Family name in the title style (Inter 600), ink. "Sign out" in muted sans, 14px/500.
 - Desktop (TopNav): muted text links; the current page is a charcoal pill with white text. Each link is a 44px target. One pill slides between the links (it measures the current link, since the links have different widths).
 - Phone (TabBar): surface background, hairline on top, 64px plus the safe-area inset. The current tab is a charcoal pill holding its white icon and label. Six tabs: Today, Goals, Leaders (short for Leaderboard, which doesn't fit at this width), Trends, Volume, Journey, with 11px labels. One pill, a sixth of the bar wide, slides between them; the icon and label turn white over 200ms.
-- Installed to the home screen, the header and tab bar pad themselves by the safe-area insets, and there is no scrollbar: `<body>` scrolls inside a still page with its bar hidden (`html[data-standalone]` in globals.css), because iPhone won't hide the page's own bar. Each new page starts at the top. In a browser tab nothing changes.
+- Installed to the home screen, the header and tab bar pad themselves by the safe-area insets.
 
 ### Check-in button (CheckRow)
 - One per goal on Today. 64px tall, full width, 12px radius. 40px circle on the left, title in the middle (with "5× a week" under it only when the goal's name doesn't already say how often), "Tap when done" ("Tap" on phones) or "Done / tap to undo" on the right.
