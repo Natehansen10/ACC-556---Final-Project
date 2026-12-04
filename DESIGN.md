@@ -174,7 +174,7 @@ How this app sits on the nate-taste options menu. Numbers are field guide effect
 | Layout | Stacked cards on phones; goals left, family right on laptops. Large families switch to a face grid. |
 | Dark mode | None. Light only. |
 
-Effects in use: 01 easing and spring, 02 entrances (Rise), 05 microinteractions (press, pops, bursts), 07 text reveals (login, launch), 18 concentric corners, 21 optimistic check-ins, 23 reduced motion, 25 haptics (Android), 27 interruptible sliding pills, 33 earned celebrations, 39 sheets that ease in and out. Not in use: 14 layered shadows, 15 texture, 31 rolling digits (counts animate by counting up, not by rolling).
+Effects in use: 01 easing and spring, 02 entrances (Rise), 05 microinteractions (press, pops, bursts), 07 text reveals (login, launch), 18 concentric corners, 21 optimistic check-ins, 23 reduced motion, 25 haptics (Android), 27 interruptible sliding pills, 33 earned celebrations, 39 sheets that ease in and out, 17 bento (the store's This week), 29 tilt and glare (rare store items), 40 undo instead of confirm (purchases). Grounds appear only as banner art (contours, shippo, dunes, sunburst). Not in use: 14 layered shadows, 15 texture, 31 rolling digits (counts animate by counting up, not by rolling).
 
 ## Overview
 
@@ -221,6 +221,20 @@ Medallions are original SVG artwork (`lib/medallion-face.ts`), so they get their
 - **Locked**: grey and dashed, no shine.
 - **Celebration confetti** mixes ochre, heart, olive #5c6f5d, #b8893f, stone #4a4741 and a warm yellow #e3b04b. Confetti only, never UI.
 
+### Game (Play, the coin count)
+The game layer (sql/26) reuses the chart ochre, with its own token names so a search finds every game number.
+- **Game Ochre** `--color-game` (= `--viz-1` #9a6417, 4.9:1 on surface): token counts, prices, game laps, "+15" rows. Text, by exception (see The Two Ledgers Rule).
+- **Game Tint** `--color-game-100` (= `--viz-track` #efe0c2): affordable upgrade pills, found Secrets.
+- **Coin** `--color-coin` (= `--viz-month-1` #b8893f): the coin drawing and the undo toast's timer line. Never text.
+
+### Game art (illustration only)
+The character, gear, frames, banners and track scenes are original SVG (`components/game/art.tsx`). Like medallions, these colors are for the drawings only and nothing else in the UI may borrow them.
+- **Skins**: six from #f3d6bd to #5c3a25. **Hair**: six from #1f1a17 to #d9b46e, plus grey #8f8a84. A cheek dot uses the skin 18% darker.
+- **Gear**: tees in olive #5c6f5d, heart #b05a48, stone #6b665e and ochre #9a6417; the sweater is heart with cream stitching; trainers white #f2efe8 or ink.
+- **Frames**: olive #4f6150, heart #b05a48 with a small heart, laurel ochre #9a6417, gilded on the medallion gold rim gradient (#f6d77d to #8f6408).
+- **Banners**: textures from Grounds, used only as banner art: contours, shippo, dunes, sunburst.
+- **Tracks**: school is a rust lane #c98a5e with cream lines around grass #8fa77d; canyon, beach, city at night and the Moon each repaint the infield and sky.
+
 ### Chart palette (Trends only)
 - **Series Ochre** `--viz-1` #9a6417 (4.9:1 on surface), **Track** `--viz-track` #efe0c2 with a `--viz-track-edge` #9a6417 outline, month ramp oldest to newest `--viz-month-1` #b8893f, `--viz-month-2` #9a6417, `--viz-month-3` #6b4510, gridlines `--viz-grid` #e1dcd3, marks and goal ticks `--viz-ink` #1c1b1a. Text never uses series colors.
 
@@ -235,6 +249,7 @@ Medallions are original SVG artwork (`lib/medallion-face.ts`), so they get their
 **The Olive Means Done Rule.** Olive appears only for a completed check-in, a met target, a positive change, or a prize.
 **The No Red For Now Rule.** A month in progress is never shown as a red drop. It shows "on pace" or "behind pace" and a pace mark.
 **The One Dark Action Rule.** Charcoal is the only filled action color. One primary button per view. Strava keeps its own orange.
+**The Two Ledgers Rule.** Real numbers (check-ins, miles, Strava laps) are ink. Game numbers (tokens, prices, game laps) are ochre, and a token count always has a coin beside it. The two never share a number, and nothing in the game ever changes a real number. This is the one place text uses a series color.
 
 ## Typography
 
@@ -302,6 +317,18 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Race day | On the day, once the start time passes, a small heart beats twice, then rests, looping. Off under reduced motion. | 1400ms loop | ease in-out |
 | Prize shine | The prize card on Today: past the 90% prize line the bar turns ochre and a soft light sweeps across it every few seconds, after it grows in. Reduced motion: the color stays, the sweep doesn't. | 2.8s loop, after 0.9s | ease in-out |
 | Haptics | A short buzz on check-in, cheer, finishing the day, reaching a count goal, each reveal step, and celebrations (a longer pattern for a big one), on phones that support it (Android). | 8 to 120ms | n/a |
+| Coin flight | Earning tokens (a check-in, a cheer, a spin, a refund): three coins arc from what you tapped up to the header's coin count, 60ms apart, and the count counts up as the first lands. Spending flies four coins the other way, from the count to what you bought. Reduced motion: no coins, the number just changes. | 650ms each, count-up 600ms | `--ease-out-expo` |
+| Runner | Play, Track. Your character runs laps on the track faster as your laps-an-hour rate grows (one lap takes 12 seconds, down to 5 at high rates). Arms and legs swing in opposite pairs; the stride gets quicker on a sprint. Reduced motion: the runner stands at its place on the lap. | 520ms a stride | ease in-out (stride), linear (lap) |
+| Sprint | Tapping the track: the runner speeds up for about a second and speed lines flash behind it; the phone buzzes. Up to 200 taps a day. | 600ms lines | `--ease-out-expo` |
+| Away laps | Play, Track: "While you were gone, your runner did 3.0 laps" rises in as a card when you come back after 30 minutes or more. | 500ms (Rise) | `--ease-out-expo` |
+| Spin | Daily spin, unlocked by your first check-in. The server picks the prize first; the wheel turns four to six times and eases onto it while the pointer ticks at each peg, with a tiny buzz per tick. The prize line fades in under it. Reduced motion: the wheel jumps to the prize. | 4s, 120ms per tick | cubic-bezier(0.12, 0.8, 0.2, 1) |
+| Item sheet | Store: tapping an item eases its sheet up (the Sheet row's motion). | 380ms, 300ms backdrop | `--ease-out-expo`, ease-out |
+| Rare tilt | Store: rare items lean toward the mouse up to 7 degrees with a soft white glare that follows it, and spring back when it leaves. Mouse and pen only, not touch. Off under reduced motion. | 100ms follow, 400ms return | `--ease-spring` (return) |
+| Undo toast | After a purchase: a charcoal toast, "Headband is in your locker", with Undo. A coin-colored line under it drains over 5 seconds (paused on hover), then the toast slides away. | 5s | linear |
+| Locker drop | Me tab: a Secret you just found bounces into its slot once. | 420ms | `--ease-spring` |
+| Character breath | Me tab: your character bobs 2px, slowly, like breathing. | 3s loop | ease in-out |
+| Hat drop and Shuffle | Me tab: putting on gear drops the character a few px and settles it. Shuffle flips through six random looks in half a second and lands on the last. Reduced motion: Shuffle lands at once. | 420ms drop, 85ms per flip | `--ease-spring` |
+| Cannon | Easter egg: tap the family name in the header seven times quickly and confetti fires from it. | 1400ms | cubic-bezier(0.2, 0.7, 0.4, 1) |
 
 - **Easing tokens** (in `app/globals.css`): `--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)` for presses and pops, `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` for sliding pills (it overshoots a little, then settles).
 - **Durations:** 150 to 450ms for anything a tap causes.
@@ -402,6 +429,14 @@ Full rounding on buttons, segments, chips, day dots, place badges, progress bars
 - Signed-out visitors land here, so it reads as the product's landing page. Desktop (lg+): large headline, one-line pitch, and an example board on the left; the sign-in card on the right, vertically centered. Phones: headline and pitch, then the form (above the fold at 390x664), then the example board.
 - The example board reuses the day-dot marks, is `aria-hidden` and uses generic goal names only. No real names, stats, or quotes.
 - Signed out, the header shows the brand mark (an olive circle with a white check: the app icon without its cream tile) beside "Family Health Tracker".
+
+### Play (the game layer)
+- Reached from the coin count in the header (ochre number, coin, pill, 36px). No seventh tab. Hidden until sql/26 has run.
+- Three segments: **Track** (your runner, track picker, next unlock, the family track, the daily spin, upgrades), **Store** ("This week" bento of four with one big tile, then everything; a "How you earned it" ledger beside it), **Me** (the character builder and locker, then the Secrets shelf).
+- Store tiles are 24px row cards; owned items say "Owned" in olive. Buying is instant with a 5-second Undo, never "Are you sure?". A price you can't afford says "N more to go".
+- Upgrades are one-tap rows: the price pill is ochre on the game tint when you can afford it, muted "N more" when you can't.
+- Locked tracks are dashed chips with a lock and the lap count. Secrets not found are dashed cards with "???" and a hint.
+- The character shows on Play, the family track and a person's page. A person's page shows their banner above their name and their frame around their photo; with no photo, their framed character head replaces the initial. Photos stay the default everywhere else.
 
 ### Icons and link card
 - `app/icon.svg`: cream tile (#f7f1e8, the page color), olive circle (#4f6150), white check. The cream tile matches the app and stands out on dark and colored wallpapers. `app/apple-icon.png` and `app/favicon.ico` are rendered from it. `app/opengraph-image.png` is a 1200x630 screenshot of `design/link-card.html`.
