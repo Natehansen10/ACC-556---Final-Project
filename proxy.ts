@@ -35,10 +35,13 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // Must run before anything else reads the session (Supabase's Next.js guide).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Must run before anything else reads the session (Supabase's Next.js guide). getClaims()
+  // refreshes the login cookie when it is about to run out, then checks the login token's
+  // signature right here with Supabase's public key, instead of asking Supabase's servers on
+  // every tap the way getUser() did. (If the project still signs with the old shared secret,
+  // it quietly falls back to asking the server, so it is never less safe.)
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const onLogin = path.startsWith("/login");
   const signedOutPage = SIGNED_OUT_PAGES.some((p) => path.startsWith(p));
