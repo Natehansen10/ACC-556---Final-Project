@@ -113,21 +113,16 @@ export default async function TodayPage({
   // closed, so the "yesterday" buttons are not offered.
   const yesterdayMonth = `${me.yesterday.slice(0, 7)}-01`;
 
-  // Three independent jobs, run side by side instead of one after another:
-  //   - is last month's prize already awarded (only matters on the 1st);
-  //   - milestones: check everyone's totals against the lines and save what's newly crossed
-  //     (sql/22), then the game (sql/26) pays tokens for anything new (Strava, medallions);
-  //   - secrets hiding in your real data.
-  // Like Strava, none of them may ever break Today.
-  const [yesterdayClosed, , newSecrets] = await Promise.all([
-    yesterdayMonth !== me.month
-      ? getPrizeStatus(me.family_id, yesterdayMonth, me.today).then((p) => p.awarded_at !== null)
-      : false,
-    earnMilestones(me.family_id)
-      .catch((err) => console.error("Milestones failed:", err))
-      .then(() => settleQuietly(me.id, me.timezone, me.today)),
-    findServerSecrets(me.id, me.today).catch(() => [] as string[]),
-  ]);
+  const yesterdayClosed =
+    yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
+
+  // Milestones: check everyone's totals against the lines and save what's newly crossed (sql/22).
+  // Then the game (sql/26) pays tokens for anything new (Strava, medallions), and looks for secrets.
+  // These run one after another on purpose: run side by side (Dec 4, PR 65) they held the
+  // database connection pool and Today never finished loading. None may ever break Today.
+  await earnMilestones(me.family_id).catch((err) => console.error("Milestones failed:", err));
+  await settleQuietly(me.id, me.timezone, me.today);
+  const newSecrets = await findServerSecrets(me.id, me.today).catch(() => [] as string[]);
 
   const [members, cells, pulse, newCheers, workouts, repGoals, challenges, nextEvent, uncelebrated, moments, weekMiles, historyMedals] = await Promise.all([
     getFamilyMembers(me.family_id),
