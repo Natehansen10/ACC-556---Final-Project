@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { SlidingPill } from "./sliding-pill";
 
 // The six pages. A client component only because it reads the URL to mark the current tab.
@@ -69,9 +70,21 @@ export function TopNav() {
 // The current page is a charcoal pill with white icon and label. There is one pill for the
 // whole bar: it is one tab wide (a sixth of the bar) and slides to the current tab with a transform.
 // The tabs are equal widths, so no measuring is needed and it is in the right place on first paint.
+// The pill slides the moment a tab is tapped (`tapped`), not when the new page arrives, so a
+// tap always answers right away. Tapping the tab you are already on scrolls back to the top.
 export function TabBar() {
   const pathname = usePathname();
   const index = TABS.findIndex((t) => isActive(pathname, t.href));
+  const [tapped, setTapped] = useState<{ index: number; from: string } | null>(null);
+  // Where the pill sits: the tapped tab until the page it opens has arrived.
+  const shown = tapped && tapped.from === pathname ? tapped.index : index;
+
+  // Installed to the home screen, <body> is the scroller (globals.css), and Next.js only
+  // resets the window's scroll on a new page. Start each new page at the top here too.
+  useEffect(() => {
+    if (document.documentElement.hasAttribute("data-standalone")) document.body.scrollTop = 0;
+  }, [pathname]);
+
   return (
     <>
       {/* Spacer at the end of the page (order-last) so the footer never hides under the bar. */}
@@ -84,14 +97,14 @@ export function TabBar() {
           <span
             aria-hidden
             className={`pill-slide pointer-events-none absolute inset-y-0 left-0 -z-10 flex w-1/6 items-center px-0.5 ${
-              index < 0 ? "opacity-0" : ""
+              shown < 0 ? "opacity-0" : ""
             }`}
-            style={{ transform: `translateX(${Math.max(index, 0) * 100}%)` }}
+            style={{ transform: `translateX(${Math.max(shown, 0) * 100}%)` }}
           >
             <span className="h-12 w-full rounded-full bg-accent-800" />
           </span>
           <ul className="grid h-16 grid-cols-6">
-            {TABS.map((t) => {
+            {TABS.map((t, i) => {
               const active = isActive(pathname, t.href);
               const Icon = t.icon;
               return (
@@ -99,11 +112,21 @@ export function TabBar() {
                   <Link
                     href={t.href}
                     aria-current={active ? "page" : undefined}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                      if (pathname === t.href) {
+                        // Already here: glide back to the top (the status-bar tap of a native app).
+                        // At the top already, let the link reload the page's default view.
+                        if (scrollToTop()) e.preventDefault();
+                        return;
+                      }
+                      setTapped({ index: i, from: pathname });
+                    }}
                     className="press flex h-full items-center justify-center px-0.5 text-[0.6875rem]"
                   >
                     <span
                       className={`flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-200 ${
-                        active ? "font-semibold text-white" : "font-medium text-muted"
+                        i === shown ? "font-semibold text-white" : "font-medium text-muted"
                       }`}
                     >
                       <Icon />
@@ -118,6 +141,17 @@ export function TabBar() {
       </nav>
     </>
   );
+}
+
+// Scrolls the page back to the top: <body> in the installed app, the window in a browser.
+// Smooth, unless the phone asks for reduced motion. Returns false when it was already there.
+function scrollToTop(): boolean {
+  const standalone = document.documentElement.hasAttribute("data-standalone");
+  const y = standalone ? document.body.scrollTop : window.scrollY;
+  if (y < 4) return false;
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  (standalone ? document.body : window).scrollTo({ top: 0, behavior });
+  return true;
 }
 
 // Icons: one 24px grid, 1.75 stroke, round caps.
