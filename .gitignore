@@ -9,3 +9,6 @@ next-env.d.ts
 
 # Impeccable design skill, installed locally (includes a platform binary). Not app code.
 .claude/skills/impeccable/
+
+# Design catalog, cloned locally from Natehansen10/design-guide. Never commit it.
+.design-guide/
