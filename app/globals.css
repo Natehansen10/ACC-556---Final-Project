@@ -1452,6 +1452,15 @@ g:nth-child(3) > .rig-spark { animation-delay: -1.6s; }
 .rig-run .rig-cape { animation: rig-cape calc(var(--stride, 520ms) / 2) ease-in-out var(--d, 0ms) infinite; }
 .rig-cheer .rig-cape { transform: rotate(12deg); }
 @keyframes rig-cape { 0%, 100% { transform: rotate(14deg) skewY(-3deg); } 50% { transform: rotate(22deg) skewY(3deg); } }
+/* The front view (Me editor, portraits): arms hang a little out from the sides, and cheer and
+   victory lift them out to the left and right. Legs stay planted; the cape hangs still. */
+.rig-front.rig-stand .rig-arm-a .rig-ua { transform: rotate(-7deg); }
+.rig-front.rig-stand .rig-arm-b .rig-ua { transform: rotate(7deg); }
+.rig-front.rig-stand .rig-fa { transform: none; }
+.rig-front.rig-cheer .rig-leg-a .rig-th { transform: rotate(-5deg); }
+.rig-front.rig-cheer .rig-leg-b .rig-th { transform: rotate(5deg); }
+.rig-front.rig-cheer .rig-sh { transform: none; }
+.rig-front.rig-cheer .rig-cape { transform: none; }
 /* Runners off screen stop animating (set by the track components). */
 .rig-paused .rig, .rig-paused .rig * { animation-play-state: paused !important; }
 
