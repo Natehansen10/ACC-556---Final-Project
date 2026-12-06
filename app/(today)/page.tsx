@@ -63,6 +63,7 @@ import { stravaTypeLabel } from "@/lib/strava-types";
 import { getWorkouts } from "@/lib/workouts";
 import { getUpcomingPlans } from "@/lib/plans";
 import { settleQuietly } from "@/lib/tokens";
+import { OPTIONAL_DB_MS, PAGE_DB_MS, withDeadline } from "@/lib/db";
 import { SECRETS, findServerSecrets } from "@/lib/secrets";
 import { SecretToast } from "@/components/game/secret-toast";
 
@@ -116,14 +117,17 @@ export default async function TodayPage({
     yesterdayMonth !== me.month && (await getPrizeStatus(me.family_id, yesterdayMonth, me.today)).awarded_at !== null;
 
   // Milestones: check everyone's totals against the lines and save what's newly crossed (sql/22).
-  // Like Strava, a failure here must never break Today.
-  await earnMilestones(me.family_id).catch((err) => console.error("Milestones failed:", err));
+  // Like Strava, a failure here must never break Today, and neither may a query that never
+  // answers: each of these three steps gets a deadline and is skipped past it (lib/db.ts).
+  await withDeadline(earnMilestones(me.family_id), OPTIONAL_DB_MS, "Milestones").catch((err) => console.error("Milestones failed:", err));
   // The game (sql/26): pay tokens for anything new (Strava, medallions), and look for secrets.
   // Like milestones, the game must never break Today.
   await settleQuietly(me.id, me.timezone, me.today);
-  const newSecrets = await findServerSecrets(me.id, me.today).catch(() => [] as string[]);
+  const newSecrets = await withDeadline(findServerSecrets(me.id, me.today), OPTIONAL_DB_MS, "Secrets").catch(() => [] as string[]);
 
-  const [members, cells, pulse, newCheers, workouts, repGoals, challenges, nextEvent, uncelebrated, moments, weekMiles, historyMedals] = await Promise.all([
+  // The page's own data. If it stops answering, show "Couldn't load this page" after 8 seconds
+  // instead of a blank screen; "Try again" then runs on a fresh pool.
+  const [members, cells, pulse, newCheers, workouts, repGoals, challenges, nextEvent, uncelebrated, moments, weekMiles, historyMedals] = await withDeadline(Promise.all([
     getFamilyMembers(me.family_id),
     getTodayBoard(me.family_id, me.today, me.id),
     getPulse(me.family_id, me.today, me.timezone),
@@ -140,16 +144,16 @@ export default async function TodayPage({
     getMyMilesThisWeek(me.id, weekDays(me.today)[0], me.today),
     // Medallions found in your older workouts (sql/24): one quiet card, not a celebration each.
     getMyHistoryMedals(me.id),
-  ]);
+  ]), PAGE_DB_MS, "Today's data");
   // The month's prize and the journey with the nearest finish date (sql/23).
-  const [board, prizePlan, journeys, familyPace, plans] = await Promise.all([
+  const [board, prizePlan, journeys, familyPace, plans] = await withDeadline(Promise.all([
     getLeaderboard(me.family_id, me.month),
     getPrizePlan(me.family_id, me.month),
     getJourneys(me.family_id),
     getFamilyPace(me.family_id, me.today),
     // Workouts the family planned together (sql/25).
     getUpcomingPlans(me.family_id, me.id, me.timezone),
-  ]);
+  ]), PAGE_DB_MS, "Today's data");
   const myBoard = board.find((r) => r.id === me.id);
   const toWin = myBoard && myBoard.target > 0 ? checkinsToWin(myBoard.target, PRIZE_PCT) : 0;
   const lockedIn = board

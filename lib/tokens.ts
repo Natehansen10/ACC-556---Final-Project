@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
 import type postgres from "postgres";
-import { pgErrorCode, sql } from "./db";
+import { OPTIONAL_DB_MS, pgErrorCode, sql, withDeadline } from "./db";
 
 // Tokens (sql/26): the game's money. Earned from real activity, spent in the store and on lap
 // upgrades. THE RULE: real numbers and game numbers never mix. This file only READS the real
@@ -323,10 +323,11 @@ export async function settleTokens(userId: string, tz: string, today: string): P
   });
 }
 
-// Safe wrapper for pages and actions: the game must never break the real app.
+// Safe wrapper for pages and actions: the game must never break the real app. It also never
+// holds one up: past the deadline the sweep is skipped (it is idempotent, so the next one pays).
 export async function settleQuietly(userId: string, tz: string, today: string): Promise<void> {
   try {
-    await settleTokens(userId, tz, today);
+    await withDeadline(settleTokens(userId, tz, today), OPTIONAL_DB_MS, "Token settle");
   } catch (err) {
     if (pgErrorCode(err) !== PG_UNDEFINED_TABLE) console.error("Token settle failed:", err);
   }

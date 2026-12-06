@@ -27,7 +27,7 @@ import {
 import { SECRETS, SECRET_ORDER, findServerSecrets, getSecrets, markSecretsSeen } from "@/lib/secrets";
 import { featured, getLook, getLooks, getStore, type Slot } from "@/lib/store";
 import { getBalance, getLedger, settleQuietly } from "@/lib/tokens";
-import { sql } from "@/lib/db";
+import { OPTIONAL_DB_MS, sql, withDeadline } from "@/lib/db";
 import { TrackPicker } from "@/components/game/track-picker";
 
 export const metadata = { title: "Play · Family Health Tracker" };
@@ -64,7 +64,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       </div>
     );
   }
-  await findServerSecrets(me.id, me.today).catch(() => []);
+  await withDeadline(findServerSecrets(me.id, me.today), OPTIONAL_DB_MS, "Secrets").catch(() => []);
 
   const [balance, look] = await Promise.all([getBalance(me.id), getLook(me.id)]);
   const [birthday] = await sql<{ yes: boolean }[]>`
