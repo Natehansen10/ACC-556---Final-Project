@@ -65,7 +65,10 @@ export function FamilyTrack({ runners }: { runners: FamilyRunner[] }) {
             <span className="h-8 w-6 shrink-0 overflow-hidden">
               <Character look={r.look} className="h-8 w-6" />
             </span>
-            <span className={`min-w-0 flex-1 truncate ${r.is_me ? "font-semibold" : ""}`}>{r.is_me ? "You" : r.first_name}</span>
+            <span className="min-w-0 flex-1 truncate">
+              <span className={r.is_me ? "font-semibold" : ""}>{r.is_me ? "You" : r.first_name}</span>
+              {r.look.name && <span className="text-muted"> · {r.look.name}</span>}
+            </span>
             <span className="font-semibold text-game tabular-nums">{r.bonus_laps.toFixed(1)}</span>
           </li>
         ))}

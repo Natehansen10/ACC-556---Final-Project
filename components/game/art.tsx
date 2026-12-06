@@ -11,7 +11,13 @@ export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const SKINS = ["#f3d6bd", "#e8b994", "#d39f78", "#b47a52", "#8a5837", "#5c3a25"];
 export const HAIR_COLORS = ["#1f1a17", "#4a3526", "#7a4a2a", "#b07a3c", "#d9b46e", "#8f8a84"];
 export const HAIR_NAMES = ["Crop", "Ponytail", "Bun", "Curls", "Long", "Buzz", "None", "Swoop"];
-export const FACE_NAMES = ["Smile", "Grin", "Calm", "Wow", "Wink"];
+export const EYE_NAMES = ["Round", "Happy", "Wide", "Sleepy", "Wink", "Sparkle"];
+export const MOUTH_NAMES = ["Smile", "Grin", "Calm", "Oh", "Beam", "Smirk"];
+export const BROW_NAMES = ["Soft", "Raised", "Flat", "Bold"];
+export const BUILD_NAMES = ["Build A", "Build B"];
+export const HEIGHT_NAMES = ["Kid", "Teen", "Adult"];
+// Body scale by height. The head keeps its size, so kids read as kids.
+const HEIGHT_SCALE = [0.8, 0.9, 1];
 
 // Free basics everyone owns, so nobody has to buy anything to start.
 export const FREE_GEAR: { id: string; slot: "top" | "shoes"; name: string }[] = [
@@ -99,44 +105,90 @@ function Hair({ style, color, layer }: { style: number; color: string; layer: "b
   }
 }
 
-// Faces: two eyes in 3/4 view (the far one smaller), brows, a blush, and a mouth.
-function Face({ face, hair, open }: { face: number; hair: string; open?: boolean }) {
-  const wow = face === 3;
-  const eye = (cx: number, cy: number, rx: number, ry: number, hx: number) => (
+// Faces: two eyes in 3/4 view (the far one smaller), brows, a blush, freckles, and a mouth.
+// Eyes 0 Round, 1 Happy, 2 Wide, 3 Sleepy, 4 Wink, 5 Sparkle. Mouths 0 Smile, 1 Grin, 2 Calm,
+// 3 Oh, 4 Beam, 5 Smirk. Brows 0 Soft, 1 Raised, 2 Flat, 3 Bold. `open` is the cheer mouth.
+type FaceParts = { eyes: number; mouth: number; brows: number; freckles: boolean };
+const EYES: [number, number, number, number, number][] = [
+  [34.6, 16.6, 1.45, 2.2, 0.4], // far eye: cx, cy, rx, ry, highlight x
+  [40.6, 16.8, 1.7, 2.5, 0.5], // near eye
+];
+function Eye({ kind, e, near }: { kind: number; e: (typeof EYES)[number]; near: boolean }) {
+  const [cx, cy, rx0, ry0, hx] = e;
+  if (kind === 1 || (kind === 4 && near)) {
+    // Happy (or the winking eye): a closed arc.
+    const w = rx0 * 1.3;
+    return <path d={`M${r2(cx - w)} ${r2(cy + 0.6)}q${r2(w)} ${r2(-ry0 * 1.2)} ${r2(w * 2)} 0`} stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />;
+  }
+  const k = kind === 2 ? 1.18 : 1;
+  const rx = r2(rx0 * k);
+  const ry = r2(ry0 * k);
+  if (kind === 3) {
+    // Sleepy: the lower half of the eye under a lid.
+    return (
+      <g>
+        <path d={`M${r2(cx - rx)} ${r2(cy + 0.3)}a${rx} ${r2(ry * 0.7)} 0 0 0 ${r2(rx * 2)} 0z`} fill={INK} />
+        <path d={`M${r2(cx - rx - 0.4)} ${r2(cy - 0.2)}q${r2(rx + 0.4)} -.6 ${r2(rx * 2 + 0.8)} 0`} stroke={INK} strokeWidth="0.9" fill="none" strokeLinecap="round" />
+      </g>
+    );
+  }
+  return (
     <g>
-      <ellipse cx={cx} cy={cy} rx={wow ? rx * 1.15 : rx} ry={wow ? ry * 1.15 : ry} fill={INK} />
-      <circle cx={cx + hx} cy={cy - 0.8} r={rx * 0.36} fill="#fff" />
+      <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={INK} />
+      <circle cx={r2(cx + hx)} cy={r2(cy - 0.8)} r={r2(rx * (kind === 5 ? 0.46 : 0.36))} fill="#fff" />
+      {(kind === 5 || kind === 2) && <circle cx={r2(cx - hx * 0.9)} cy={r2(cy + ry * 0.45)} r={r2(rx * 0.2)} fill="#fff" />}
     </g>
   );
-  const mouth = open
-    ? <path d="M37.2 23.4q3.3 4.6 6.8.2z" fill="#6b2a22" />
-    : [
-        <path key="m" d="M37.4 24q3.2 2.4 6.2-.2" stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />,
-        <path key="m" d="M37.2 23.4q3.3 4.6 6.8.2z" fill="#6b2a22" />,
-        <path key="m" d="M38 24.2h5" stroke={INK} strokeWidth="1.3" strokeLinecap="round" />,
-        <ellipse key="m" cx="40.6" cy="24.6" rx="1.5" ry="1.8" fill="#6b2a22" />,
-        <path key="m" d="M37.4 24q3.2 2.4 6.2-.2" stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />,
-      ][face];
+}
+const MOUTHS = [
+  <path key="m" d="M37.4 24q3.2 2.4 6.2-.2" stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />,
+  <path key="m" d="M37.2 23.4q3.3 4.6 6.8.2z" fill="#6b2a22" />,
+  <path key="m" d="M38 24.2h5" stroke={INK} strokeWidth="1.3" strokeLinecap="round" />,
+  <ellipse key="m" cx="40.6" cy="24.6" rx="1.5" ry="1.8" fill="#6b2a22" />,
+  <g key="m">
+    <path d="M36.8 22.9q3.8 6.4 8 0z" fill="#6b2a22" />
+    <path d="M37.3 23.3h7q-.3 1-.9 1.4h-5.3q-.5-.5-.8-1.4z" fill="#fffdf8" />
+  </g>,
+  <path key="m" d="M38 24.8q3 .9 5.4-1.8" stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />,
+];
+const BROWS = [
+  "M32.8 12.2q2-1 3.6-.2M38.8 12.3q2.3-1.1 4.3 0",
+  "M32.6 11.2q2-1.2 3.6-.4M38.6 11.2q2.3-1.3 4.3-.1",
+  "M32.8 12h3.6M38.8 11.9h4.3",
+  "M32.8 12.2q2-1 3.6-.2M38.8 12.3q2.3-1.1 4.3 0",
+];
+function Face({ parts, hair, skin, open }: { parts: FaceParts; hair: string; skin: string; open?: boolean }) {
   return (
     <g>
       <g className="rig-eyes" style={{ transformOrigin: "38px 16.6px" }}>
-        {eye(34.6, 16.6, 1.45, 2.2, 0.4)}
-        {face === 4 ? (
-          <path d="M38.8 17.2q1.8-1.6 3.6 0" stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />
-        ) : (
-          eye(40.6, 16.8, 1.7, 2.5, 0.5)
-        )}
+        <Eye kind={parts.eyes} e={EYES[0]} near={false} />
+        <Eye kind={parts.eyes} e={EYES[1]} near />
       </g>
-      <path
-        d={wow ? "M32.6 11.2q2-1.2 3.6-.4M38.6 11.2q2.3-1.3 4.3-.1" : "M32.8 12.2q2-1 3.6-.2M38.8 12.3q2.3-1.1 4.3 0"}
-        stroke={hair}
-        strokeWidth="1.2"
-        fill="none"
-        strokeLinecap="round"
-      />
+      <path d={BROWS[parts.brows] ?? BROWS[0]} stroke={hair} strokeWidth={parts.brows === 3 ? 1.9 : 1.2} fill="none" strokeLinecap="round" />
       <circle cx="36" cy="22" r="2.1" fill="#b05a48" opacity="0.22" />
-      {mouth}
+      {parts.freckles && (
+        <g fill={shadeOf(shadeOf(skin))} opacity="0.75">
+          {[[34.4, 21.3], [35.9, 22.5], [37.4, 21.1], [42.4, 21.2], [43.9, 20.3], [43.4, 22]].map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r="0.5" />
+          ))}
+        </g>
+      )}
+      {open ? MOUTHS[1] : (MOUTHS[parts.mouth] ?? MOUTHS[0])}
     </g>
+  );
+}
+
+// A close-up of one face part, for the builder's swatches.
+export function FaceThumb({ look, part, value }: { look: Look; part: "eyes" | "mouth" | "brows" | "freckles"; value: number }) {
+  const skin = SKINS[look.skin] ?? SKINS[2];
+  const parts: FaceParts = { eyes: look.eyes, mouth: look.mouth, brows: look.brows, freckles: look.freckles };
+  if (part === "freckles") parts.freckles = value === 1;
+  else parts[part] = value;
+  return (
+    <svg viewBox="29.5 8.5 18 19.5" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <circle cx="31" cy="17" r="15.5" fill={skin} />
+      <Face parts={parts} hair={HAIR_COLORS[look.hair_color] ?? HAIR_COLORS[1]} skin={skin} />
+    </svg>
   );
 }
 
@@ -174,16 +226,22 @@ export function HatArt({ id }: { id: string | null }) {
   }
 }
 
-const TORSO = "M23 38.5Q23 35 27 35H35Q39 35 39 38.5V61.5H23Z";
+// Build A is straight; Build B narrows at the waist and flares at the hip. Same shoulders and hips.
+const TORSOS = [
+  "M23 38.5Q23 35 27 35H35Q39 35 39 38.5V61.5H23Z",
+  "M23.4 38.5Q23.4 35 27.2 35H34.8Q38.6 35 38.6 38.5Q37.2 44.5 36.7 49Q38.6 55 39.6 61.5H22.4Q23.4 55 25.3 49Q24.8 44.5 23.4 38.5Z",
+];
+const TORSO = TORSOS[0];
 
-function Top({ id }: { id: string }) {
+function Top({ id, build = 0 }: { id: string; build?: number }) {
   const c = TOP_COLORS[id] ?? TOP_COLORS["top-tee-olive"];
+  const torso = TORSOS[build] ?? TORSO;
   return (
     <g>
-      <path d={TORSO} fill={c} />
+      <path d={torso} fill={c} />
       {id === "top-singlet" && (
         <g>
-          <path d={TORSO} fill="none" stroke="#d9d2c5" strokeWidth="0.8" />
+          <path d={torso} fill="none" stroke="#d9d2c5" strokeWidth="0.8" />
           <rect x="26" y="42" width="10" height="8" rx="1" fill="#fffdf8" stroke="#b05a48" strokeWidth="0.8" />
           <text x="31" y="48.3" fontSize="5.2" textAnchor="middle" fontWeight="700" fill="#b05a48" fontFamily="Inter, sans-serif">26</text>
         </g>
@@ -279,6 +337,11 @@ export function Character({
     </g>
   );
   const d = seedMs(seed, 1000);
+  // Height scales the body around the feet; the head rides on the neck at full size.
+  const k = HEIGHT_SCALE[look.height] ?? 1;
+  const body = k === 1 ? undefined : `translate(31 96) scale(${k}) translate(-31 -96)`;
+  const head = k === 1 ? undefined : `translate(0 ${r2(67 * (1 - k))})`;
+  const parts: FaceParts = { eyes: look.eyes, mouth: look.mouth, brows: look.brows, freckles: look.freckles };
   return (
     <svg
       viewBox="-4 -10 68 110"
@@ -292,28 +355,32 @@ export function Character({
       aria-hidden
     >
       <g className="rig-bob">
-        {arm(true)}
-        {leg(true)}
-        <rect x="22.5" y="56" width="17" height="8.5" rx="3.5" fill={shorts} />
-        {leg(false)}
-        <rect x="27.8" y="29" width="6" height="9" rx="2" fill={dskin} />
-        <Top id={look.top} />
-        <Hair style={look.hair} color={hair} layer="back" />
-        <circle cx="31" cy="17" r="15.5" fill={skin} />
-        <path d="M19 11a14 14 0 0 1 10-8.5 13 13 0 0 0-8 10z" fill="#fff" opacity="0.18" />
-        <circle cx="24.5" cy="19.5" r="2.8" fill={dskin} />
-        <Face face={look.face} hair={hair} />
-        <Hair style={look.hair} color={hair} layer="front" />
-        <g transform={HEAD}>
-          <HatArt id={partyHat ? "hat-party" : look.hat} />
-          {(shades || look.extra === "extra-shades") && (
-            <g>
-              <path d="M31 20.2h9.5l-.6 3.2c-.3 1.4-1.7 2.2-3.2 2.2h-1.8c-1.6 0-3-1-3.4-2.5z" fill={INK} />
-              <path d="M24 19.5h8" stroke={INK} strokeWidth="1.2" />
-            </g>
-          )}
+        <g transform={body}>
+          {arm(true)}
+          {leg(true)}
+          <rect x={look.build === 1 ? 22 : 22.5} y="56" width={look.build === 1 ? 18 : 17} height="8.5" rx="3.5" fill={shorts} />
+          {leg(false)}
+          <rect x="27.8" y="29" width="6" height="9" rx="2" fill={dskin} />
+          <Top id={look.top} build={look.build} />
         </g>
-        {arm(false)}
+        <g transform={head}>
+          <Hair style={look.hair} color={hair} layer="back" />
+          <circle cx="31" cy="17" r="15.5" fill={skin} />
+          <path d="M19 11a14 14 0 0 1 10-8.5 13 13 0 0 0-8 10z" fill="#fff" opacity="0.18" />
+          <circle cx="24.5" cy="19.5" r="2.8" fill={dskin} />
+          <Face parts={parts} hair={hair} skin={skin} />
+          <Hair style={look.hair} color={hair} layer="front" />
+          <g transform={HEAD}>
+            <HatArt id={partyHat ? "hat-party" : look.hat} />
+            {(shades || look.extra === "extra-shades") && (
+              <g>
+                <path d="M31 20.2h9.5l-.6 3.2c-.3 1.4-1.7 2.2-3.2 2.2h-1.8c-1.6 0-3-1-3.4-2.5z" fill={INK} />
+                <path d="M24 19.5h8" stroke={INK} strokeWidth="1.2" />
+              </g>
+            )}
+          </g>
+        </g>
+        <g transform={body}>{arm(false)}</g>
       </g>
     </svg>
   );
@@ -335,7 +402,7 @@ export function Portrait({ look, partyHat = false }: { look: Look; partyHat?: bo
       </clipPath>
       <circle cx="30" cy="30" r="24" fill="#efe9de" />
       <g clipPath={`url(#${id})`}>
-        <Character look={look} partyHat={partyHat} x={-12} y={-5.4} width={81.6} height={132} />
+        <Character look={{ ...look, height: 2 }} partyHat={partyHat} x={-12} y={-5.4} width={81.6} height={132} />
       </g>
     </FrameArt>
   );
@@ -466,7 +533,7 @@ export function BannerArt({ id, className = "" }: { id: string | null; className
 // The store's picture of each item.
 // ---------------------------------------------------------------------------------------------
 const THUMB_LOOK: Look = {
-  skin: 2, hair: 6, hair_color: 1, face: 0, frame: null, banner: null, hat: null,
+  skin: 2, hair: 6, hair_color: 1, eyes: 0, mouth: 0, brows: 0, freckles: false, build: 0, height: 2, name: null, frame: null, banner: null, hat: null,
   top: "top-tee-stone", shoes: "shoes-white", extra: null,
 };
 

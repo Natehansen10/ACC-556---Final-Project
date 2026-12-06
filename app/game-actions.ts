@@ -18,6 +18,7 @@ import {
   type UpgradeId,
 } from "@/lib/game";
 import { FREE_GEAR } from "@/components/game/art";
+import type { Look } from "@/lib/store";
 import { CLIENT_SECRETS, SECRETS } from "@/lib/secrets";
 import { RATES, balanceIn, gameReady, payOnce, settleQuietly } from "@/lib/tokens";
 
@@ -215,22 +216,49 @@ export async function equip(slot: string, itemId: string | null): Promise<GameRe
   }
 }
 
-export async function saveLook(look: { skin: number; hair: number; hair_color: number; face: number }): Promise<GameResult> {
+export type BodyLook = Pick<Look, "skin" | "hair" | "hair_color" | "eyes" | "mouth" | "brows" | "freckles" | "build" | "height">;
+
+export async function saveLook(look: BodyLook): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
   const ok = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
-  if (!ok(look.skin, 5) || !ok(look.hair, 7) || !ok(look.hair_color, 5) || !ok(look.face, 4)) {
+  if (
+    !ok(look.skin, 5) || !ok(look.hair, 7) || !ok(look.hair_color, 5) || !ok(look.eyes, 5) || !ok(look.mouth, 5) ||
+    !ok(look.brows, 3) || !ok(look.build, 1) || !ok(look.height, 2) || typeof look.freckles !== "boolean"
+  ) {
     return { ok: false, message: "That look isn't available." };
   }
   try {
     await sql`
-      INSERT INTO public.avatars (user_id, skin, hair, hair_color, face)
-      VALUES (${m.id}, ${look.skin}, ${look.hair}, ${look.hair_color}, ${look.face})
+      INSERT INTO public.avatars (user_id, skin, hair, hair_color, eyes, mouth, brows, freckles, build, height)
+      VALUES (${m.id}, ${look.skin}, ${look.hair}, ${look.hair_color}, ${look.eyes}, ${look.mouth}, ${look.brows},
+              ${look.freckles}, ${look.build}, ${look.height})
       ON CONFLICT (user_id) DO UPDATE
-      SET skin = EXCLUDED.skin, hair = EXCLUDED.hair, hair_color = EXCLUDED.hair_color, face = EXCLUDED.face, updated_at = now()
+      SET skin = EXCLUDED.skin, hair = EXCLUDED.hair, hair_color = EXCLUDED.hair_color, eyes = EXCLUDED.eyes,
+          mouth = EXCLUDED.mouth, brows = EXCLUDED.brows, freckles = EXCLUDED.freckles, build = EXCLUDED.build,
+          height = EXCLUDED.height, updated_at = now()
     `;
     return done("Saved.");
+  } catch (err) {
+    return failed(err);
+  }
+}
+
+// Your character's own name: up to 20 letters, numbers, spaces and simple punctuation. Empty clears it.
+export async function saveCharacterName(raw: string): Promise<GameResult> {
+  const m = await me();
+  if (!m) return SIGNED_OUT;
+  if (m === "not-ready") return NOT_READY;
+  const name = String(raw ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if ([...name].length > 20) return { ok: false, message: "Names are 20 characters or fewer." };
+  if (name && !/^[\p{L}\p{N} .'&!?-]+$/u.test(name)) return { ok: false, message: "Use letters, numbers and simple punctuation." };
+  try {
+    await sql`
+      INSERT INTO public.avatars (user_id, name) VALUES (${m.id}, ${name || null})
+      ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name, updated_at = now()
+    `;
+    return done(name ? "Named." : "Name cleared.");
   } catch (err) {
     return failed(err);
   }

@@ -60,7 +60,16 @@ export type Look = {
   skin: number;
   hair: number;
   hair_color: number;
-  face: number;
+  eyes: number;
+  mouth: number;
+  brows: number;
+  freckles: boolean;
+  /** 0 Build A, 1 Build B. */
+  build: number;
+  /** 0 kid, 1 teen, 2 adult. */
+  height: number;
+  /** The character's own name, or null. */
+  name: string | null;
   frame: string | null;
   banner: string | null;
   hat: string | null;
@@ -70,7 +79,7 @@ export type Look = {
 };
 
 export const DEFAULT_LOOK: Look = {
-  skin: 2, hair: 0, hair_color: 1, face: 0,
+  skin: 2, hair: 0, hair_color: 1, eyes: 0, mouth: 0, brows: 0, freckles: false, build: 0, height: 2, name: null,
   frame: null, banner: null, hat: null, top: "top-tee-olive", shoes: "shoes-white", extra: null,
 };
 
@@ -78,8 +87,11 @@ export const DEFAULT_LOOK: Look = {
 export async function getLooks(userIds: string[]): Promise<Map<string, Look>> {
   const out = new Map<string, Look>();
   if (userIds.length === 0 || !(await gameReady())) return out;
-  const rows = await sql<{ user_id: string; skin: number | null; hair: number | null; hair_color: number | null; face: number | null; eq: Record<string, string> | null }[]>`
-    SELECT u.id AS user_id, a.skin, a.hair, a.hair_color, a.face,
+  type Row = { user_id: string; eq: Record<string, string> | null; freckles: boolean | null; name: string | null } & {
+    [K in "skin" | "hair" | "hair_color" | "eyes" | "mouth" | "brows" | "build" | "height"]: number | null;
+  };
+  const rows = await sql<Row[]>`
+    SELECT u.id AS user_id, a.skin, a.hair, a.hair_color, a.eyes, a.mouth, a.brows, a.freckles, a.build, a.height, a.name,
            (SELECT jsonb_object_agg(e.slot, e.item_id) FROM public.equipped e WHERE e.user_id = u.id) AS eq
     FROM unnest(${userIds}::uuid[]) AS u(id)
     LEFT JOIN public.avatars a ON a.user_id = u.id
@@ -90,7 +102,13 @@ export async function getLooks(userIds: string[]): Promise<Map<string, Look>> {
       skin: r.skin ?? DEFAULT_LOOK.skin,
       hair: r.hair ?? DEFAULT_LOOK.hair,
       hair_color: r.hair_color ?? DEFAULT_LOOK.hair_color,
-      face: r.face ?? DEFAULT_LOOK.face,
+      eyes: r.eyes ?? DEFAULT_LOOK.eyes,
+      mouth: r.mouth ?? DEFAULT_LOOK.mouth,
+      brows: r.brows ?? DEFAULT_LOOK.brows,
+      freckles: r.freckles ?? false,
+      build: r.build ?? DEFAULT_LOOK.build,
+      height: r.height ?? DEFAULT_LOOK.height,
+      name: r.name ?? null,
       frame: eq.frame ?? null,
       banner: eq.banner ?? null,
       hat: eq.hat ?? null,

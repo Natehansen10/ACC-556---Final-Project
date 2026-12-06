@@ -1,20 +1,60 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { equip, saveLook } from "@/app/game-actions";
+import { equip, saveCharacterName, saveLook } from "@/app/game-actions";
 import { buzz } from "@/components/social";
 import type { Look, Slot } from "@/lib/store";
-import { BannerArt, Character, FACE_NAMES, FREE_GEAR, HAIR_COLORS, HAIR_NAMES, ItemArt, Portrait, SKINS } from "./art";
+import {
+  BROW_NAMES,
+  BUILD_NAMES,
+  BannerArt,
+  Character,
+  EYE_NAMES,
+  FREE_GEAR,
+  FaceThumb,
+  HAIR_COLORS,
+  HAIR_NAMES,
+  HEIGHT_NAMES,
+  ItemArt,
+  MOUTH_NAMES,
+  Portrait,
+  SKINS,
+} from "./art";
 
 export type LockerItem = { id: string; slot: Slot; name: string };
 
-const PARTS = [
-  { key: "skin", label: "Skin", count: SKINS.length },
-  { key: "hair", label: "Hair", count: HAIR_NAMES.length },
-  { key: "hair_color", label: "Color", count: HAIR_COLORS.length },
-  { key: "face", label: "Face", count: FACE_NAMES.length },
-] as const;
-type PartKey = (typeof PARTS)[number]["key"];
+type BodyKey = "skin" | "hair" | "hair_color" | "eyes" | "mouth" | "brows" | "freckles" | "build" | "height";
+type Row = { key: BodyKey; label: string; names: string[]; kind: "text" | "color" | "face" };
+const PARTS: { id: string; label: string; rows: Row[] }[] = [
+  {
+    id: "body",
+    label: "Body",
+    rows: [
+      { key: "build", label: "Build", names: BUILD_NAMES, kind: "text" },
+      { key: "height", label: "Height", names: HEIGHT_NAMES, kind: "text" },
+    ],
+  },
+  { id: "skin", label: "Skin", rows: [{ key: "skin", label: "Skin", names: SKINS, kind: "color" }] },
+  {
+    id: "hair",
+    label: "Hair",
+    rows: [
+      { key: "hair", label: "Style", names: HAIR_NAMES, kind: "text" },
+      { key: "hair_color", label: "Color", names: HAIR_COLORS, kind: "color" },
+    ],
+  },
+  {
+    id: "face",
+    label: "Face",
+    rows: [
+      { key: "eyes", label: "Eyes", names: EYE_NAMES, kind: "face" },
+      { key: "mouth", label: "Mouth", names: MOUTH_NAMES, kind: "face" },
+      { key: "brows", label: "Brows", names: BROW_NAMES, kind: "face" },
+      { key: "freckles", label: "Freckles", names: ["No freckles", "Freckles"], kind: "face" },
+    ],
+  },
+];
+const valueOf = (look: Look, key: BodyKey) => (key === "freckles" ? (look.freckles ? 1 : 0) : look[key]);
 
 const SLOT_NAMES: { slot: Slot; label: string; canBeEmpty: boolean }[] = [
   { slot: "hat", label: "Hat", canBeEmpty: true },
@@ -42,7 +82,9 @@ export function Builder({
   firstName: string;
 }) {
   const [look, setLook] = useState<Look>(initial);
-  const [part, setPart] = useState<PartKey>("hair");
+  const [part, setPart] = useState("face");
+  const [name, setName] = useState(initial.name ?? "");
+  const savedName = useRef(initial.name ?? "");
   const [dropKey, setDropKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -50,6 +92,8 @@ export function Builder({
   const first = useRef(true);
 
   // Save the body parts a moment after the last change.
+  const { skin, hair, hair_color, eyes, mouth, brows, freckles, build, height } = look;
+  const bodyKey = JSON.stringify({ skin, hair, hair_color, eyes, mouth, brows, freckles, build, height });
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -57,10 +101,23 @@ export function Builder({
     }
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      void saveLook({ skin: look.skin, hair: look.hair, hair_color: look.hair_color, face: look.face }).then((r) => !r.ok && setError(r.message));
+      void saveLook(JSON.parse(bodyKey)).then((r) => !r.ok && setError(r.message));
     }, 600);
     return () => clearTimeout(saveTimer.current);
-  }, [look.skin, look.hair, look.hair_color, look.face]);
+  }, [bodyKey]);
+
+  const commitName = () => {
+    const next = name.replace(/\s+/g, " ").trim();
+    if (next === savedName.current) return;
+    setError(null);
+    start(async () => {
+      const r = await saveCharacterName(next);
+      if (!r.ok) return setError(r.message);
+      savedName.current = next;
+      setName(next);
+      buzz(8);
+    });
+  };
 
   const wear = (slot: Slot, id: string | null) => {
     setError(null);
@@ -79,7 +136,10 @@ export function Builder({
       skin: Math.floor(Math.random() * SKINS.length),
       hair: Math.floor(Math.random() * HAIR_NAMES.length),
       hair_color: Math.floor(Math.random() * HAIR_COLORS.length),
-      face: Math.floor(Math.random() * FACE_NAMES.length),
+      eyes: Math.floor(Math.random() * EYE_NAMES.length),
+      mouth: Math.floor(Math.random() * MOUTH_NAMES.length),
+      brows: Math.floor(Math.random() * BROW_NAMES.length),
+      freckles: Math.random() < 0.3,
     });
     if (reduced) return setLook((l) => ({ ...l, ...roll() }));
     for (let i = 0; i < 6; i++) setTimeout(() => setLook((l) => ({ ...l, ...roll() })), i * 85);
@@ -92,23 +152,41 @@ export function Builder({
     ...(slot === "extra" && shadesFound ? [{ id: "extra-shades", name: "Sunglasses" }] : []),
   ];
 
-  const swatch = (key: PartKey, i: number) => {
-    const on = look[key] === i;
+  const pick = (key: BodyKey, i: number) =>
+    setLook((l) => ({ ...l, [key]: key === "freckles" ? i === 1 : i }));
+
+  const swatch = (row: Row, i: number) => {
+    const on = valueOf(look, row.key) === i;
     const base = `press flex h-11 min-w-11 items-center justify-center rounded-full border-2 px-3 text-sm ${
       on ? "border-accent-800 font-semibold" : "border-divider text-muted hover:border-accent-500"
     }`;
-    if (key === "skin" || key === "hair_color") {
-      const color = (key === "skin" ? SKINS : HAIR_COLORS)[i];
+    if (row.kind === "color") {
       return (
-        <button key={i} type="button" aria-label={`${key === "skin" ? "Skin" : "Hair color"} ${i + 1}`} aria-pressed={on} onClick={() => setLook((l) => ({ ...l, [key]: i }))} className={base}>
-          <span className="h-6 w-6 rounded-full" style={{ background: color }} />
+        <button key={i} type="button" aria-label={`${row.label} ${i + 1}`} aria-pressed={on} onClick={() => pick(row.key, i)} className={base}>
+          <span className="h-6 w-6 rounded-full" style={{ background: row.names[i] }} />
         </button>
       );
     }
-    const name = (key === "hair" ? HAIR_NAMES : FACE_NAMES)[i];
+    if (row.kind === "face") {
+      return (
+        <button
+          key={i}
+          type="button"
+          title={row.names[i]}
+          aria-label={row.names[i]}
+          aria-pressed={on}
+          onClick={() => pick(row.key, i)}
+          className={`press flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border-2 bg-background ${
+            on ? "border-accent-800" : "border-divider hover:border-accent-500"
+          }`}
+        >
+          <FaceThumb look={look} part={row.key as "eyes" | "mouth" | "brows" | "freckles"} value={i} />
+        </button>
+      );
+    }
     return (
-      <button key={i} type="button" aria-pressed={on} onClick={() => setLook((l) => ({ ...l, [key]: i }))} className={base}>
-        {name}
+      <button key={i} type="button" aria-pressed={on} onClick={() => pick(row.key, i)} className={base}>
+        {row.names[i]}
       </button>
     );
   };
@@ -130,8 +208,22 @@ export function Builder({
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-between border-t border-divider px-4 py-3">
-          <span className="text-sm font-semibold">{firstName}</span>
+        <div className="flex items-center justify-between gap-2 border-t border-divider px-4 py-2">
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Your character&apos;s name</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={commitName}
+              onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), e.preventDefault())}
+              maxLength={20}
+              placeholder="Name your runner"
+              enterKeyHint="done"
+              autoComplete="off"
+              className="min-h-11 w-full rounded-xl bg-transparent px-2 text-sm font-semibold placeholder:font-medium placeholder:text-muted focus:bg-background focus:outline-none"
+            />
+          </label>
+          <span className="shrink-0 text-xs text-muted">{firstName}</span>
           <button type="button" onClick={shuffle} className="press flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-accent-700 hover:bg-accent-100">
             Shuffle
           </button>
@@ -142,21 +234,26 @@ export function Builder({
         <div className="flex gap-1 rounded-[26px] bg-track p-1" role="tablist" aria-label="Part">
           {PARTS.map((p) => (
             <button
-              key={p.key}
+              key={p.id}
               type="button"
               role="tab"
-              aria-selected={part === p.key}
-              onClick={() => setPart(p.key)}
+              aria-selected={part === p.id}
+              onClick={() => setPart(p.id)}
               className={`press min-h-11 flex-1 rounded-full text-sm ${
-                part === p.key ? "border border-divider bg-surface font-semibold" : "font-medium text-muted"
+                part === p.id ? "border border-divider bg-surface font-semibold" : "font-medium text-muted"
               }`}
             >
               {p.label}
             </button>
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {Array.from({ length: PARTS.find((p) => p.key === part)!.count }, (_, i) => swatch(part, i))}
+        <div className="mt-3 grid gap-3">
+          {PARTS.find((p) => p.id === part)!.rows.map((row) => (
+            <div key={row.key}>
+              {PARTS.find((p) => p.id === part)!.rows.length > 1 && <p className="mb-1.5 text-xs text-muted">{row.label}</p>}
+              <div className="flex flex-wrap gap-2">{row.names.map((_, i) => swatch(row, i))}</div>
+            </div>
+          ))}
         </div>
 
         <h3 className="mt-6 mb-2 font-display text-lg">Locker</h3>

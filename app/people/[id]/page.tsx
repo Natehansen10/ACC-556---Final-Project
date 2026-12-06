@@ -177,6 +177,7 @@ export default async function PersonPage({
             <p className="mt-1 text-sm text-muted">
               {person.first_day ? `Checking in since ${formatDate(person.first_day)}` : "No check-ins yet"}
             </p>
+            {look?.name && <p className="mt-0.5 text-sm text-muted">Runner: {look.name}</p>}
           </div>
         </div>
         {person.bio && <p className="rise mt-3 max-w-[60ch] text-pretty">{person.bio}</p>}
