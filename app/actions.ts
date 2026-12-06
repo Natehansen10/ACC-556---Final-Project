@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { payCheerleader } from "@/lib/perks";
 import { settleQuietly } from "@/lib/tokens";
 import type { TransactionSql } from "postgres";
 import { headers } from "next/headers";
@@ -536,6 +537,9 @@ export async function cheer(checkinId: string, _prev: ActionState): Promise<Acti
         SELECT 1 FROM public.cheers WHERE checkin_id = ${checkinId} AND from_user_id = ${me.id}
       `;
       if (!mine) return { ok: false, message: "That check-in was undone." };
+    } else {
+      // The game's Cheerleader perk (sql/27): 0.5 game laps to the person cheered. Never blocks a cheer.
+      await payCheerleader(me.id, checkinId).catch(() => {});
     }
   } catch (err) {
     return fail(err);

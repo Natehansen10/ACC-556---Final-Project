@@ -5,6 +5,8 @@ import { FamilyTrack } from "@/components/game/family-track";
 import { SpinWheel } from "@/components/game/spin-wheel";
 import { Store } from "@/components/game/store";
 import { TrackGame } from "@/components/game/track-game";
+import { Perks, type PerkRow } from "@/components/game/perks";
+import { PERKS, SECOND_SLOT_AT, earnedPerksIn, streaksIn } from "@/lib/perks";
 import { Upgrades, type UpgradeRow } from "@/components/game/upgrades";
 import { Coin } from "@/components/game/art";
 import { requireMember } from "@/lib/auth";
@@ -15,7 +17,9 @@ import {
   canSpinToday,
   getFamilyRunners,
   getRealLaps,
-  getTodaySpin,
+  BONUS_SPIN_STREAK,
+  SLICE_CENTERS,
+  getTodaySpins,
   tick,
   unlockedTracks,
   upgradeCost,
@@ -123,7 +127,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   }
 
   if (tab === "me") {
-    const [owned, secrets] = await Promise.all([
+    const [owned, secrets, dayDone] = await Promise.all([
       sql<LockerItem[]>`
         SELECT si.id, si.slot, si.name FROM public.inventory i
         JOIN public.store_items si ON si.id = i.item_id
@@ -131,6 +135,12 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         ORDER BY si.sort
       `,
       getSecrets(me.id),
+      // Every goal done today (paid and not undone): the character holds the victory pose.
+      sql`
+        SELECT 1 FROM public.token_ledger d
+        WHERE d.user_id = ${me.id} AND d.source = 'day_done' AND d.day = ${me.today}
+          AND NOT EXISTS (SELECT 1 FROM public.token_ledger r WHERE r.user_id = d.user_id AND r.source = 'reversal' AND r.ref = d.id::text)
+      `,
     ]);
     await markSecretsSeen(me.id);
     const found = new Map(secrets.map((s) => [s.code, s]));
@@ -145,6 +155,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
             shadesFound={found.has("konami")}
             partyHat={partyHat}
             firstName={me.full_name.split(" ")[0]}
+            dayDone={dayDone.length > 0}
           />
         </Card>
         <Card className="rise [animation-delay:80ms]">
@@ -168,17 +179,30 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
             })}
           </ul>
         </Card>
+        <p className="text-xs text-muted text-pretty">
+          Credits: the runner&apos;s stride is adapted from{" "}
+          <a className="underline underline-offset-2" href="https://www.figma.com/community/file/1116264905138698885/free-animated-running-character">
+            Free Animated running character
+          </a>{" "}
+          by buzzvil and Maxence Mauduit (
+          <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), changed for this
+          app. Proportions after Kenney&apos;s Toon Characters (CC0).
+        </p>
       </div>
     );
   }
 
   // Track tab.
-  const [realLaps, spun, canSpin, runners] = await Promise.all([
+  const [realLaps, spins, canSpin, runners, earned, streaks] = await Promise.all([
     getRealLaps(me.id),
-    getTodaySpin(me.id, me.today),
+    getTodaySpins(me.id, me.today),
     canSpinToday(me.id, me.today),
     getFamilyRunners(me.family_id, me.id),
+    earnedPerksIn(sql, me.id, me.today),
+    streaksIn(sql, me.id, me.today),
   ]);
+  const perkSlots = state.bonus_laps >= SECOND_SLOT_AT ? 2 : 1;
+  const perkRows: PerkRow[] = PERKS.map((p) => ({ ...p, earned: earned.has(p.id), on: state.perks.includes(p.id) }));
   const looks = await getLooks(runners.map((r) => r.id));
   const [boosters] = await sql<{ qty: number }[]>`
     SELECT COALESCE((SELECT qty FROM public.inventory WHERE user_id = ${me.id} AND item_id = 'boost-2x'), 0) AS qty
@@ -259,13 +283,24 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         <div className="grid gap-6">
           <Card className="rise [animation-delay:60ms]">
             <SectionTitle as="h2">Daily spin</SectionTitle>
-            <SpinWheel labels={SLICES.map((s) => s.label)} today={spun} canSpin={canSpin} />
+            <SpinWheel
+              slices={SLICES.map((s, i) => ({ kind: s.kind, label: s.label, small: s.small, span: s.span, center: SLICE_CENTERS[i] }))}
+              spins={spins}
+              canSpin={canSpin}
+              bonus={streaks.active >= BONUS_SPIN_STREAK}
+            />
           </Card>
           <Card className="rise [animation-delay:100ms]">
             <SectionTitle as="h2" hint={<Link href="/play?tab=store" className="underline underline-offset-2">Store</Link>}>
               Upgrades
             </SectionTitle>
             <Upgrades rows={rows} balance={balance ?? 0} boosters={boosters?.qty ?? 0} boostedUntil={boostedUntil} />
+          </Card>
+          <Card className="rise [animation-delay:140ms]">
+            <SectionTitle as="h2" hint={`${state.perks.length} of ${perkSlots} ${perkSlots === 1 ? "slot" : "slots"}`}>
+              Perks
+            </SectionTitle>
+            <Perks rows={perkRows} slots={perkSlots} streak={state.streak} secondSlotAt={SECOND_SLOT_AT} />
           </Card>
         </div>
       </div>

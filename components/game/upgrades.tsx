@@ -8,6 +8,22 @@ import { markCoinSource } from "./coin-chip";
 
 export type UpgradeRow = { id: string; name: string; now: string; next: string | null; cost: number | null; level: number; max: number };
 
+// Level pips: 1-5 stone, 6-8 bronze, 9-10 gold. Empty pips are outlines.
+const PIP = (n: number) => (n <= 5 ? "#8f8a84" : n <= 8 ? "#a8693a" : "#b8893f");
+function Pips({ level, max }: { level: number; max: number }) {
+  return (
+    <span className="mt-1 flex gap-1" aria-label={`Level ${level} of ${max}`}>
+      {Array.from({ length: max }, (_, i) => (
+        <span
+          key={i}
+          className="h-1.5 w-1.5 rounded-full"
+          style={i < level ? { background: PIP(i + 1) } : { boxShadow: `inset 0 0 0 1px ${PIP(i + 1)}`, opacity: 0.55 }}
+        />
+      ))}
+    </span>
+  );
+}
+
 // Lap upgrades (Play, Track tab). Each row is one button: tap to buy the next level. Rows you
 // can't afford say how many more tokens it takes, and stay quiet.
 export function Upgrades({ rows, balance, boosters, boostedUntil }: { rows: UpgradeRow[]; balance: number; boosters: number; boostedUntil: string | null }) {
@@ -46,6 +62,7 @@ export function Upgrades({ rows, balance, boosters, boostedUntil }: { rows: Upgr
                     {r.level > 0 && <span className="font-normal text-muted">, level {r.level}</span>}
                   </span>
                   <span className="block text-xs text-muted">{r.next ? `Next: ${r.next}` : r.now}</span>
+                  <Pips level={r.level} max={r.max} />
                 </span>
                 {r.cost === null ? (
                   <span className="text-xs text-muted">Maxed out</span>

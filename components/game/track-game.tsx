@@ -5,7 +5,8 @@ import { sendTaps } from "@/app/game-actions";
 import { buzz } from "@/components/social";
 import type { Look } from "@/lib/store";
 import { Character, Coin, LANE, TrackScene } from "./art";
-import { useCountTo } from "./coin-chip";
+import { useCoinCheer, useCountTo } from "./coin-chip";
+import { useOffscreenPause } from "./use-offscreen";
 
 const TAP_LAPS = 0.02;
 const TAPS_PER_DAY = 200;
@@ -40,6 +41,8 @@ export function TrackGame({
   partyHat: boolean;
 }) {
   const runner = useRef<SVGGElement>(null);
+  const scene = useRef<SVGSVGElement>(null);
+  const onScreen = useOffscreenPause(scene);
   const lines = useRef<SVGGElement>(null);
   const [laps, setLaps] = useState(bonusLaps);
   const [taps, setTaps] = useState(tapsToday);
@@ -47,6 +50,7 @@ export function TrackGame({
   const pending = useRef(0);
   const boost = useRef(0);
   const shownReal = useCountTo(realLaps, 900);
+  const cheering = useCoinCheer();
 
   // "While you were gone": the number counts up from where it was before the away laps.
   const [base, setBase] = useState(Math.max(0, bonusLaps - awayLaps));
@@ -83,6 +87,10 @@ export function TrackGame({
     const frame = (now: number) => {
       const dt = Math.min(60, now - last) / 1000;
       last = now;
+      if (!onScreen.current) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       boost.current = Math.max(0, boost.current - dt * 1.4);
       f = (f + (dt / lapSeconds(rate)) * (1 + boost.current * 2.2)) % 1;
       place();
@@ -91,7 +99,7 @@ export function TrackGame({
     place();
     if (!reduced) raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [bonusLaps, rate]);
+  }, [bonusLaps, rate, onScreen]);
 
   // Send taps every 1.5 seconds while there are some waiting.
   useEffect(() => {
@@ -129,7 +137,7 @@ export function TrackGame({
         className="relative block w-full overflow-hidden rounded-xl select-none [-webkit-tap-highlight-color:transparent] active:scale-[0.995]"
         style={{ transition: "transform 200ms var(--ease-out-expo)" }}
       >
-        <svg viewBox="0 0 320 190" className="block h-auto w-full" aria-hidden>
+        <svg ref={scene} viewBox="0 0 320 190" className="block h-auto w-full" aria-hidden>
           <TrackScene track={track} />
           <g ref={lines}>
             <g key={sprint} className={sprint > 0 ? "speed-lines" : "opacity-0"}>
@@ -139,7 +147,7 @@ export function TrackGame({
             </g>
           </g>
           <g ref={runner}>
-            <Character look={look} pose="run" shades={shades} partyHat={partyHat} width={68} height={110} />
+            <Character look={look} pose={cheering ? "cheer" : "run"} shades={shades} partyHat={partyHat} width={68} height={110} />
           </g>
         </svg>
         <span className="absolute inset-x-0 bottom-2 text-center text-xs font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.35)]">

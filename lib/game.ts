@@ -2,6 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import type postgres from "postgres";
 import { sql } from "./db";
+import { earlyHoursIn, equippedPerksIn, streakBoost, streaksIn, type PerkId } from "./perks";
 import { gameReady } from "./tokens";
 
 // The lap game (sql/26). Two counters that never mix:
@@ -20,13 +21,16 @@ export const BASE_RATE = 1; // laps an hour with no upgrades, so the runner alwa
 
 export type UpgradeId = "coach" | "pacer" | "shoes" | "water" | "lights";
 export const UPGRADES: { id: UpgradeId; name: string; effect: (lvl: number) => string; base: number; max: number }[] = [
-  { id: "coach", name: "Coach", effect: (l) => `+${2 * l} laps an hour`, base: 150, max: 5 },
-  { id: "pacer", name: "Pacer", effect: (l) => `+${3 * l} laps an hour`, base: 400, max: 5 },
-  { id: "shoes", name: "Racing shoes", effect: (l) => `+${10 * l}% speed`, base: 300, max: 5 },
-  { id: "water", name: "Water station", effect: (l) => `+${5 * l}% speed`, base: 250, max: 5 },
+  { id: "coach", name: "Coach", effect: (l) => `+${2 * l} laps an hour`, base: 150, max: 10 },
+  { id: "pacer", name: "Pacer", effect: (l) => `+${3 * l} laps an hour`, base: 400, max: 10 },
+  { id: "shoes", name: "Racing shoes", effect: (l) => `+${10 * l}% speed`, base: 300, max: 10 },
+  { id: "water", name: "Water station", effect: (l) => `+${5 * l}% speed`, base: 250, max: 10 },
   { id: "lights", name: "Track lights", effect: (l) => `Away cap ${8 + l} hours`, base: 800, max: 4 },
 ];
-export const upgradeCost = (base: number, nextLevel: number) => Math.round((base * 1.6 ** (nextLevel - 1)) / 10) * 10;
+// Levels 1-5 grow 1.6x a level; 6-10 (sql/27) grow 1.35x from there, so they cost more but stay
+// reachable. Lights stops at 4 on purpose: coming back every day should still matter.
+export const upgradeCost = (base: number, nextLevel: number) =>
+  Math.round((base * 1.6 ** (Math.min(nextLevel, 5) - 1) * 1.35 ** Math.max(0, nextLevel - 5)) / 10) * 10;
 
 export type TrackId = "school" | "canyon" | "beach" | "city" | "moon";
 export const TRACKS: { id: TrackId; name: string; at: number }[] = [
@@ -55,8 +59,10 @@ export type GameState = {
   away_laps: number; // what the last open added ("While you were gone")
   shades_on: string | null;
   levels: Levels;
-  rate: number; // laps an hour right now (booster included)
+  rate: number; // laps an hour right now (booster and perks included)
   boosted: boolean;
+  perks: PerkId[];
+  streak: number; // active streak in days (for Streak keeper)
 };
 
 async function levelsIn(q: postgres.Sql | postgres.TransactionSql, userId: string): Promise<Levels> {
@@ -83,8 +89,12 @@ export async function tickIn(tx: postgres.TransactionSql, userId: string, today:
   // The booster doubles the part of that time it covered.
   const boostEnd = s.booster_until?.getTime() ?? 0;
   const boostedH = Math.max(0, Math.min(now, boostEnd) - from) / 3600_000;
-  const base = ratePerHour(levels);
-  const gained = Math.round(base * (elapsedH + boostedH) * 100) / 100;
+  // Perks (sql/27): Streak keeper raises the rate; Early riser doubles the hours from 5 to 8 AM.
+  const perks = await equippedPerksIn(tx, userId);
+  const streak = perks.includes("streak") ? (await streaksIn(tx, userId, today)).active : 0;
+  const base = ratePerHour(levels) * (1 + streakBoost(streak));
+  const earlyH = perks.includes("early") && elapsedH > 0 ? await earlyHoursIn(tx, userId, new Date(from), new Date(now)) : 0;
+  const gained = Math.round(base * (elapsedH + boostedH + earlyH) * 100) / 100;
   // Only a real gap is "while you were gone"; a quick reload keeps the last number.
   const away = now - s.last_tick_at.getTime() > 30 * 60_000 ? gained : null;
 
@@ -109,6 +119,8 @@ export async function tickIn(tx: postgres.TransactionSql, userId: string, today:
     levels,
     rate: base * (boosted ? 2 : 1),
     boosted,
+    perks,
+    streak,
   };
 }
 
@@ -154,17 +166,25 @@ export async function getFamilyRunners(familyId: string, meId: string): Promise<
 // ---------------------------------------------------------------------------------------------
 // The daily spin. 8 slices; the server picks and saves the result BEFORE the wheel moves.
 // ---------------------------------------------------------------------------------------------
-export type SpinSlice = { kind: "laps" | "tokens" | "boost" | "item"; label: string; weight: number; amount: () => number };
+export type SpinKind = "laps" | "tokens" | "boost" | "item" | "jackpot";
+// span: degrees of the wheel. Eight even slices share 346 degrees; the gold jackpot is a thin 14.
+// The weights set the odds, not the spans: the jackpot is 2 in 102, about 2%.
+export type SpinSlice = { kind: SpinKind; label: string; small: string; weight: number; span: number; amount: () => number };
+const EVEN = (360 - 14) / 8;
 export const SLICES: SpinSlice[] = [
-  { kind: "laps", label: "2 laps", weight: 20, amount: () => 1 + Math.floor(Math.random() * 3) },
-  { kind: "tokens", label: "15 tokens", weight: 15, amount: () => 10 + Math.floor(Math.random() * 11) },
-  { kind: "boost", label: "2x hour", weight: 15, amount: () => 1 },
-  { kind: "laps", label: "1 lap", weight: 20, amount: () => 1 + Math.floor(Math.random() * 3) },
-  { kind: "tokens", label: "25 tokens", weight: 15, amount: () => 15 + Math.floor(Math.random() * 11) },
-  { kind: "laps", label: "10 laps", weight: 10, amount: () => 10 },
-  { kind: "tokens", label: "50 tokens", weight: 4, amount: () => 50 },
-  { kind: "item", label: "Store item", weight: 1, amount: () => 0 },
+  { kind: "laps", label: "1 to 3 laps", small: "1-3", weight: 20, span: EVEN, amount: () => 1 + Math.floor(Math.random() * 3) },
+  { kind: "tokens", label: "10 to 20 tokens", small: "10-20", weight: 15, span: EVEN, amount: () => 10 + Math.floor(Math.random() * 11) },
+  { kind: "boost", label: "1 hour at 2x", small: "1 hr", weight: 15, span: EVEN, amount: () => 1 },
+  { kind: "laps", label: "1 to 3 laps", small: "1-3", weight: 20, span: EVEN, amount: () => 1 + Math.floor(Math.random() * 3) },
+  { kind: "tokens", label: "15 to 25 tokens", small: "15-25", weight: 15, span: EVEN, amount: () => 15 + Math.floor(Math.random() * 11) },
+  { kind: "laps", label: "10 laps", small: "10", weight: 10, span: EVEN, amount: () => 10 },
+  { kind: "tokens", label: "50 tokens", small: "50", weight: 4, span: EVEN, amount: () => 50 },
+  { kind: "item", label: "A store item", small: "Item", weight: 1, span: EVEN, amount: () => 0 },
+  { kind: "jackpot", label: "Jackpot, 500 tokens", small: "500", weight: 2, span: 14, amount: () => 500 },
 ];
+// Each slice's center, in degrees clockwise from the top, with slice 0 centered at the top.
+export const SLICE_CENTERS = SLICES.map((_, i) => SLICES.slice(0, i).reduce((d, x) => d + x.span, 0) + SLICES[i].span / 2 - SLICES[0].span / 2);
+export const BONUS_SPIN_STREAK = 7;
 
 export function pickSlice(): number {
   const total = SLICES.reduce((s, x) => s + x.weight, 0);
@@ -176,16 +196,17 @@ export function pickSlice(): number {
   return 0;
 }
 
-export type SpinResult = { slice: number; kind: SpinSlice["kind"]; amount: number; item_name: string | null };
+export type SpinResult = { slice: number; kind: SpinKind; amount: number; item_name: string | null; n: number };
 
-export async function getTodaySpin(userId: string, today: string): Promise<SpinResult | null> {
-  if (!(await gameReady())) return null;
-  const [row] = await sql<SpinResult[]>`
-    SELECT ds.slice, ds.prize_kind AS kind, ds.amount::float8 AS amount, si.name AS item_name
+// Today's spins, first then bonus.
+export async function getTodaySpins(userId: string, today: string): Promise<SpinResult[]> {
+  if (!(await gameReady())) return [];
+  return sql<SpinResult[]>`
+    SELECT ds.slice, ds.prize_kind AS kind, ds.amount::float8 AS amount, si.name AS item_name, ds.n
     FROM public.daily_spins ds LEFT JOIN public.store_items si ON si.id = ds.item_id
     WHERE ds.user_id = ${userId} AND ds.day = ${today}
+    ORDER BY ds.n
   `;
-  return row ?? null;
 }
 
 // You can spin once you've checked in at least one goal today.

@@ -1399,13 +1399,61 @@ html[data-launch] .splash {
   animation: coin-fly 650ms var(--ease-out-expo) both;
 }
 
-/* The runner: arms and legs swing in opposite pairs; --stride sets the pace (faster on a sprint). */
-@keyframes stride {
-  0%, 100% { transform: rotate(32deg); }
-  50% { transform: rotate(-32deg); }
+/* The character rig (components/game/art.tsx). Thighs, shins and arms swing on an 8-key stride
+   (contact, down, pass, up, for each leg); the body dips on each foot strike. --stride sets the pace
+   (faster on a sprint); --d offsets each runner so the family doesn't move in lockstep. */
+.rig-run .rig-th { animation: rig-thigh var(--stride, 520ms) linear var(--d, 0ms) infinite; }
+.rig-run .rig-sh { animation: rig-shin var(--stride, 520ms) linear var(--d, 0ms) infinite; }
+.rig-run .rig-leg-b .rig-th, .rig-run .rig-leg-b .rig-sh { animation-delay: calc(var(--d, 0ms) - var(--stride, 520ms) / 2); }
+.rig-run .rig-ua { animation: rig-arm var(--stride, 520ms) ease-in-out var(--d, 0ms) infinite; }
+.rig-run .rig-arm-b .rig-ua { animation-delay: calc(var(--d, 0ms) - var(--stride, 520ms) / 2); }
+.rig-run .rig-fa { transform: rotate(-80deg); }
+.rig-run .rig-bob { animation: rig-bob calc(var(--stride, 520ms) / 2) ease-in-out var(--d, 0ms) infinite; }
+.rig-stand .rig-arm-a .rig-ua { transform: rotate(4deg); }
+.rig-stand .rig-arm-b .rig-ua { transform: rotate(-6deg); }
+.rig-stand .rig-fa { transform: rotate(-12deg); }
+.rig-eyes { animation: rig-blink 4.2s linear var(--blink-d, 0ms) infinite; }
+@keyframes rig-thigh {
+  0% { transform: rotate(-25deg); } 12.5% { transform: rotate(-5deg); } 25% { transform: rotate(15deg); } 37.5% { transform: rotate(35deg); }
+  50% { transform: rotate(25deg); } 62.5% { transform: rotate(5deg); } 75% { transform: rotate(-25deg); } 87.5% { transform: rotate(-40deg); } 100% { transform: rotate(-25deg); }
 }
-.run-leg-f, .run-arm-b { animation: stride var(--stride, 520ms) ease-in-out infinite; }
-.run-leg-b, .run-arm-f { animation: stride var(--stride, 520ms) ease-in-out infinite reverse; }
+@keyframes rig-shin {
+  0% { transform: rotate(10deg); } 12.5% { transform: rotate(30deg); } 25% { transform: rotate(15deg); } 37.5% { transform: rotate(20deg); }
+  50% { transform: rotate(70deg); } 62.5% { transform: rotate(95deg); } 75% { transform: rotate(80deg); } 87.5% { transform: rotate(40deg); } 100% { transform: rotate(10deg); }
+}
+@keyframes rig-arm { 0%, 100% { transform: rotate(32deg); } 50% { transform: rotate(-38deg); } }
+@keyframes rig-bob { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(1.5px); } 75% { transform: translateY(-1.5px); } }
+@keyframes rig-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+/* Cheer (coins just landed, about 1.6s) and victory (the day is done, held). The head is big, so
+   the arms never go straight up: they spread low and wide (about 110-120 degrees) so the fists
+   clear the head's outline, the near arm forward and the far arm back. --lift is lower for kids
+   and teens, whose shorter arms sit closer under the head. */
+.rig-cheer .rig-bob { animation: rig-hop 400ms cubic-bezier(0.3, 0.7, 0.4, 1) infinite; }
+.rig-cheer .rig-arm-a .rig-ua { animation: rig-pump-a 400ms ease-in-out infinite; }
+.rig-cheer .rig-arm-b .rig-ua { animation: rig-pump-b 400ms ease-in-out infinite; }
+.rig-cheer .rig-arm-a .rig-fa, .rig-victory .rig-arm-a .rig-fa { transform: rotate(-22deg); }
+.rig-cheer .rig-arm-b .rig-fa, .rig-victory .rig-arm-b .rig-fa { transform: rotate(22deg); }
+.rig-cheer .rig-leg-a .rig-th { transform: rotate(-8deg); }
+.rig-cheer .rig-leg-a .rig-sh { transform: rotate(14deg); }
+.rig-cheer .rig-leg-b .rig-th { transform: rotate(8deg); }
+.rig-cheer .rig-leg-b .rig-sh { transform: rotate(12deg); }
+.rig-victory .rig-arm-a .rig-ua { transform: rotate(calc(var(--lift, 116) * -1deg)); }
+.rig-victory .rig-arm-b .rig-ua { transform: rotate(calc(var(--lift, 116) * 1deg)); }
+.rig-victory .rig-bob { animation: rig-sway 2.4s ease-in-out infinite; transform-origin: 31px 96px; }
+.rig-spark { animation: rig-spark 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+g:nth-child(2) > .rig-spark { animation-delay: -0.8s; }
+g:nth-child(3) > .rig-spark { animation-delay: -1.6s; }
+@keyframes rig-hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-6px); } }
+@keyframes rig-pump-a { 0%, 100% { transform: rotate(calc((var(--lift, 116) - 12) * -1deg)); } 50% { transform: rotate(calc((var(--lift, 116) + 8) * -1deg)); } }
+@keyframes rig-pump-b { 0%, 100% { transform: rotate(calc((var(--lift, 116) - 12) * 1deg)); } 50% { transform: rotate(calc((var(--lift, 116) + 8) * 1deg)); } }
+@keyframes rig-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes rig-spark { 0%, 100% { transform: scale(0.4); opacity: 0; } 40%, 60% { transform: scale(1); opacity: 1; } }
+/* The cape ripples behind a runner, twice per stride, and lifts a little on a cheer. */
+.rig-run .rig-cape { animation: rig-cape calc(var(--stride, 520ms) / 2) ease-in-out var(--d, 0ms) infinite; }
+.rig-cheer .rig-cape { transform: rotate(12deg); }
+@keyframes rig-cape { 0%, 100% { transform: rotate(14deg) skewY(-3deg); } 50% { transform: rotate(22deg) skewY(3deg); } }
+/* Runners off screen stop animating (set by the track components). */
+.rig-paused .rig, .rig-paused .rig * { animation-play-state: paused !important; }
 
 /* Character breath: a slow 2px bob on the Me tab. */
 @keyframes breathe {
@@ -1443,6 +1491,13 @@ html[data-launch] .splash {
 }
 .peg-tick { animation: peg-tick 120ms ease-out; transform-origin: 50% 20%; }
 
+/* The wheel's rim lights take turns, odd then even. While the wheel turns they chase 4x faster. */
+.wheel-bulb { fill: #6b5a3a; animation: wheel-bulb 1.2s steps(1, end) infinite; }
+.wheel-bulb:nth-child(even) { animation-delay: -0.6s; }
+.wheel-spinning .wheel-bulb { animation-duration: 0.3s; }
+.wheel-spinning .wheel-bulb:nth-child(even) { animation-delay: -0.15s; }
+@keyframes wheel-bulb { 0% { fill: #f6e3b0; } 50% { fill: #6b5a3a; } }
+
 /* The undo toast's timer line drains over 5 seconds and pauses on hover. */
 @keyframes undo-drain {
   from { transform: scaleX(1); }
@@ -1467,6 +1522,17 @@ html[data-launch] .splash {
 
 @media (prefers-reduced-motion: reduce) {
   .coin-fly, .cannon-piece { display: none; }
-  .run-leg-f, .run-leg-b, .run-arm-f, .run-arm-b, .breathe, .gear-drop, .locker-drop,
-  .speed-lines, .peg-tick, .undo-drain, .game-sheet, .game-backdrop { animation: none; }
+  /* The still pose: the run's passing frame. */
+  .rig-run .rig-leg-a .rig-th { transform: rotate(-20deg); }
+  .rig-run .rig-leg-a .rig-sh { transform: rotate(25deg); }
+  .rig-run .rig-leg-b .rig-th { transform: rotate(22deg); }
+  .rig-run .rig-leg-b .rig-sh { transform: rotate(70deg); }
+  .rig-run .rig-arm-a .rig-ua { transform: rotate(28deg); }
+  .rig-run .rig-arm-b .rig-ua { transform: rotate(-30deg); }
+  .rig-cheer .rig-arm-a .rig-ua { transform: rotate(calc(var(--lift, 116) * -1deg)); }
+  .rig-cheer .rig-arm-b .rig-ua { transform: rotate(calc(var(--lift, 116) * 1deg)); }
+  .rig-spark { opacity: 1; }
+  .wheel-bulb { fill: #f6e3b0; }
+  .rig *, .breathe, .gear-drop, .locker-drop,
+  .speed-lines, .peg-tick, .wheel-bulb, .undo-drain, .game-sheet, .game-backdrop { animation: none; }
 }
