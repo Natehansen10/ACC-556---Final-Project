@@ -196,9 +196,9 @@ export function FaceThumb({ look, part, value }: { look: Look; part: "eyes" | "m
   if (part === "freckles") parts.freckles = value === 1;
   else parts[part] = value;
   return (
-    <svg viewBox="29.5 8.5 18 19.5" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden>
+    <svg viewBox="19 8.5 24 19.5" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <circle cx="31" cy="17" r="15.5" fill={skin} />
-      <Face parts={parts} hair={HAIR_COLORS[look.hair_color] ?? HAIR_COLORS[1]} skin={skin} />
+      <FrontFace parts={parts} hair={HAIR_COLORS[look.hair_color] ?? HAIR_COLORS[1]} skin={skin} />
     </svg>
   );
 }
@@ -351,6 +351,214 @@ function Shoe({ id, back = false }: { id: string; back?: boolean }) {
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// The front view: the same character turned to face you, for the Me editor and portraits.
+// Same viewBox, head (31, 17) r 15.5, neck, torso, hips and feet as the side rig, so heights,
+// hats and poses line up. Shoulders (23.5, 39) and (38.5, 39), hips at x 27 and 35. Arms keep the
+// rig classes, so cheer and victory lift both arms out to the sides. The track stays side-on.
+// ---------------------------------------------------------------------------------------------
+const FRONT_EYES: [number, number, number, number, number][] = [
+  [25.4, 17, 1.7, 2.5, 0.5], // left on screen
+  [36.6, 17, 1.7, 2.5, 0.5], // right on screen (the one that winks)
+];
+const FRONT_BROWS = [
+  "M23.2 12.6q2.2-1.1 4.3 0M34.5 12.6q2.2-1.1 4.3 0",
+  "M23.2 11.5q2.2-1.3 4.3-.1M34.5 11.4q2.2-1.2 4.3.1",
+  "M23.2 12.3h4.3M34.5 12.3h4.3",
+  "M23.2 12.6q2.2-1.1 4.3 0M34.5 12.6q2.2-1.1 4.3 0",
+];
+function FrontFace({ parts, hair, skin, open }: { parts: FaceParts; hair: string; skin: string; open?: boolean }) {
+  return (
+    <g>
+      <g className="rig-eyes" style={{ transformOrigin: "31px 17px" }}>
+        <Eye kind={parts.eyes} e={FRONT_EYES[0]} near={false} />
+        <Eye kind={parts.eyes} e={FRONT_EYES[1]} near />
+      </g>
+      <path d={FRONT_BROWS[parts.brows] ?? FRONT_BROWS[0]} stroke={hair} strokeWidth={parts.brows === 3 ? 1.9 : 1.2} fill="none" strokeLinecap="round" />
+      <circle cx="22.4" cy="22" r="2.2" fill="#b05a48" opacity="0.22" />
+      <circle cx="39.6" cy="22" r="2.2" fill="#b05a48" opacity="0.22" />
+      {parts.freckles && (
+        <g fill={shadeOf(shadeOf(skin))} opacity="0.75">
+          {[[21, 21], [22.6, 22.3], [24.2, 21], [37.8, 21], [39.4, 22.3], [41, 21]].map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r="0.5" />
+          ))}
+        </g>
+      )}
+      {/* The side mouths, slid to the middle of the face. */}
+      <g transform="translate(-9.6 0)">{open ? MOUTHS[1] : (MOUTHS[parts.mouth] ?? MOUTHS[0])}</g>
+    </g>
+  );
+}
+
+// Hair from the front: a back layer (behind the head: long hair, bun, ponytail, curls) and a
+// front layer (the cap over the crown and the fringe).
+function FrontHair({ style, color, layer }: { style: number; color: string; layer: "back" | "front" }) {
+  if (style === 6) return null; // none
+  const cap = "M15.6 17.5C15 6 22 1.2 31 1.2S47 6 46.4 17.5C45 12.5 42 9.6 37 9.8 33.5 8.4 27 8.6 22.5 10.8 19 12.4 16.6 14.6 15.6 17.5Z";
+  if (layer === "back") {
+    switch (style) {
+      case 1: // ponytail, peeking out on one side
+        return (
+          <g fill={color}>
+            <path d="M44 9C52 9 55 18 52 28 50.5 23 48.5 20 45 18.5Z" />
+            <circle cx="46" cy="9.6" r="2.2" fill="#b05a48" />
+          </g>
+        );
+      case 2: // bun on top
+        return <circle cx="31" cy="-1.5" r="6.2" fill={color} />;
+      case 3: // curls round the edge
+        return (
+          <g fill={color}>
+            {[[16, 12, 5.5], [14.5, 20, 4.6], [46, 12, 5.5], [47.5, 20, 4.6]].map(([x, y, r], i) => (
+              <circle key={i} cx={x} cy={y} r={r} />
+            ))}
+          </g>
+        );
+      case 4: // long, down to the shoulders
+        return <path d="M15 17C14 4 22-.5 31-.5S48 4 47 17V35Q43 37.5 40 35V20H22V35Q19 37.5 15 35Z" fill={color} />;
+      default:
+        return null;
+    }
+  }
+  switch (style) {
+    case 3: // curls
+      return (
+        <g fill={color}>
+          {[[19, 7, 5.5], [25, 3, 6], [31, 1.8, 6.2], [37, 3, 6], [43, 7, 5.5]].map(([x, y, r], i) => (
+            <circle key={i} cx={x} cy={y} r={r} />
+          ))}
+        </g>
+      );
+    case 4: // long: parted in the middle
+      return <path d="M15.6 18C15 6 22 1.2 31 1.2S47 6 46.4 18C44 11 38 8.6 31.6 9.6 31 8.6 30.4 8.6 30.4 9.6 24 8.6 18 11 15.6 18Z" fill={color} />;
+    case 5: // buzz
+      return <path d="M15.8 14C16.5 5.5 23 1.6 31 1.6S45.5 5.5 46.2 14C42 9.5 37 8.4 31 8.4S20 9.5 15.8 14Z" fill={color} opacity="0.85" />;
+    case 7: // swoop: a big sweep across the forehead
+      return <path d="M15.6 18C15 6 22 1 31 1S47.5 6 46.6 17.5C44 11 39 10 34 12.5 29 14.5 22 13.6 18.5 12.6 17 14.6 16.1 16 15.6 18Z" fill={color} />;
+    default: // crop, ponytail, bun
+      return <path d={cap} fill={color} />;
+  }
+}
+
+// Hats that look different from the front: the cap and visor bills face you.
+function FrontHat({ id }: { id: string | null }) {
+  if (id === "hat-cap")
+    return (
+      <g>
+        <path d="M19 19c0-7 5-11 11.5-11S42 12 42 19z" fill="#222428" />
+        <path d="M17.4 17.6h26.2q1 0 .8 1-1.6 1.8-13.9 1.8T16.6 18.6q-.2-1 .8-1z" fill="#34363b" />
+        <circle cx="30.5" cy="8.8" r="1.1" fill="#4a4741" />
+      </g>
+    );
+  if (id === "hat-visor")
+    return (
+      <g>
+        <rect x="18.5" y="14.6" width="24" height="4" rx="1.8" fill="#f4efe6" />
+        <path d="M17.6 17.2h25.8q1 0 .7.9-1.6 1.5-13.6 1.5T16.9 18.1q-.3-.9.7-.9z" fill="#4f6150" />
+      </g>
+    );
+  return <HatArt id={id} />;
+}
+
+function FrontCharacterBody({ look, skin, hair, pose, partyHat, shades }: {
+  look: Look; skin: string; hair: string; pose: string; partyHat: boolean; shades: boolean;
+}) {
+  const dskin = shadeOf(skin);
+  const shorts = BOTTOM_COLORS[look.bottoms] ?? BOTTOM_COLORS["bottoms-charcoal"];
+  const topC = TOP_COLORS[look.top] ?? TOP_COLORS["top-tee-olive"];
+  const k = HEIGHT_SCALE[look.height] ?? 1;
+  const body = k === 1 ? undefined : `translate(31 96) scale(${k}) translate(-31 -96)`;
+  const head = k === 1 ? undefined : `translate(0 ${r2(67 * (1 - k))})`;
+  const parts: FaceParts = { eyes: look.eyes, mouth: look.mouth, brows: look.brows, freckles: look.freckles };
+  const [shoeC, sole] = SHOE_COLORS[look.shoes] ?? SHOE_COLORS["shoes-white"];
+  const leg = (x: number, a: boolean) => (
+    <g className={a ? "rig-leg-a" : "rig-leg-b"}>
+      <g className="rig-th" style={{ transformOrigin: `${x}px 60px` }}>
+        <path d={`M${x} 60V78`} stroke={skin} strokeWidth="6.2" strokeLinecap="round" />
+        <g className="rig-sh" style={{ transformOrigin: `${x}px 78px` }}>
+          <path d={`M${x} 78V92.5`} stroke={skin} strokeWidth="5.4" strokeLinecap="round" />
+          <g transform={`translate(${x} 93)${a ? "" : " scale(-1 1)"}`}>
+            <path d="M-3.6-.6q0-1.8 2-1.8h3.4q2 0 2.4 1.6l.6 2.2q.3 1.4-1.1 1.4h-6.3q-1 0-1-1.3z" fill={shoeC} />
+            <path d="M-3.8 2.5h7.7" stroke={sole} strokeWidth="1" strokeLinecap="round" />
+            {look.shoes === "shoes-trail" && <path d="M-1.5-1.6l1.5 1.1 1.5-1.1" fill="none" stroke="#f4efe6" strokeWidth="0.7" />}
+            {look.shoes === "shoes-flats" && <path d="M-2 .4h4" stroke="#f4efe6" strokeWidth="1" />}
+          </g>
+        </g>
+      </g>
+    </g>
+  );
+  const arm = (x: number, a: boolean) => (
+    <g className={a ? "rig-arm-a" : "rig-arm-b"}>
+      <g className="rig-ua" style={{ transformOrigin: `${x}px 39px` }}>
+        <path d={`M${x} 39V50`} stroke={skin} strokeWidth="5" strokeLinecap="round" />
+        {look.top !== "top-singlet" && <path d={`M${x} 38.5V44.5`} stroke={topC} strokeWidth="7.2" strokeLinecap="round" />}
+        <g className="rig-fa" style={{ transformOrigin: `${x}px 50px` }}>
+          <path d={`M${x} 50V57.5`} stroke={skin} strokeWidth="4.6" strokeLinecap="round" />
+          <circle cx={x} cy="59" r="2.7" fill={skin} />
+        </g>
+      </g>
+    </g>
+  );
+  return (
+    <g className="rig-bob">
+      <g transform={body}>
+        {look.extra === "extra-cape" && (
+          <g className="rig-cape" style={{ transformOrigin: "31px 36px" }}>
+            <path d="M23 36.5Q19.5 49 19 63.5 22 62.5 24 63.6H38Q40 62.5 43 63.5 42.5 49 39 36.5Z" fill="#b05a48" />
+            <path d="M23 36.5Q19.5 49 19 63.5M39 36.5Q42.5 49 43 63.5" fill="none" stroke="#8f4638" strokeWidth="0.8" />
+          </g>
+        )}
+        {look.top === "top-hoodie" && <path d="M22 37Q31 31 40 37 40.5 40 37 40H25Q21.5 40 22 37Z" fill={shadeOf(topC)} />}
+        {leg(27, false)}
+        {leg(35, true)}
+        <rect x={look.build === 1 ? 22 : 22.5} y="56" width={look.build === 1 ? 18 : 17} height="8.5" rx="3.5" fill={shorts} />
+        <path d="M23.6 64.2h6.4M32 64.2h6.4" stroke={shorts} strokeWidth="4" strokeLinecap="round" />
+        <path d="M31 59.5V64.5" stroke={shadeOf(shorts)} strokeWidth="0.7" />
+        <rect x="28" y="29" width="6" height="9" rx="2" fill={dskin} />
+        <Top id={look.top} build={look.build} />
+        {arm(23.5, false)}
+        {arm(38.5, true)}
+        {look.extra === "extra-cape" && (
+          <g fill="#b8893f">
+            <circle cx="25.6" cy="36.8" r="1.3" />
+            <circle cx="36.4" cy="36.8" r="1.3" />
+          </g>
+        )}
+      </g>
+      <g transform={head}>
+        <FrontHair style={look.hair} color={hair} layer="back" />
+        <circle cx="15.6" cy="19" r="2.6" fill={dskin} />
+        <circle cx="46.4" cy="19" r="2.6" fill={dskin} />
+        <circle cx="31" cy="17" r="15.5" fill={skin} />
+        <path d="M19 11a14 14 0 0 1 10-8.5 13 13 0 0 0-8 10z" fill="#fff" opacity="0.18" />
+        <FrontFace parts={parts} hair={hair} skin={skin} open={pose === "cheer" || pose === "victory"} />
+        <FrontHair style={look.hair} color={hair} layer="front" />
+        {look.extra === "extra-headphones" && (
+          <g>
+            <path d="M15.4 18C14.6 7 22 1 31 1S47.4 7 46.6 18" fill="none" stroke={INK} strokeWidth="1.9" strokeLinecap="round" />
+            {[13.2, 44.6].map((cx) => (
+              <g key={cx}>
+                <rect x={cx} y="14.6" width="4.2" height="9" rx="2" fill={INK} />
+                <rect x={cx + 0.9} y="16" width="2.4" height="6.2" rx="1.1" fill="#b8893f" />
+              </g>
+            ))}
+          </g>
+        )}
+        {(shades || look.extra === "extra-shades") && (
+          <g fill={INK}>
+            <path d="M20.6 15h9l-.5 3c-.3 1.4-1.6 2.3-3 2.3h-1.6c-1.5 0-2.8-1-3.2-2.4z" />
+            <path d="M32.4 15h9l-.7 2.9c-.4 1.4-1.7 2.4-3.2 2.4h-1.6c-1.4 0-2.7-.9-3-2.3z" />
+            <path d="M29.4 15.6h3.2M16.4 15.4h4.4M41.2 15.4h4.4" stroke={INK} strokeWidth="1" />
+          </g>
+        )}
+        <g transform={HEAD}>
+          <FrontHat id={partyHat ? "hat-party" : look.hat} />
+        </g>
+      </g>
+    </g>
+  );
+}
+
 // A stable number from a string, for per-runner timing offsets (never Math.random: hydration).
 function seedMs(seed: string | undefined, span: number) {
   if (!seed) return 0;
@@ -370,7 +578,10 @@ export function Character({
   x,
   y,
   seed,
+  view = "side",
 }: {
+  /** front: facing you (the Me editor and portraits). side: facing right (the track). */
+  view?: "side" | "front";
   x?: number;
   y?: number;
   look: Look;
@@ -423,7 +634,7 @@ export function Character({
   return (
     <svg
       viewBox="-4 -10 68 110"
-      className={`rig rig-${pose} ${className}`}
+      className={`rig rig-${pose} rig-${view} ${className}`}
       style={{ "--d": `-${d}ms`, "--blink-d": `-${seedMs(seed, 4200)}ms`, "--lift": [100, 108, 116][look.height] ?? 116 /* cheer arm lift by height, degrees */ } as CSSProperties}
       x={x}
       y={y}
@@ -432,6 +643,9 @@ export function Character({
       overflow="visible"
       aria-hidden
     >
+      {view === "front" ? (
+        <FrontCharacterBody look={look} skin={skin} hair={hair} pose={pose} partyHat={partyHat} shades={shades} />
+      ) : (
       <g className="rig-bob">
         <g transform={body}>
           {look.extra === "extra-cape" && <Cape />}
@@ -463,6 +677,7 @@ export function Character({
         </g>
         <g transform={body}>{arm(false)}</g>
       </g>
+      )}
       {pose === "victory" && (
         <g fill="#b8893f">
           {[[6, 4, 1], [56, -2, 1.2], [60, 22, 0.8]].map(([sx, sy, sc], i) => (
@@ -492,7 +707,7 @@ export function Portrait({ look, partyHat = false }: { look: Look; partyHat?: bo
       </clipPath>
       <circle cx="30" cy="30" r="24" fill="#efe9de" />
       <g clipPath={`url(#${id})`}>
-        <Character look={{ ...look, height: 2 }} partyHat={partyHat} x={-12} y={-5.4} width={81.6} height={132} />
+        <Character look={{ ...look, height: 2 }} view="front" partyHat={partyHat} x={-12} y={-5.4} width={81.6} height={132} />
       </g>
     </FrameArt>
   );

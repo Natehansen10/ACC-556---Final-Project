@@ -210,7 +210,7 @@ export function Builder({
         <div className="flex items-end justify-center pt-8 pb-4">
           <div className="breathe" key={dropKey}>
             <div className="gear-drop">
-              <Character look={look} pose={cheering ? "cheer" : dayDone ? "victory" : "stand"} partyHat={partyHat} width={150} height={243} />
+              <Character look={look} view="front" pose={cheering ? "cheer" : dayDone ? "victory" : "stand"} partyHat={partyHat} width={150} height={243} />
             </div>
           </div>
         </div>
