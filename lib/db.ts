@@ -29,6 +29,13 @@ function createPool() {
   return postgres(url, {
     prepare: false,
     max: 5,
+    // Give up on opening a connection after 10 seconds (the default is 30), so a pooler that
+    // isn't answering shows up as an error the deadlines below can handle, not a long wait.
+    connect_timeout: 10,
+    // Close a connection nobody has used for a minute. Vercel pauses the server between visits;
+    // a connection left open across a pause can be dead when the server wakes, and a query sent
+    // down a dead connection never gets an answer. Reopening one takes a fraction of a second.
+    idle_timeout: 60,
     ssl: isLocal ? false : "require",
   });
 }
