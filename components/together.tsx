@@ -329,7 +329,8 @@ export function RouteSketch({ route, className = "h-12 w-16" }: { route: string;
 }
 
 // The Journey page's "today" line: what the family added today, and who added it, so everyone
-// can see the journeys moving. The line also says when Strava last brought anything in.
+// can see the journeys moving. Strava syncs when each person opens the app, so the line also
+// says when Strava was last checked.
 export function TodayLine({ today }: { today: FamilyToday }) {
   const ago = today.synced_minutes_ago;
   const checked =

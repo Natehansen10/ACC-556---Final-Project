@@ -198,7 +198,7 @@ automatically ("Run" goals count Strava runs, "Daily walk" counts walks).
 1. **Connect** (Today page, your card): you approve the app on strava.com. Strava sends back a
    one-time code; the server trades it for tokens and saves them in `strava_connections`.
 2. **Sync**: when Strava's webhook says something changed (seconds after an upload), when you
-   tap **Sync now**, or in the nightly safety sync
+   open Today (at most every 10 minutes), when you tap **Sync now**, or in the nightly safety sync
    (3 AM Utah time, for anyone not synced in 6 hours), the server asks
    Strava for this month's activities and inserts the new ones into `strava_activities`
    (`ON CONFLICT (id) DO NOTHING` on Strava's own activity id, so nothing imports twice).

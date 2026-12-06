@@ -609,7 +609,7 @@ export async function getJourneys(familyId: string): Promise<JourneyWithShares[]
 // today (the member's own date, Mountain time for this family), so the family can see the
 // journeys moving. Only people with miles today are listed, most first.
 //   synced_minutes_ago = how long since anyone's Strava was last checked (NULL = never), so the
-//   line can say how fresh it is. Strava syncs on each upload (webhook), "Sync now" and the nightly sync.
+//   line can say how fresh it is. Strava syncs when each person opens the app (at most every 10 minutes).
 export type FamilyToday = { meters: number; people: { full_name: string; meters: number }[]; synced_minutes_ago: number | null };
 
 export async function getFamilyToday(familyId: string, today: string): Promise<FamilyToday> {
