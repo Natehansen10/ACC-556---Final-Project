@@ -5,7 +5,8 @@ import { sql } from "./db";
 // Strava, in three steps:
 //   1. Connect: the person approves the app on strava.com (OAuth). We store their tokens in
 //      strava_connections (app/strava/connect and app/strava/callback).
-//   2. Sync: when they open Today (at most every 10 minutes) or tap "Sync now", the server asks
+//   2. Sync: when Strava's webhook says something changed, when they tap "Sync now", or in the
+//      nightly safety sync, the server asks
 //      Strava for this month's activities and saves new ones in strava_activities.
 //   3. Auto check-in: each NEW activity that matches one of their goals' strava_sport_type becomes
 //      a check-in for that goal on that day.
@@ -24,8 +25,6 @@ const SYNC_EVERY_MINUTES = 10;
 // treats a Strava error as "skip it this time".
 const STRAVA_TIMEOUT_MS = 10_000;
 // One time limit for a call: the caller's own deadline when it has one, else the default.
-// Pages that sync on open (Today, Journey) give Strava this long in total, then skip it.
-export const PAGE_STRAVA_MS = 4_000;
 const deadline = (signal?: AbortSignal) => signal ?? AbortSignal.timeout(STRAVA_TIMEOUT_MS);
 
 export function stravaConfigured(): boolean {
