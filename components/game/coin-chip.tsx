@@ -13,6 +13,26 @@ import { Coin } from "./art";
 // the bottom of the screen. Reduced motion: the number just changes.
 
 type Source = { x: number; y: number; at: number };
+const COINS_LANDED = "fht:coins-landed";
+
+// True for 1.6 seconds after coins land in the header chip: characters switch to the cheer pose.
+export function useCoinCheer() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const go = () => {
+      setOn(true);
+      clearTimeout(t);
+      t = setTimeout(() => setOn(false), 1600);
+    };
+    window.addEventListener(COINS_LANDED, go);
+    return () => {
+      window.removeEventListener(COINS_LANDED, go);
+      clearTimeout(t);
+    };
+  }, []);
+  return on;
+}
 const KEY = "__fhtCoinSource";
 
 export function markCoinSource(el: Element | null) {
@@ -85,8 +105,11 @@ export function CoinChip({ balance }: { balance: number }) {
     const me = { x: chip.left + 16, y: chip.top + chip.height / 2 };
     if (balance > prev) {
       flyCoins(takeSource(), me, 3);
-      // The number starts counting as the first coin lands.
-      const t = setTimeout(() => setTarget(balance), reduced() ? 0 : 560);
+      // The number starts counting as the first coin lands, and any character on screen cheers.
+      const t = setTimeout(() => {
+        setTarget(balance);
+        window.dispatchEvent(new Event(COINS_LANDED));
+      }, reduced() ? 0 : 560);
       return () => clearTimeout(t);
     }
     flyCoins(me, takeSource(), 4);

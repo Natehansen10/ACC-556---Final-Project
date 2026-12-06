@@ -297,7 +297,8 @@ export function Character({
   x?: number;
   y?: number;
   look: Look;
-  pose?: "stand" | "run";
+  /** cheer: a short fist-pump hop when coins land. victory: held arms-up pose when the day is done. */
+  pose?: "stand" | "run" | "cheer" | "victory";
   partyHat?: boolean;
   shades?: boolean;
   className?: string;
@@ -345,8 +346,8 @@ export function Character({
   return (
     <svg
       viewBox="-4 -10 68 110"
-      className={`rig ${pose === "run" ? "rig-run" : "rig-stand"} ${className}`}
-      style={{ "--d": `-${d}ms`, "--blink-d": `-${seedMs(seed, 4200)}ms` } as CSSProperties}
+      className={`rig rig-${pose} ${className}`}
+      style={{ "--d": `-${d}ms`, "--blink-d": `-${seedMs(seed, 4200)}ms`, "--lift": [100, 108, 116][look.height] ?? 116 /* cheer arm lift by height, degrees */ } as CSSProperties}
       x={x}
       y={y}
       width={width}
@@ -368,7 +369,7 @@ export function Character({
           <circle cx="31" cy="17" r="15.5" fill={skin} />
           <path d="M19 11a14 14 0 0 1 10-8.5 13 13 0 0 0-8 10z" fill="#fff" opacity="0.18" />
           <circle cx="24.5" cy="19.5" r="2.8" fill={dskin} />
-          <Face parts={parts} hair={hair} skin={skin} />
+          <Face parts={parts} hair={hair} skin={skin} open={pose === "cheer" || pose === "victory"} />
           <Hair style={look.hair} color={hair} layer="front" />
           <g transform={HEAD}>
             <HatArt id={partyHat ? "hat-party" : look.hat} />
@@ -382,6 +383,15 @@ export function Character({
         </g>
         <g transform={body}>{arm(false)}</g>
       </g>
+      {pose === "victory" && (
+        <g fill="#b8893f">
+          {[[6, 4, 1], [56, -2, 1.2], [60, 22, 0.8]].map(([sx, sy, sc], i) => (
+            <g key={i} transform={`translate(${sx} ${sy}) scale(${sc})`}>
+              <path className="rig-spark" d="M0-4Q.6-.6 4 0 .6.6 0 4-.6.6-4 0-.6-.6 0-4Z" />
+            </g>
+          ))}
+        </g>
+      )}
     </svg>
   );
 }

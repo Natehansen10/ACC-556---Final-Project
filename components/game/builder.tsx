@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { equip, saveCharacterName, saveLook } from "@/app/game-actions";
 import { buzz } from "@/components/social";
+import { useCoinCheer } from "./coin-chip";
 import type { Look, Slot } from "@/lib/store";
 import {
   BROW_NAMES,
@@ -74,13 +75,17 @@ export function Builder({
   shadesFound,
   partyHat,
   firstName,
+  dayDone = false,
 }: {
   initial: Look;
   locker: LockerItem[];
   shadesFound: boolean;
   partyHat: boolean;
   firstName: string;
+  /** Every goal done today: the character holds the victory pose. */
+  dayDone?: boolean;
 }) {
+  const cheering = useCoinCheer();
   const [look, setLook] = useState<Look>(initial);
   const [part, setPart] = useState("face");
   const [name, setName] = useState(initial.name ?? "");
@@ -204,7 +209,7 @@ export function Builder({
         <div className="flex items-end justify-center pt-8 pb-4">
           <div className="breathe" key={dropKey}>
             <div className="gear-drop">
-              <Character look={look} partyHat={partyHat} width={150} height={243} />
+              <Character look={look} pose={cheering ? "cheer" : dayDone ? "victory" : "stand"} partyHat={partyHat} width={150} height={243} />
             </div>
           </div>
         </div>

@@ -5,7 +5,7 @@ import { sendTaps } from "@/app/game-actions";
 import { buzz } from "@/components/social";
 import type { Look } from "@/lib/store";
 import { Character, Coin, LANE, TrackScene } from "./art";
-import { useCountTo } from "./coin-chip";
+import { useCoinCheer, useCountTo } from "./coin-chip";
 import { useOffscreenPause } from "./use-offscreen";
 
 const TAP_LAPS = 0.02;
@@ -50,6 +50,7 @@ export function TrackGame({
   const pending = useRef(0);
   const boost = useRef(0);
   const shownReal = useCountTo(realLaps, 900);
+  const cheering = useCoinCheer();
 
   // "While you were gone": the number counts up from where it was before the away laps.
   const [base, setBase] = useState(Math.max(0, bonusLaps - awayLaps));
@@ -146,7 +147,7 @@ export function TrackGame({
             </g>
           </g>
           <g ref={runner}>
-            <Character look={look} pose="run" shades={shades} partyHat={partyHat} width={68} height={110} />
+            <Character look={look} pose={cheering ? "cheer" : "run"} shades={shades} partyHat={partyHat} width={68} height={110} />
           </g>
         </svg>
         <span className="absolute inset-x-0 bottom-2 text-center text-xs font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.35)]">

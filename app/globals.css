@@ -1418,6 +1418,30 @@ html[data-launch] .splash {
 @keyframes rig-arm { 0%, 100% { transform: rotate(32deg); } 50% { transform: rotate(-38deg); } }
 @keyframes rig-bob { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(1.5px); } 75% { transform: translateY(-1.5px); } }
 @keyframes rig-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+/* Cheer (coins just landed, about 1.6s) and victory (the day is done, held). The head is big, so
+   the arms never go straight up: they spread low and wide (about 110-120 degrees) so the fists
+   clear the head's outline, the near arm forward and the far arm back. --lift is lower for kids
+   and teens, whose shorter arms sit closer under the head. */
+.rig-cheer .rig-bob { animation: rig-hop 400ms cubic-bezier(0.3, 0.7, 0.4, 1) infinite; }
+.rig-cheer .rig-arm-a .rig-ua { animation: rig-pump-a 400ms ease-in-out infinite; }
+.rig-cheer .rig-arm-b .rig-ua { animation: rig-pump-b 400ms ease-in-out infinite; }
+.rig-cheer .rig-arm-a .rig-fa, .rig-victory .rig-arm-a .rig-fa { transform: rotate(-22deg); }
+.rig-cheer .rig-arm-b .rig-fa, .rig-victory .rig-arm-b .rig-fa { transform: rotate(22deg); }
+.rig-cheer .rig-leg-a .rig-th { transform: rotate(-8deg); }
+.rig-cheer .rig-leg-a .rig-sh { transform: rotate(14deg); }
+.rig-cheer .rig-leg-b .rig-th { transform: rotate(8deg); }
+.rig-cheer .rig-leg-b .rig-sh { transform: rotate(12deg); }
+.rig-victory .rig-arm-a .rig-ua { transform: rotate(calc(var(--lift, 116) * -1deg)); }
+.rig-victory .rig-arm-b .rig-ua { transform: rotate(calc(var(--lift, 116) * 1deg)); }
+.rig-victory .rig-bob { animation: rig-sway 2.4s ease-in-out infinite; transform-origin: 31px 96px; }
+.rig-spark { animation: rig-spark 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+g:nth-child(2) > .rig-spark { animation-delay: -0.8s; }
+g:nth-child(3) > .rig-spark { animation-delay: -1.6s; }
+@keyframes rig-hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-6px); } }
+@keyframes rig-pump-a { 0%, 100% { transform: rotate(calc((var(--lift, 116) - 12) * -1deg)); } 50% { transform: rotate(calc((var(--lift, 116) + 8) * -1deg)); } }
+@keyframes rig-pump-b { 0%, 100% { transform: rotate(calc((var(--lift, 116) - 12) * 1deg)); } 50% { transform: rotate(calc((var(--lift, 116) + 8) * 1deg)); } }
+@keyframes rig-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes rig-spark { 0%, 100% { transform: scale(0.4); opacity: 0; } 40%, 60% { transform: scale(1); opacity: 1; } }
 /* Runners off screen stop animating (set by the track components). */
 .rig-paused .rig, .rig-paused .rig * { animation-play-state: paused !important; }
 
@@ -1488,6 +1512,9 @@ html[data-launch] .splash {
   .rig-run .rig-leg-b .rig-sh { transform: rotate(70deg); }
   .rig-run .rig-arm-a .rig-ua { transform: rotate(28deg); }
   .rig-run .rig-arm-b .rig-ua { transform: rotate(-30deg); }
+  .rig-cheer .rig-arm-a .rig-ua { transform: rotate(calc(var(--lift, 116) * -1deg)); }
+  .rig-cheer .rig-arm-b .rig-ua { transform: rotate(calc(var(--lift, 116) * 1deg)); }
+  .rig-spark { opacity: 1; }
   .rig *, .breathe, .gear-drop, .locker-drop,
   .speed-lines, .peg-tick, .undo-drain, .game-sheet, .game-backdrop { animation: none; }
 }

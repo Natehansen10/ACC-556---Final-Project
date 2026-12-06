@@ -331,6 +331,8 @@ Motion says "that worked" and "you are here". Since the Nov 30, 2026 "feel" rele
 | Undo toast | After a purchase: a charcoal toast, "Headband is in your locker", with Undo. A coin-colored line under it drains over 5 seconds (paused on hover), then the toast slides away. | 5s | linear |
 | Locker drop | Me tab: a Secret you just found bounces into its slot once. | 420ms | `--ease-spring` |
 | Character breath | Me tab: your character bobs 2px, slowly, like breathing. | 3s loop | ease in-out |
+| Character cheer | Coins land in the header chip: any character on screen hops and pumps both fists, mouth open. Arms spread low and wide (lift 100 kid, 108 teen, 116 adult degrees) so fists clear the big head. | 1.6s, 400ms hop | custom ease-out hop; reduced motion holds the arms-up pose, no hop |
+| Character victory | Every goal done today: the Me character holds arms up, sways 2 degrees from the feet, and three gold sparkles twinkle around the head. | 2.4s loop | ease in-out |
 | Hat drop and Shuffle | Me tab: putting on gear drops the character a few px and settles it. Shuffle flips through six random looks in half a second and lands on the last. Reduced motion: Shuffle lands at once. | 420ms drop, 85ms per flip | `--ease-spring` |
 | Cannon | Easter egg: tap the family name in the header seven times quickly and confetti fires from it. | 1400ms | cubic-bezier(0.2, 0.7, 0.4, 1) |
 

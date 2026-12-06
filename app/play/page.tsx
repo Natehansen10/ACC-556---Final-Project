@@ -123,7 +123,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   }
 
   if (tab === "me") {
-    const [owned, secrets] = await Promise.all([
+    const [owned, secrets, dayDone] = await Promise.all([
       sql<LockerItem[]>`
         SELECT si.id, si.slot, si.name FROM public.inventory i
         JOIN public.store_items si ON si.id = i.item_id
@@ -131,6 +131,12 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         ORDER BY si.sort
       `,
       getSecrets(me.id),
+      // Every goal done today (paid and not undone): the character holds the victory pose.
+      sql`
+        SELECT 1 FROM public.token_ledger d
+        WHERE d.user_id = ${me.id} AND d.source = 'day_done' AND d.day = ${me.today}
+          AND NOT EXISTS (SELECT 1 FROM public.token_ledger r WHERE r.user_id = d.user_id AND r.source = 'reversal' AND r.ref = d.id::text)
+      `,
     ]);
     await markSecretsSeen(me.id);
     const found = new Map(secrets.map((s) => [s.code, s]));
@@ -145,6 +151,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
             shadesFound={found.has("konami")}
             partyHat={partyHat}
             firstName={me.full_name.split(" ")[0]}
+            dayDone={dayDone.length > 0}
           />
         </Card>
         <Card className="rise [animation-delay:80ms]">
