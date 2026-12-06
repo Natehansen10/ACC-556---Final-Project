@@ -23,12 +23,12 @@ export type CurrentMember = {
 };
 
 // cache(): runs once per request, however many components ask.
+// getClaims verifies the login token's signature locally (no round trip to Supabase Auth).
 export const getSessionUser = cache(async () => {
   const supabase = await createSupabase();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user ? { id: user.id, email: user.email ?? "" } : null;
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  return claims?.sub ? { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" } : null;
 });
 
 export const getCurrentMember = cache(async (): Promise<CurrentMember | null> => {

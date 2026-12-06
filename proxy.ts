@@ -35,10 +35,11 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // Must run before anything else reads the session (Supabase's Next.js guide).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Must run before anything else reads the session (Supabase's Next.js guide). getClaims checks
+  // the login token's signature on this server (Supabase's public keys, cached), instead of a
+  // round trip to Supabase Auth on every page like getUser. It still refreshes an expired login.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const onLogin = path.startsWith("/login");
   const signedOutPage = SIGNED_OUT_PAGES.some((p) => path.startsWith(p));
