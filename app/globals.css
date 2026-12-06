@@ -925,9 +925,15 @@ html[data-launch] .splash {
   display: grid;
   place-items: center;
   overflow: hidden;
+  /* Decoration only: taps always go through to the page, even mid-animation. */
+  pointer-events: none;
   animation: splash-gone 1ms linear 2100ms forwards;
 }
+/* Hidden at both ends: a 1ms animation can stop at 0.9999... instead of 1, and visibility only
+   flips at exactly 1, so with "to" alone the splash stayed over the page until data-launch came
+   off 8 seconds later (Dec 6: the login boxes couldn't be tapped for seconds). */
 @keyframes splash-gone {
+  from,
   to {
     visibility: hidden;
   }
