@@ -168,6 +168,15 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
             })}
           </ul>
         </Card>
+        <p className="text-xs text-muted text-pretty">
+          Credits: the runner&apos;s stride is adapted from{" "}
+          <a className="underline underline-offset-2" href="https://www.figma.com/community/file/1116264905138698885/free-animated-running-character">
+            Free Animated running character
+          </a>{" "}
+          by buzzvil and Maxence Mauduit (
+          <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), changed for this
+          app. Proportions after Kenney&apos;s Toon Characters (CC0).
+        </p>
       </div>
     );
   }

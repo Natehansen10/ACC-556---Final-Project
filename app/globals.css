@@ -1393,13 +1393,33 @@ html[data-launch] .splash {
   animation: coin-fly 650ms var(--ease-out-expo) both;
 }
 
-/* The runner: arms and legs swing in opposite pairs; --stride sets the pace (faster on a sprint). */
-@keyframes stride {
-  0%, 100% { transform: rotate(32deg); }
-  50% { transform: rotate(-32deg); }
+/* The character rig (components/game/art.tsx). Thighs, shins and arms swing on an 8-key stride
+   (contact, down, pass, up, for each leg); the body dips on each foot strike. --stride sets the pace
+   (faster on a sprint); --d offsets each runner so the family doesn't move in lockstep. */
+.rig-run .rig-th { animation: rig-thigh var(--stride, 520ms) linear var(--d, 0ms) infinite; }
+.rig-run .rig-sh { animation: rig-shin var(--stride, 520ms) linear var(--d, 0ms) infinite; }
+.rig-run .rig-leg-b .rig-th, .rig-run .rig-leg-b .rig-sh { animation-delay: calc(var(--d, 0ms) - var(--stride, 520ms) / 2); }
+.rig-run .rig-ua { animation: rig-arm var(--stride, 520ms) ease-in-out var(--d, 0ms) infinite; }
+.rig-run .rig-arm-b .rig-ua { animation-delay: calc(var(--d, 0ms) - var(--stride, 520ms) / 2); }
+.rig-run .rig-fa { transform: rotate(-80deg); }
+.rig-run .rig-bob { animation: rig-bob calc(var(--stride, 520ms) / 2) ease-in-out var(--d, 0ms) infinite; }
+.rig-stand .rig-arm-a .rig-ua { transform: rotate(4deg); }
+.rig-stand .rig-arm-b .rig-ua { transform: rotate(-6deg); }
+.rig-stand .rig-fa { transform: rotate(-12deg); }
+.rig-eyes { animation: rig-blink 4.2s linear var(--blink-d, 0ms) infinite; }
+@keyframes rig-thigh {
+  0% { transform: rotate(-25deg); } 12.5% { transform: rotate(-5deg); } 25% { transform: rotate(15deg); } 37.5% { transform: rotate(35deg); }
+  50% { transform: rotate(25deg); } 62.5% { transform: rotate(5deg); } 75% { transform: rotate(-25deg); } 87.5% { transform: rotate(-40deg); } 100% { transform: rotate(-25deg); }
 }
-.run-leg-f, .run-arm-b { animation: stride var(--stride, 520ms) ease-in-out infinite; }
-.run-leg-b, .run-arm-f { animation: stride var(--stride, 520ms) ease-in-out infinite reverse; }
+@keyframes rig-shin {
+  0% { transform: rotate(10deg); } 12.5% { transform: rotate(30deg); } 25% { transform: rotate(15deg); } 37.5% { transform: rotate(20deg); }
+  50% { transform: rotate(70deg); } 62.5% { transform: rotate(95deg); } 75% { transform: rotate(80deg); } 87.5% { transform: rotate(40deg); } 100% { transform: rotate(10deg); }
+}
+@keyframes rig-arm { 0%, 100% { transform: rotate(32deg); } 50% { transform: rotate(-38deg); } }
+@keyframes rig-bob { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(1.5px); } 75% { transform: translateY(-1.5px); } }
+@keyframes rig-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+/* Runners off screen stop animating (set by the track components). */
+.rig-paused .rig, .rig-paused .rig * { animation-play-state: paused !important; }
 
 /* Character breath: a slow 2px bob on the Me tab. */
 @keyframes breathe {
@@ -1461,6 +1481,13 @@ html[data-launch] .splash {
 
 @media (prefers-reduced-motion: reduce) {
   .coin-fly, .cannon-piece { display: none; }
-  .run-leg-f, .run-leg-b, .run-arm-f, .run-arm-b, .breathe, .gear-drop, .locker-drop,
+  /* The still pose: the run's passing frame. */
+  .rig-run .rig-leg-a .rig-th { transform: rotate(-20deg); }
+  .rig-run .rig-leg-a .rig-sh { transform: rotate(25deg); }
+  .rig-run .rig-leg-b .rig-th { transform: rotate(22deg); }
+  .rig-run .rig-leg-b .rig-sh { transform: rotate(70deg); }
+  .rig-run .rig-arm-a .rig-ua { transform: rotate(28deg); }
+  .rig-run .rig-arm-b .rig-ua { transform: rotate(-30deg); }
+  .rig *, .breathe, .gear-drop, .locker-drop,
   .speed-lines, .peg-tick, .undo-drain, .game-sheet, .game-backdrop { animation: none; }
 }

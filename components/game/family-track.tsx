@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Look } from "@/lib/store";
 import { Character, LANE, TrackScene, r2 } from "./art";
+import { useOffscreenPause } from "./use-offscreen";
 
 export type FamilyRunner = { id: string; first_name: string; bonus_laps: number; rate: number; is_me: boolean; look: Look };
 
@@ -10,6 +11,8 @@ export type FamilyRunner = { id: string; first_name: string; bonus_laps: number;
 // their own clothes, all running at their own pace. Below it, the standings in game laps.
 export function FamilyTrack({ runners }: { runners: FamilyRunner[] }) {
   const refs = useRef<(SVGGElement | null)[]>([]);
+  const scene = useRef<SVGSVGElement>(null);
+  const onScreen = useOffscreenPause(scene);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -31,6 +34,10 @@ export function FamilyTrack({ runners }: { runners: FamilyRunner[] }) {
     const frame = (now: number) => {
       const dt = Math.min(60, now - last) / 1000;
       last = now;
+      if (!onScreen.current) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] + speed[i] * dt) % 1;
       place();
       raf = requestAnimationFrame(frame);
@@ -38,16 +45,16 @@ export function FamilyTrack({ runners }: { runners: FamilyRunner[] }) {
     place();
     if (!reduced) raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [runners]);
+  }, [runners, onScreen]);
 
   return (
     <div>
-      <svg viewBox="0 0 320 190" className="block h-auto w-full rounded-xl" role="img" aria-label="Everyone's runner on one track">
+      <svg ref={scene} viewBox="0 0 320 190" className="block h-auto w-full rounded-xl" role="img" aria-label="Everyone's runner on one track">
         <TrackScene track="school" />
         {/* Runners lower on the screen are drawn last, so they stand in front. */}
         {runners.map((r, i) => (
           <g key={r.id} ref={(el) => void (refs.current[i] = el)}>
-            <Character look={r.look} pose="run" width={68} height={110} />
+            <Character look={r.look} pose="run" seed={r.id} width={68} height={110} />
           </g>
         ))}
       </svg>
