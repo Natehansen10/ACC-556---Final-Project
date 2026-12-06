@@ -5,6 +5,8 @@ import { FamilyTrack } from "@/components/game/family-track";
 import { SpinWheel } from "@/components/game/spin-wheel";
 import { Store } from "@/components/game/store";
 import { TrackGame } from "@/components/game/track-game";
+import { Perks, type PerkRow } from "@/components/game/perks";
+import { PERKS, SECOND_SLOT_AT, earnedPerksIn, streaksIn } from "@/lib/perks";
 import { Upgrades, type UpgradeRow } from "@/components/game/upgrades";
 import { Coin } from "@/components/game/art";
 import { requireMember } from "@/lib/auth";
@@ -15,7 +17,9 @@ import {
   canSpinToday,
   getFamilyRunners,
   getRealLaps,
-  getTodaySpin,
+  BONUS_SPIN_STREAK,
+  SLICE_CENTERS,
+  getTodaySpins,
   tick,
   unlockedTracks,
   upgradeCost,
@@ -189,12 +193,16 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   }
 
   // Track tab.
-  const [realLaps, spun, canSpin, runners] = await Promise.all([
+  const [realLaps, spins, canSpin, runners, earned, streaks] = await Promise.all([
     getRealLaps(me.id),
-    getTodaySpin(me.id, me.today),
+    getTodaySpins(me.id, me.today),
     canSpinToday(me.id, me.today),
     getFamilyRunners(me.family_id, me.id),
+    earnedPerksIn(sql, me.id, me.today),
+    streaksIn(sql, me.id, me.today),
   ]);
+  const perkSlots = state.bonus_laps >= SECOND_SLOT_AT ? 2 : 1;
+  const perkRows: PerkRow[] = PERKS.map((p) => ({ ...p, earned: earned.has(p.id), on: state.perks.includes(p.id) }));
   const looks = await getLooks(runners.map((r) => r.id));
   const [boosters] = await sql<{ qty: number }[]>`
     SELECT COALESCE((SELECT qty FROM public.inventory WHERE user_id = ${me.id} AND item_id = 'boost-2x'), 0) AS qty
@@ -275,13 +283,24 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         <div className="grid gap-6">
           <Card className="rise [animation-delay:60ms]">
             <SectionTitle as="h2">Daily spin</SectionTitle>
-            <SpinWheel labels={SLICES.map((s) => s.label)} today={spun} canSpin={canSpin} />
+            <SpinWheel
+              slices={SLICES.map((s, i) => ({ kind: s.kind, label: s.label, small: s.small, span: s.span, center: SLICE_CENTERS[i] }))}
+              spins={spins}
+              canSpin={canSpin}
+              bonus={streaks.active >= BONUS_SPIN_STREAK}
+            />
           </Card>
           <Card className="rise [animation-delay:100ms]">
             <SectionTitle as="h2" hint={<Link href="/play?tab=store" className="underline underline-offset-2">Store</Link>}>
               Upgrades
             </SectionTitle>
             <Upgrades rows={rows} balance={balance ?? 0} boosters={boosters?.qty ?? 0} boostedUntil={boostedUntil} />
+          </Card>
+          <Card className="rise [animation-delay:140ms]">
+            <SectionTitle as="h2" hint={`${state.perks.length} of ${perkSlots} ${perkSlots === 1 ? "slot" : "slots"}`}>
+              Perks
+            </SectionTitle>
+            <Perks rows={perkRows} slots={perkSlots} streak={state.streak} secondSlotAt={SECOND_SLOT_AT} />
           </Card>
         </div>
       </div>

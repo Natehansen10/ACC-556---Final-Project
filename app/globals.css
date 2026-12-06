@@ -1485,6 +1485,13 @@ g:nth-child(3) > .rig-spark { animation-delay: -1.6s; }
 }
 .peg-tick { animation: peg-tick 120ms ease-out; transform-origin: 50% 20%; }
 
+/* The wheel's rim lights take turns, odd then even. While the wheel turns they chase 4x faster. */
+.wheel-bulb { fill: #6b5a3a; animation: wheel-bulb 1.2s steps(1, end) infinite; }
+.wheel-bulb:nth-child(even) { animation-delay: -0.6s; }
+.wheel-spinning .wheel-bulb { animation-duration: 0.3s; }
+.wheel-spinning .wheel-bulb:nth-child(even) { animation-delay: -0.15s; }
+@keyframes wheel-bulb { 0% { fill: #f6e3b0; } 50% { fill: #6b5a3a; } }
+
 /* The undo toast's timer line drains over 5 seconds and pauses on hover. */
 @keyframes undo-drain {
   from { transform: scaleX(1); }
@@ -1519,6 +1526,7 @@ g:nth-child(3) > .rig-spark { animation-delay: -1.6s; }
   .rig-cheer .rig-arm-a .rig-ua { transform: rotate(calc(var(--lift, 116) * -1deg)); }
   .rig-cheer .rig-arm-b .rig-ua { transform: rotate(calc(var(--lift, 116) * 1deg)); }
   .rig-spark { opacity: 1; }
+  .wheel-bulb { fill: #f6e3b0; }
   .rig *, .breathe, .gear-drop, .locker-drop,
-  .speed-lines, .peg-tick, .undo-drain, .game-sheet, .game-backdrop { animation: none; }
+  .speed-lines, .peg-tick, .wheel-bulb, .undo-drain, .game-sheet, .game-backdrop { animation: none; }
 }

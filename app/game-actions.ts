@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentMember } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import {
+  BONUS_SPIN_STREAK,
   SLICES,
   TAPS_PER_DAY,
   TAP_LAPS,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/game";
 import { FREE_GEAR } from "@/components/game/art";
 import type { Look } from "@/lib/store";
+import { PERKS, SECOND_SLOT_AT, earnedPerksIn, streaksIn, type PerkId } from "@/lib/perks";
 import { CLIENT_SECRETS, SECRETS } from "@/lib/secrets";
 import { RATES, balanceIn, gameReady, payOnce, settleQuietly } from "@/lib/tokens";
 
@@ -60,17 +62,25 @@ export async function spin(): Promise<GameResult> {
     if (!(await canSpinToday(m.id, m.today))) throw new GameError("Check in a goal first, then spin.");
     const result = await sql.begin(async (tx) => {
       await tickIn(tx, m.id, m.today);
-      const [already] = await tx`SELECT 1 FROM public.daily_spins WHERE user_id = ${m.id} AND day = ${m.today}`;
-      if (already) throw new GameError("You already spun today. Come back tomorrow.");
+      const [done] = await tx<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM public.daily_spins WHERE user_id = ${m.id} AND day = ${m.today}`;
+      const n = (done?.n ?? 0) + 1;
+      // A second spin the same day is the bonus spin: it takes a 7-day streak (sql/27).
+      if (n > 2) throw new GameError("That's all your spins today. Come back tomorrow.");
+      if (n === 2 && (await streaksIn(tx, m.id, m.today)).active < BONUS_SPIN_STREAK) {
+        throw new GameError("You already spun today. Come back tomorrow.");
+      }
+      const ref = n === 1 ? m.today : `${m.today}#bonus`;
+      const note = n === 1 ? "Daily spin" : "Bonus spin";
       const slice = pickSlice();
       const s = SLICES[slice];
+      let kind: string = s.kind;
       let amount = s.amount();
       let itemId: string | null = null;
       let itemName: string | null = null;
       if (s.kind === "laps") {
         await tx`UPDATE public.game_state SET bonus_laps = bonus_laps + ${amount} WHERE user_id = ${m.id}`;
-      } else if (s.kind === "tokens") {
-        await payOnce(tx, { userId: m.id, delta: amount, source: "spin", ref: m.today, day: m.today, note: "Daily spin" });
+      } else if (s.kind === "tokens" || s.kind === "jackpot") {
+        await payOnce(tx, { userId: m.id, delta: amount, source: "spin", ref, day: m.today, note: s.kind === "jackpot" ? `${note}: jackpot` : note });
       } else if (s.kind === "boost") {
         await tx`
           UPDATE public.game_state
@@ -90,18 +100,54 @@ export async function spin(): Promise<GameResult> {
           itemName = item.name;
           await tx`INSERT INTO public.inventory (user_id, item_id) VALUES (${m.id}, ${item.id}) ON CONFLICT DO NOTHING`;
         } else {
+          kind = "tokens";
           amount = 50;
-          await payOnce(tx, { userId: m.id, delta: 50, source: "spin", ref: m.today, day: m.today, note: "Daily spin" });
+          await payOnce(tx, { userId: m.id, delta: 50, source: "spin", ref, day: m.today, note });
         }
       }
       await tx`
-        INSERT INTO public.daily_spins (user_id, day, prize_kind, amount, item_id, slice)
-        VALUES (${m.id}, ${m.today}, ${itemId || s.kind !== "item" ? s.kind : "tokens"}, ${amount}, ${itemId}, ${slice})
+        INSERT INTO public.daily_spins (user_id, day, n, prize_kind, amount, item_id, slice)
+        VALUES (${m.id}, ${m.today}, ${n}, ${kind}, ${amount}, ${itemId}, ${slice})
       `;
-      return { slice, kind: itemId || s.kind !== "item" ? s.kind : "tokens", amount, item_name: itemName };
+      return { slice, kind, amount, item_name: itemName, n };
     });
     // No revalidate here: the wheel refreshes the page when it stops, so the coins fly then.
     return { ok: true, message: "Spun.", data: result };
+  } catch (err) {
+    return failed(err);
+  }
+}
+
+// Perks (sql/27): put an earned perk in a slot, or take it out. One slot; two from 1,000 game laps.
+export async function setPerk(perk: string, on: boolean): Promise<GameResult> {
+  const m = await me();
+  if (!m) return SIGNED_OUT;
+  if (m === "not-ready") return NOT_READY;
+  if (!PERKS.some((p) => p.id === perk)) return { ok: false, message: "Unknown perk." };
+  try {
+    await sql.begin(async (tx) => {
+      // Count laps at the old rate first, so a change only applies from now on.
+      const state = await tickIn(tx, m.id, m.today);
+      if (!on) {
+        await tx`DELETE FROM public.perks_equipped WHERE user_id = ${m.id} AND perk = ${perk}`;
+        return;
+      }
+      const earned = await earnedPerksIn(tx, m.id, m.today);
+      if (!earned.has(perk as PerkId)) throw new GameError("Earn it first.");
+      if (state.perks.includes(perk as PerkId)) return;
+      const slots = state.bonus_laps >= SECOND_SLOT_AT ? 2 : 1;
+      if (state.perks.length >= slots) {
+        throw new GameError(slots === 1 ? "One perk at a time until 1,000 game laps. Take one off first." : "Both slots are full. Take one off first.");
+      }
+      const [free] = await tx<{ slot: number }[]>`
+        SELECT s AS slot FROM generate_series(0, 1) s
+        WHERE NOT EXISTS (SELECT 1 FROM public.perks_equipped WHERE user_id = ${m.id} AND slot = s)
+        ORDER BY s LIMIT 1
+      `;
+      await tx`INSERT INTO public.perks_equipped (user_id, slot, perk) VALUES (${m.id}, ${free.slot}, ${perk})`;
+    });
+    revalidatePath("/play");
+    return done(on ? "Perk on." : "Perk off.");
   } catch (err) {
     return failed(err);
   }
