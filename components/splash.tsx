@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-// The launch moment: once per app launch, a heartbeat line (the same one as the Family pulse)
+// The launch moment: once a day, a heartbeat line (the same one as the Family pulse)
 // draws across the oatmeal page. The brand mark pops in where the line crosses the middle, as
 // if it were the next beat; its check draws itself and the name rises word by word. Then the
 // mark flies up into the header (where the same mark sits when signed out) while the page
@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 //
 // It is plain CSS (app/globals.css, "Launch"), so it plays from the first paint, before any
 // JavaScript loads. The small script in app/layout.tsx switches it on by putting data-launch
-// on <html> the first time a tab or the installed app opens; later page loads skip it.
+// on <html> on the first open of each day; every later open that day skips it.
 // This component only does two small things once the page is live:
 //   1. measures where the header's mark is, so the big mark knows where to land;
 //   2. takes data-launch off again once everything has finished.

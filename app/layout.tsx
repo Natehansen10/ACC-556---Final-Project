@@ -125,12 +125,12 @@ function BrandMark() {
   );
 }
 
-// Runs before the first paint. The first page load of a visit (a new tab, or opening the
-// installed app) gets data-launch on <html>, which switches on the launch moment in
-// globals.css. Later loads in the same visit (a refresh, coming back from Strava) skip it.
+// Runs before the first paint. The first page load of each day (by the phone's own date) gets
+// data-launch on <html>, which switches on the launch moment in globals.css. Every later load
+// that day skips it, so opening the app again shows the page right away.
 // Opened from the home screen, <html> also gets data-standalone, which hides the scrollbar
 // (globals.css, "Installed to the home screen").
-const launchScript = `try{var d=document.documentElement;if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)d.setAttribute("data-standalone","");if(!sessionStorage.getItem("fht-launched")){sessionStorage.setItem("fht-launched","1");d.setAttribute("data-launch","")}}catch(e){}`;
+const launchScript = `try{var d=document.documentElement;if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)d.setAttribute("data-standalone","");var t=new Date().toDateString();if(localStorage.getItem("fht-launched")!==t){localStorage.setItem("fht-launched",t);d.setAttribute("data-launch","")}}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
