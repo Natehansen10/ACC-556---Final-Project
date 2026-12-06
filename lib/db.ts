@@ -25,8 +25,56 @@ function createPool() {
 
 // Reuse the pool across hot reloads in development.
 const globalForDb = globalThis as unknown as { sql?: postgres.Sql };
-export const sql = globalForDb.sql ?? createPool();
-if (process.env.NODE_ENV !== "production") globalForDb.sql = sql;
+let pool = globalForDb.sql ?? createPool();
+if (process.env.NODE_ENV !== "production") globalForDb.sql = pool;
+
+// `sql` always points at the current pool. Everything imports this one name, so when
+// resetPool() swaps the pool underneath, no other file has to know.
+export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+  apply: (_target, _self, args) => Reflect.apply(pool as unknown as (...a: unknown[]) => unknown, undefined, args),
+  get: (_target, prop) => Reflect.get(pool, prop),
+});
+
+// Throw the pool away and start a new one. For when a query has stopped answering: a stuck
+// connection would otherwise keep swallowing the queries queued behind it. Queries already
+// running on the old pool get 5 seconds to finish, then its connections are closed.
+export function resetPool(why: string): void {
+  console.error(`Database pool reset: ${why}`);
+  const old = pool;
+  pool = createPool();
+  if (process.env.NODE_ENV !== "production") globalForDb.sql = pool;
+  old.end({ timeout: 5 }).catch(() => {});
+}
+
+export class DeadlineError extends Error {}
+
+// Give a piece of database work a deadline. If it hasn't answered in `ms`, stop waiting, reset
+// the pool, and throw DeadlineError, so one stuck query costs a few seconds instead of leaving
+// the page blank until the server gives up (the Dec 4 and Dec 5 outages). Callers decide what a
+// miss means: optional work (milestones, tokens, secrets) is skipped; a page's own data throws
+// to the "Couldn't load this page" screen, where "Try again" gets the fresh pool.
+export async function withDeadline<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      resetPool(`${label} did not answer in ${ms} ms`);
+      reject(new DeadlineError(`${label} timed out after ${ms} ms`));
+    }, ms);
+  });
+  // The abandoned work may still fail later (its connection gets closed): that is expected.
+  work.catch(() => {});
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// How long optional work (milestones, tokens, secrets) may take before a page moves on without
+// it, and how long a page's own data may take before it shows the error screen. Normal is well
+// under a second.
+export const OPTIONAL_DB_MS = 4_000;
+export const PAGE_DB_MS = 8_000;
 
 // Postgres error codes the app turns into friendly messages.
 export const PG_UNIQUE_VIOLATION = "23505";
