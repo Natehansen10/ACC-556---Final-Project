@@ -1442,6 +1442,10 @@ g:nth-child(3) > .rig-spark { animation-delay: -1.6s; }
 @keyframes rig-pump-b { 0%, 100% { transform: rotate(calc((var(--lift, 116) - 12) * 1deg)); } 50% { transform: rotate(calc((var(--lift, 116) + 8) * 1deg)); } }
 @keyframes rig-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 @keyframes rig-spark { 0%, 100% { transform: scale(0.4); opacity: 0; } 40%, 60% { transform: scale(1); opacity: 1; } }
+/* The cape ripples behind a runner, twice per stride, and lifts a little on a cheer. */
+.rig-run .rig-cape { animation: rig-cape calc(var(--stride, 520ms) / 2) ease-in-out var(--d, 0ms) infinite; }
+.rig-cheer .rig-cape { transform: rotate(12deg); }
+@keyframes rig-cape { 0%, 100% { transform: rotate(14deg) skewY(-3deg); } 50% { transform: rotate(22deg) skewY(3deg); } }
 /* Runners off screen stop animating (set by the track components). */
 .rig-paused .rig, .rig-paused .rig * { animation-play-state: paused !important; }
 

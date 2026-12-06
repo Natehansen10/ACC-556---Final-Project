@@ -60,6 +60,7 @@ const valueOf = (look: Look, key: BodyKey) => (key === "freckles" ? (look.freckl
 const SLOT_NAMES: { slot: Slot; label: string; canBeEmpty: boolean }[] = [
   { slot: "hat", label: "Hat", canBeEmpty: true },
   { slot: "top", label: "Top", canBeEmpty: false },
+  { slot: "bottoms", label: "Bottoms", canBeEmpty: false },
   { slot: "shoes", label: "Shoes", canBeEmpty: false },
   { slot: "extra", label: "Extra", canBeEmpty: true },
   { slot: "frame", label: "Frame", canBeEmpty: true },
@@ -197,7 +198,7 @@ export function Builder({
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       {/* The preview: your banner, your framed face, and your character. */}
       <div className="overflow-hidden rounded-[24px] border border-divider bg-surface">
         <div className="relative h-24">
@@ -262,7 +263,7 @@ export function Builder({
         </div>
 
         <h3 className="mt-6 mb-2 font-display text-lg">Locker</h3>
-        <div className="grid gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
           {SLOT_NAMES.map(({ slot, label, canBeEmpty }) => {
             const opts = options(slot);
             if (opts.length === 0) return null;

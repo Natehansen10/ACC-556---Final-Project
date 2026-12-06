@@ -186,10 +186,10 @@ export async function equip(slot: string, itemId: string | null): Promise<GameRe
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
-  if (!["frame", "banner", "hat", "top", "shoes", "extra"].includes(slot)) return { ok: false, message: "Unknown slot." };
+  if (!["frame", "banner", "hat", "top", "bottoms", "shoes", "extra"].includes(slot)) return { ok: false, message: "Unknown slot." };
   try {
     if (itemId === null) {
-      if (slot === "top" || slot === "shoes") throw new GameError("Your runner needs something there.");
+      if (slot === "top" || slot === "bottoms" || slot === "shoes") throw new GameError("Your runner needs something there.");
       await sql`DELETE FROM public.equipped WHERE user_id = ${m.id} AND slot = ${slot}`;
       return done("Taken off.");
     }

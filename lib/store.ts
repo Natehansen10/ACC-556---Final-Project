@@ -5,7 +5,7 @@ import { gameReady } from "./tokens";
 // The store, the locker, and each person's look (sql/26). Prices are in tokens. Nothing here can
 // be bought with money, and nothing here touches a real number.
 
-export type Slot = "frame" | "banner" | "hat" | "top" | "shoes" | "extra";
+export type Slot = "frame" | "banner" | "hat" | "top" | "bottoms" | "shoes" | "extra";
 export type StoreItem = {
   id: string;
   kind: "frame" | "banner" | "gear" | "booster";
@@ -74,13 +74,14 @@ export type Look = {
   banner: string | null;
   hat: string | null;
   top: string;
+  bottoms: string;
   shoes: string;
   extra: string | null;
 };
 
 export const DEFAULT_LOOK: Look = {
   skin: 2, hair: 0, hair_color: 1, eyes: 0, mouth: 0, brows: 0, freckles: false, build: 0, height: 2, name: null,
-  frame: null, banner: null, hat: null, top: "top-tee-olive", shoes: "shoes-white", extra: null,
+  frame: null, banner: null, hat: null, top: "top-tee-olive", bottoms: "bottoms-charcoal", shoes: "shoes-white", extra: null,
 };
 
 // Everyone's look in one query (for the family track and person pages).
@@ -113,6 +114,7 @@ export async function getLooks(userIds: string[]): Promise<Map<string, Look>> {
       banner: eq.banner ?? null,
       hat: eq.hat ?? null,
       top: eq.top ?? DEFAULT_LOOK.top,
+      bottoms: eq.bottoms ?? DEFAULT_LOOK.bottoms,
       shoes: eq.shoes ?? DEFAULT_LOOK.shoes,
       extra: eq.extra ?? null,
     });

@@ -20,11 +20,12 @@ export const HEIGHT_NAMES = ["Kid", "Teen", "Adult"];
 const HEIGHT_SCALE = [0.8, 0.9, 1];
 
 // Free basics everyone owns, so nobody has to buy anything to start.
-export const FREE_GEAR: { id: string; slot: "top" | "shoes"; name: string }[] = [
+export const FREE_GEAR: { id: string; slot: "top" | "bottoms" | "shoes"; name: string }[] = [
   { id: "top-tee-olive", slot: "top", name: "Olive tee" },
   { id: "top-tee-heart", slot: "top", name: "Red tee" },
   { id: "top-tee-stone", slot: "top", name: "Stone tee" },
   { id: "top-tee-ochre", slot: "top", name: "Ochre tee" },
+  { id: "bottoms-charcoal", slot: "bottoms", name: "Charcoal shorts" },
   { id: "shoes-white", slot: "shoes", name: "White trainers" },
   { id: "shoes-ink", slot: "shoes", name: "Black trainers" },
 ];
@@ -36,11 +37,21 @@ const TOP_COLORS: Record<string, string> = {
   "top-tee-ochre": "#9a6417",
   "top-singlet": "#f4efe6",
   "top-sweater": "#b05a48",
+  "top-hoodie": "#3f4f5c",
+  "top-jersey": "#b05a48",
+};
+const BOTTOM_COLORS: Record<string, string> = {
+  "bottoms-charcoal": "#4a4741",
+  "shorts-olive": "#4f6150",
+  "shorts-heart": "#b05a48",
+  "shorts-slate": "#3f4f5c",
+  "shorts-sand": "#c9b28f",
 };
 const SHOE_COLORS: Record<string, [string, string]> = {
   "shoes-white": ["#f4efe6", "#a8a5a0"],
   "shoes-ink": ["#2a2a2e", "#6b665e"],
   "shoes-flats": ["#b05a48", "#f4efe6"],
+  "shoes-trail": ["#4f6150", "#9a6417"],
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -213,6 +224,23 @@ export function HatArt({ id }: { id: string | null }) {
           <path d="M30.5 6c0-2 1-3.5 3-4" stroke="#4f6150" strokeWidth="2" strokeLinecap="round" />
         </g>
       );
+    case "hat-beanie":
+      return (
+        <g>
+          <path d="M18.8 18C18.5 10 23.6 5.6 30.5 5.6S42.5 10 42.2 18z" fill="#b05a48" />
+          <path d="M24.5 8v8.5M30.5 6v10.5M36.5 8v8.5" stroke="#8f4638" strokeWidth="0.9" strokeLinecap="round" />
+          <rect x="18" y="15.6" width="25" height="4" rx="1.8" fill="#8f4638" />
+          <circle cx="30.5" cy="4.6" r="2.7" fill="#f4efe6" />
+        </g>
+      );
+    case "hat-visor":
+      return (
+        <g>
+          <rect x="18.5" y="14.6" width="24" height="4" rx="1.8" fill="#f4efe6" />
+          <path d="M40.5 14.9h6.8q2.2 0 2.2 1.9t-2.2 1.9h-6.8z" fill="#4f6150" />
+          <path d="M18.5 16.6h22" stroke="#d9d2c5" strokeWidth="0.6" />
+        </g>
+      );
     case "hat-party":
       return (
         <g>
@@ -246,11 +274,54 @@ function Top({ id, build = 0 }: { id: string; build?: number }) {
           <text x="31" y="48.3" fontSize="5.2" textAnchor="middle" fontWeight="700" fill="#b05a48" fontFamily="Inter, sans-serif">26</text>
         </g>
       )}
+      {id === "top-hoodie" && (
+        <g>
+          <path d="M25.5 49.5h11v5.5q0 1.5-1.5 1.5h-8q-1.5 0-1.5-1.5z" fill={shadeOf(c)} />
+          <path d="M33.6 36v5.2M35.6 36v4.4" stroke="#f4efe6" strokeWidth="0.7" strokeLinecap="round" />
+          <path d={torso} fill="none" stroke={shadeOf(c)} strokeWidth="0.6" />
+        </g>
+      )}
+      {id === "top-jersey" && (
+        <g>
+          <path d="M30 35l3 4 3-4" fill="none" stroke="#f4efe6" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M23.2 58.6h15.6" stroke="#f4efe6" strokeWidth="1.3" />
+          <text x="32" y="53" fontSize="9" textAnchor="middle" fontWeight="800" fill="#f4efe6" fontFamily="Inter, sans-serif">1</text>
+        </g>
+      )}
       {id === "top-sweater" && (
         <g stroke="#f4efe6" strokeWidth="1.3" strokeDasharray="2 2">
           <path d="M23 44h16M23 52h16" />
         </g>
       )}
+    </g>
+  );
+}
+
+// The hoodie's hood, bunched at the back of the neck (drawn before the head).
+function Hood({ id }: { id: string }) {
+  if (id !== "top-hoodie") return null;
+  const c = TOP_COLORS[id];
+  return <path d="M28.5 33.5Q20 31 17.6 36.5 16.6 39.5 23 40.5 27 40.6 29.5 38.5Z" fill={shadeOf(c)} />;
+}
+
+// The cape: clipped at the shoulders, falls behind the body. Ripples on the run.
+function Cape() {
+  return (
+    <g className="rig-cape" style={{ transformOrigin: "28px 36px" }}>
+      <path d="M29 35.2Q22.5 36 19.6 44 16.6 53 15.2 64.5 19 63 21.5 64.8 24.5 63 27.2 64.6 28.6 52 29 35.2Z" fill="#b05a48" />
+      <path d="M29 35.2Q24 37.5 22.2 45 20.6 53 21.5 64.8" fill="none" stroke="#8f4638" strokeWidth="0.8" />
+      <circle cx="29.6" cy="36.6" r="1.4" fill="#b8893f" />
+    </g>
+  );
+}
+
+// Headphones, in head space: a band over the crown and a cup over the ear.
+function Headphones() {
+  return (
+    <g>
+      <path d="M24.8 21C23.4 13 26.6 8.6 31.5 8.6 34.4 8.6 36.4 9.6 37.6 11" fill="none" stroke={INK} strokeWidth="1.7" strokeLinecap="round" />
+      <rect x="22.6" y="19.4" width="5.6" height="7.4" rx="2.4" fill={INK} />
+      <rect x="23.8" y="20.6" width="3.2" height="5" rx="1.4" fill="#b8893f" />
     </g>
   );
 }
@@ -270,6 +341,12 @@ function Shoe({ id, back = false }: { id: string; back?: boolean }) {
       <path d="M-4.5-1.5h8.5q4.5 0 5.5 3.2.2 1.3-1.3 1.3H-5q-1 0-1-1.3z" fill={back ? shadeOf(c) : c} />
       <path d="M-5.7 2.2h14.6" stroke={sole} strokeWidth="1" />
       {id === "shoes-flats" && <path d="M-1 1l5-1.4" stroke="#f4efe6" strokeWidth="1" />}
+      {id === "shoes-trail" && (
+        <g>
+          <path d="M-4.8 3.2h1.6M-1.4 3.2h1.6M2 3.2h1.6M5.4 3.2h1.6" stroke={sole} strokeWidth="1.1" />
+          <path d="M-1.5-1.2l1.5 1.2 1.5-1.2" fill="none" stroke="#f4efe6" strokeWidth="0.7" />
+        </g>
+      )}
     </g>
   );
 }
@@ -310,7 +387,7 @@ export function Character({
   const skin = SKINS[look.skin] ?? SKINS[2];
   const dskin = shadeOf(skin);
   const hair = HAIR_COLORS[look.hair_color] ?? HAIR_COLORS[1];
-  const shorts = "#4a4741";
+  const shorts = BOTTOM_COLORS[look.bottoms] ?? BOTTOM_COLORS["bottoms-charcoal"];
   const leg = (back: boolean) => (
     <g className={back ? "rig-leg-b" : "rig-leg-a"}>
       <g className="rig-th" style={{ transformOrigin: "30px 60px" }}>
@@ -357,12 +434,14 @@ export function Character({
     >
       <g className="rig-bob">
         <g transform={body}>
+          {look.extra === "extra-cape" && <Cape />}
           {arm(true)}
           {leg(true)}
           <rect x={look.build === 1 ? 22 : 22.5} y="56" width={look.build === 1 ? 18 : 17} height="8.5" rx="3.5" fill={shorts} />
           {leg(false)}
           <rect x="27.8" y="29" width="6" height="9" rx="2" fill={dskin} />
           <Top id={look.top} build={look.build} />
+          <Hood id={look.top} />
         </g>
         <g transform={head}>
           <Hair style={look.hair} color={hair} layer="back" />
@@ -373,6 +452,7 @@ export function Character({
           <Hair style={look.hair} color={hair} layer="front" />
           <g transform={HEAD}>
             <HatArt id={partyHat ? "hat-party" : look.hat} />
+            {look.extra === "extra-headphones" && <Headphones />}
             {(shades || look.extra === "extra-shades") && (
               <g>
                 <path d="M31 20.2h9.5l-.6 3.2c-.3 1.4-1.7 2.2-3.2 2.2h-1.8c-1.6 0-3-1-3.4-2.5z" fill={INK} />
@@ -544,7 +624,7 @@ export function BannerArt({ id, className = "" }: { id: string | null; className
 // ---------------------------------------------------------------------------------------------
 const THUMB_LOOK: Look = {
   skin: 2, hair: 6, hair_color: 1, eyes: 0, mouth: 0, brows: 0, freckles: false, build: 0, height: 2, name: null, frame: null, banner: null, hat: null,
-  top: "top-tee-stone", shoes: "shoes-white", extra: null,
+  top: "top-tee-stone", bottoms: "bottoms-charcoal", shoes: "shoes-white", extra: null,
 };
 
 export function ItemArt({ id, size = 64 }: { id: string; size?: number }) {
@@ -583,6 +663,31 @@ export function ItemArt({ id, size = 64 }: { id: string; size?: number }) {
       <svg viewBox="16 30 30 34" width={size} height={size} aria-hidden>
         <path d="M22.5 38v9M39.5 38v9" stroke={TOP_COLORS[id] ?? "#4f6150"} strokeWidth="5" strokeLinecap="round" />
         <Top id={id} />
+        <Hood id={id} />
+      </svg>
+    );
+  }
+  if (id.startsWith("shorts-") || id.startsWith("bottoms-")) {
+    const c = BOTTOM_COLORS[id] ?? "#4a4741";
+    return (
+      <svg viewBox="16 50 30 22" width={size} height={size} aria-hidden>
+        <path d="M22 54.5q0-1.5 1.5-1.5h15q1.5 0 1.5 1.5l1.3 11.5h-8l-2.3-6.5-2.3 6.5h-8z" fill={c} />
+        <path d="M22 56h18" stroke={shadeOf(c)} strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (id === "extra-headphones") {
+    return (
+      <svg viewBox="17 3 22 26" width={size} height={size} aria-hidden>
+        <circle cx="30.5" cy="21" r="11" fill={SKINS[2]} opacity="0.35" />
+        <Headphones />
+      </svg>
+    );
+  }
+  if (id === "extra-cape") {
+    return (
+      <svg viewBox="10 32 24 36" width={size} height={size} aria-hidden>
+        <Cape />
       </svg>
     );
   }

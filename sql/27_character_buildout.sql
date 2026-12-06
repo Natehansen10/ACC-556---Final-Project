@@ -11,6 +11,9 @@
 --     eyes       0-5, mouth 0-5, brows 0-3, freckles on/off (these replace the old single "face")
 --     name       the character's own name, up to 20 characters (optional)
 --   Existing faces are copied into eyes and mouth so nobody's character changes.
+--   Part 4, gear. A new "bottoms" slot (everyone starts in free charcoal shorts) and 11 store items:
+--     beanie, visor, hoodie, family jersey, shorts in olive, red, slate and sand, trail shoes,
+--     headphones and a cape.
 
 BEGIN;
 
@@ -36,6 +39,31 @@ ALTER TABLE public.avatars ALTER COLUMN mouth SET DEFAULT 0;
 ALTER TABLE public.avatars ALTER COLUMN eyes  SET NOT NULL;
 ALTER TABLE public.avatars ALTER COLUMN mouth SET NOT NULL;
 
+-- Part 4: the bottoms slot and new gear ------------------------------------------------------
+ALTER TABLE public.store_items DROP CONSTRAINT IF EXISTS store_items_slot_check;
+ALTER TABLE public.store_items ADD CONSTRAINT store_items_slot_check
+    CHECK (slot IN ('frame', 'banner', 'hat', 'top', 'bottoms', 'shoes', 'extra'));
+ALTER TABLE public.equipped DROP CONSTRAINT IF EXISTS equipped_slot_check;
+ALTER TABLE public.equipped ADD CONSTRAINT equipped_slot_check
+    CHECK (slot IN ('frame', 'banner', 'hat', 'top', 'bottoms', 'shoes', 'extra'));
+
+INSERT INTO public.store_items (id, kind, slot, name, blurb, price, rarity, available_from, available_to, sort) VALUES
+    ('shorts-olive',     'gear', 'bottoms', 'Olive shorts',     'Split shorts in olive.',                  150, 'common',   NULL, NULL, 31),
+    ('shorts-heart',     'gear', 'bottoms', 'Red shorts',       'Split shorts in heart red.',              150, 'common',   NULL, NULL, 32),
+    ('shorts-slate',     'gear', 'bottoms', 'Slate shorts',     'Split shorts in slate.',                  150, 'common',   NULL, NULL, 33),
+    ('shorts-sand',      'gear', 'bottoms', 'Sand shorts',      'Split shorts in sand.',                   150, 'common',   NULL, NULL, 34),
+    ('hat-visor',        'gear', 'hat',     'Visor',            'Sun out of your eyes, hair free.',        250, 'common',   NULL, NULL, 35),
+    ('hat-beanie',       'gear', 'hat',     'Beanie',           'For cold mornings. Pom-pom included.',    300, 'common',   NULL, NULL, 36),
+    ('shoes-trail',      'gear', 'shoes',   'Trail shoes',      'Lugged soles for the canyon.',            450, 'uncommon', NULL, NULL, 72),
+    ('top-hoodie',       'gear', 'top',     'Hoodie',           'Warm-up layer, hood down.',               500, 'uncommon', NULL, NULL, 76),
+    ('extra-headphones', 'gear', 'extra',   'Headphones',       'Your playlist, your pace.',               550, 'uncommon', NULL, NULL, 77),
+    ('top-jersey',       'gear', 'top',     'Family jersey',    'Number 1, because family.',               650, 'uncommon', NULL, NULL, 78),
+    ('extra-cape',       'gear', 'extra',   'Cape',             'It ripples when you run.',               1500, 'rare',     NULL, NULL, 105)
+ON CONFLICT (id) DO UPDATE
+SET kind = EXCLUDED.kind, slot = EXCLUDED.slot, name = EXCLUDED.name, blurb = EXCLUDED.blurb,
+    price = EXCLUDED.price, rarity = EXCLUDED.rarity, available_from = EXCLUDED.available_from,
+    available_to = EXCLUDED.available_to, sort = EXCLUDED.sort;
+
 COMMIT;
 
 -- Check: the new columns exist.
@@ -44,3 +72,5 @@ FROM information_schema.columns
 WHERE table_schema = 'public' AND table_name = 'avatars'
   AND column_name IN ('build', 'height', 'eyes', 'mouth', 'brows', 'freckles', 'name')
 ORDER BY 1;   -- expect 7 rows
+
+SELECT count(*) AS store_items FROM public.store_items;   -- expect 26
