@@ -7,6 +7,16 @@ import postgres from "postgres";
 //
 // prepare: false is required by Supabase's transaction pooler (port 6543),
 // which hands each query to a different backend connection.
+//
+// EVERY QUERY CARRIES A PARAMETER. With prepare: false, postgres.js sends a query that has at
+// least one ${value} in two steps and marks its connection as taken until the answer is back.
+// A query with NO ${value} goes out in one step and leaves its connection marked "busy but
+// shareable": if all 5 connections are in use, the next query is written onto that same
+// connection while the first is still running (pipelining). Supabase's pooler can lose a query
+// sent that way, and the page then waits forever (the Dec 4 and Dec 5 blank screens; the one
+// such query was gameReady() in lib/tokens.ts, added the day of the first outage). So: never
+// write sql`...` without a ${value} outside a transaction. If a query needs none, pass one of
+// its constants as a parameter. Pieces of SQL placed inside another query are fine.
 
 function createPool() {
   const url = process.env.DATABASE_URL;

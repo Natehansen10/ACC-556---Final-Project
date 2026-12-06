@@ -308,7 +308,7 @@ export async function backfillBestEfforts(perPerson = 10, budgetMs = 30_000): Pr
     FROM public.strava_connections sc
     WHERE EXISTS (SELECT 1 FROM public.strava_activities a
                   WHERE a.profile_id = sc.profile_id AND a.sport_type LIKE '%Run'
-                    AND a.distance_m >= 1600 AND a.efforts_checked_at IS NULL)
+                    AND a.distance_m >= ${1600} AND a.efforts_checked_at IS NULL)
   `;
   let total = 0;
   for (const p of people) {
@@ -568,7 +568,7 @@ export async function syncAllFamilies(): Promise<FamilySyncResult[]> {
     SELECT DISTINCT p.family_id
     FROM public.strava_connections sc
     JOIN public.profiles p ON p.id = sc.profile_id
-    WHERE p.family_id IS NOT NULL
+    WHERE (p.family_id IS NOT NULL) = ${true}
   `;
   const out: FamilySyncResult[] = [];
   for (const f of families) {

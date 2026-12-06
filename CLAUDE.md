@@ -8,3 +8,7 @@ Before any design, styling, layout, animation or copy change:
 - Before building, send me an interpretation check: what changes in plain words, your picks by field guide number or texture id, what else it affects, and a quick mockup for anything visual. Wait for my approval.
 - Work on a branch, open a pull request with a preview link and before/after screenshots, and never touch the database, queries or app logic during design work unless I ask.
 - When I correct something, update DESIGN.md (or propose an edit to nate-taste) so the same miss doesn't happen twice. Any new animation gets added to DESIGN.md's motion list.
+
+## Database queries
+- Every `sql` query outside a transaction must carry at least one `${value}`. A query with none can be stacked onto a busy connection, and Supabase's pooler can lose it, which blanks the app. See the note at the top of `lib/db.ts`.
+- Don't remove the deadlines in `lib/db.ts` (`withDeadline`) from Today or Play.

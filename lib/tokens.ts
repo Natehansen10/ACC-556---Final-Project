@@ -67,7 +67,9 @@ type LedgerRow = { id: string; source: Source; ref: string; day: string; delta: 
 export const gameReady = cache(async (): Promise<boolean> => {
   await connection();
   try {
-    const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('public.token_ledger') IS NOT NULL AS ok`;
+    // The table name is passed as a parameter on purpose: see "Every query carries a parameter"
+    // in lib/db.ts.
+    const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass(${"public.token_ledger"}) IS NOT NULL AS ok`;
     return row?.ok ?? false;
   } catch {
     return false;
