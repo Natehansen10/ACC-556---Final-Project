@@ -153,18 +153,20 @@ Open http://localhost:3000 and sign in. Checks before you commit: `npm run typec
 ## Access for the professor
 
 The rubric asks that the professor can use the app without being logged in as me. They get their
-own login in **The Demo Family** (`sql/15_demo_family.sql`): five fictional people with two months
-of check-ins and cheers. Every query filters on the viewer's `family_id`, so a login in the demo
-family never sees The Hansen Family's real data.
+own login, `professor@demo-family.invalid` (password in the write-up, never in this public repo), as
+an admin of **The Demo Family** (`sql/15_demo_family.sql`): five fictional people with a year of
+made-up Strava activities, check-ins, cheers, journeys, a race, and a workout invite. Every query
+filters on the viewer's `family_id`, so a login in the demo family never sees The Hansen Family's
+real data. Loaded on the live database Dec 7, 2026.
 
-1. SQL Editor: run `sql/15_demo_family.sql`. Re-run it any time to refresh the dates.
-2. Authentication > Users > Add user > Create new user: the professor's email and a password,
-   with Auto Confirm checked.
-3. SQL Editor: put that email in Part 2 at the bottom of `15_demo_family.sql` and run those lines.
-   They join as an admin, so they can award last month's prize on the Leaderboard.
+1. SQL Editor: run Parts 0 and 1 of `sql/15_demo_family.sql`. Re-running them rebuilds the family
+   with fresh dates (and deletes the professor's login).
+2. Put a password in Part 2 (never commit it) and run it: it creates the login and the profile.
+3. Run Part 3 once: pg_cron calls `demo.fill` every 15 minutes, so the family keeps checking in.
+   Stop it with `SELECT cron.unschedule('demo-family-live');`.
 
-Re-running step 1 detaches the professor, so run step 3 again after it. Volume and Journey show
-their empty state for this family, because they need a real Strava connection.
+The demo family's Strava connections are placeholders that never call Strava (see the file's
+header).
 
 ## Phase 4 video
 
@@ -179,7 +181,7 @@ What's left after that is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
   custom email sender (see Password reset). A signed-in person can change their password at `/reset`.
 - Real data starts in November 2026, so there is no earlier history, and the first prize can be
   awarded on Dec 1.
-- The demo family has no Strava data, so the professor sees Volume and Journey empty.
+- The demo family's Strava data is made up (sql/15), so its workouts are not real recordings.
 - Check-ins record that a habit happened, not a measurement. Weight or blood pressure goes in the
   note for now.
 - Prizes are awarded by a button, not automatically on the 1st of the month.
