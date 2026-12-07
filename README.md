@@ -155,7 +155,9 @@ Open http://localhost:3000 and sign in. Checks before you commit: `npm run typec
 The rubric asks that the professor can use the app without being logged in as me. They get their
 own login, `professor@demo-family.invalid` (password in the write-up, never in this public repo), as
 an admin of **The Demo Family** (`sql/15_demo_family.sql`): five fictional people with a year of
-made-up Strava activities, check-ins, cheers, journeys, a race, and a workout invite. Every query
+made-up Strava activities, check-ins, cheers, journeys, a race, and a workout invite. The professor
+has two goals of their own (Run 30 min, 3 times a week; Golf, once a week) with a year of runs and
+rounds behind them. Every query
 filters on the viewer's `family_id`, so a login in the demo family never sees The Hansen Family's
 real data. Loaded on the live database Dec 7, 2026.
 

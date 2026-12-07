@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
 -- PostgreSQL database dump
 --
 
-\restrict N1jIDGgOFpGeaCE5HkAvGLoSMqPzaQS8oxSazktWgx46QHC5CmCXXThFU6PdNjG
+\restrict 45MBIU7auB6bH67bKna2ZlOOKH8wrMzCEe3La6pvf8s6XublL9tUGw3Gif0JBMO
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -187,8 +187,10 @@ BEGIN
         JOIN demo.people p ON p.id = a.profile_id
         JOIN public.goals g ON g.user_id = a.profile_id
         WHERE a.activity_date BETWEEN p_from AND p_to
-          AND g.strava_sport_type IS NOT NULL
-          AND (g.strava_sport_type = 'Any' OR a.sport_type LIKE '%' || g.strava_sport_type)
+          AND ((g.strava_sport_type IS NOT NULL
+                AND (g.strava_sport_type = 'Any' OR a.sport_type LIKE '%' || g.strava_sport_type))
+               OR EXISTS (SELECT 1 FROM demo.goal_sports gs
+                          WHERE gs.goal_id = g.id AND gs.sport_type = a.sport_type))
           AND a.activity_date >= g.start_date
           AND (g.end_date IS NULL OR a.activity_date <= g.end_date)
           AND NOT EXISTS (SELECT 1 FROM public.goal_pauses gp
@@ -253,6 +255,16 @@ $$;
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: goal_sports; Type: TABLE; Schema: demo; Owner: -
+--
+
+CREATE TABLE demo.goal_sports (
+    goal_id uuid NOT NULL,
+    sport_type text NOT NULL
+);
+
 
 --
 -- Name: goal_times; Type: TABLE; Schema: demo; Owner: -
@@ -975,6 +987,14 @@ CREATE TABLE public.workout_plans (
 
 
 --
+-- Name: goal_sports goal_sports_pkey; Type: CONSTRAINT; Schema: demo; Owner: -
+--
+
+ALTER TABLE ONLY demo.goal_sports
+    ADD CONSTRAINT goal_sports_pkey PRIMARY KEY (goal_id);
+
+
+--
 -- Name: goal_times goal_times_pkey; Type: CONSTRAINT; Schema: demo; Owner: -
 --
 
@@ -1430,6 +1450,14 @@ CREATE INDEX workout_plan_people_user ON public.workout_plan_people USING btree 
 --
 
 CREATE INDEX workout_plans_family_date ON public.workout_plans USING btree (family_id, plan_date);
+
+
+--
+-- Name: goal_sports goal_sports_goal_id_fkey; Type: FK CONSTRAINT; Schema: demo; Owner: -
+--
+
+ALTER TABLE ONLY demo.goal_sports
+    ADD CONSTRAINT goal_sports_goal_id_fkey FOREIGN KEY (goal_id) REFERENCES public.goals(id) ON DELETE CASCADE;
 
 
 --
@@ -2058,5 +2086,5 @@ ALTER TABLE public.workout_plans ENABLE ROW LEVEL SECURITY;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict N1jIDGgOFpGeaCE5HkAvGLoSMqPzaQS8oxSazktWgx46QHC5CmCXXThFU6PdNjG
+\unrestrict 45MBIU7auB6bH67bKna2ZlOOKH8wrMzCEe3La6pvf8s6XublL9tUGw3Gif0JBMO
 

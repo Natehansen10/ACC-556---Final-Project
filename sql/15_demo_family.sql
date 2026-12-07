@@ -205,6 +205,12 @@ INSERT INTO demo.goal_times VALUES
     ('e0000000-0000-4000-8000-000000000008', '06:00'),   -- meditate
     ('e0000000-0000-4000-8000-000000000009', '22:15');   -- lights out
 
+-- Goals checked in by a Strava sport the goals table's own list doesn't include (Golf).
+CREATE TABLE demo.goal_sports (
+    goal_id    UUID PRIMARY KEY REFERENCES public.goals(id) ON DELETE CASCADE,
+    sport_type TEXT NOT NULL
+);
+
 -- demo.fill(from, to): every made-up row for those days whose time has passed. Idempotent:
 -- the same day always makes the same rows (hashtext, never random()), and ON CONFLICT skips
 -- rows that already exist. Returns how many activities and check-ins it added.
@@ -291,8 +297,10 @@ BEGIN
         JOIN demo.people p ON p.id = a.profile_id
         JOIN public.goals g ON g.user_id = a.profile_id
         WHERE a.activity_date BETWEEN p_from AND p_to
-          AND g.strava_sport_type IS NOT NULL
-          AND (g.strava_sport_type = 'Any' OR a.sport_type LIKE '%' || g.strava_sport_type)
+          AND ((g.strava_sport_type IS NOT NULL
+                AND (g.strava_sport_type = 'Any' OR a.sport_type LIKE '%' || g.strava_sport_type))
+               OR EXISTS (SELECT 1 FROM demo.goal_sports gs
+                          WHERE gs.goal_id = g.id AND gs.sport_type = a.sport_type))
           AND a.activity_date >= g.start_date
           AND (g.end_date IS NULL OR a.activity_date <= g.end_date)
           AND NOT EXISTS (SELECT 1 FROM public.goal_pauses gp
@@ -499,6 +507,31 @@ BEGIN
     VALUES (v_id, 'Professor', 'f2000000-0000-4000-8000-000000000001', 'America/Denver', 'admin');
 END;
 $$;
+
+-- The professor's own training, so their Today, person page, and Volume aren't empty:
+-- "Run 30 min" 3 times a week (Mon, Wed, Fri) and Golf once a week (Saturday), both checked in
+-- from made-up Strava. Goals start last month, so the awarded month before it doesn't change.
+INSERT INTO public.goals (id, user_id, title, category, frequency_per_week, unit, strava_sport_type,
+                          start_date, created_at)
+SELECT v.id::uuid, 'd0000000-0000-4000-8000-000000000099', v.title, 'Fitness', v.freq, v.unit, v.strava,
+       m1, m1::timestamp AT TIME ZONE 'America/Denver'
+FROM (SELECT (date_trunc('month', now() AT TIME ZONE 'America/Denver') - INTERVAL '1 month')::date AS m1) m,
+     (VALUES ('e0000000-0000-4000-8000-000000000010', 'Run 30 min', 3, 'runs',   'Run'),
+             ('e0000000-0000-4000-8000-000000000011', 'Golf',       1, 'rounds', NULL)
+     ) AS v(id, title, freq, unit, strava);
+INSERT INTO demo.goal_sports VALUES ('e0000000-0000-4000-8000-000000000011', 'Golf');
+
+INSERT INTO demo.people VALUES (6, 'd0000000-0000-4000-8000-000000000099', 0.90);
+INSERT INTO demo.routines VALUES
+    (6, 1, 'Run',  NULL, '135', 0.95, 3.1, 3.6,  540, 150,  7, 'city_park', 15),
+    (6, 2, 'Golf', NULL, '6',   0.90, 4.0, 5.0, 2300, 105,  9, NULL,        40);
+INSERT INTO public.strava_connections (profile_id, athlete_id, access_token, refresh_token,
+                                       expires_at, last_synced_at, connected_at)
+VALUES ('d0000000-0000-4000-8000-000000000099', -1099, 'demo-no-token', 'demo-no-token',
+        TIMESTAMPTZ '2099-01-01', TIMESTAMPTZ '2099-01-01', now() - INTERVAL '1 year');
+
+SELECT * FROM demo.fill(((now() AT TIME ZONE 'America/Denver')::date - 364),
+                        (now() AT TIME ZONE 'America/Denver')::date);
 
 COMMIT;
 
