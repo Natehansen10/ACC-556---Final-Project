@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/app/actions";
 import { getCurrentMember } from "@/lib/auth";
+import { READ_ONLY_MESSAGE, isDemoVisitor } from "@/lib/demo";
 import { sql } from "@/lib/db";
 
 // Writes for races and big days, personal milestones, and celebrations (sql/22). Same rules as
@@ -13,6 +14,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SIGNED_OUT: ActionState = { ok: false, message: "Please sign in again." };
+const READ_ONLY: ActionState = { ok: false, message: READ_ONLY_MESSAGE };
 const KINDS = ["race", "hike", "ride", "walk", "trip", "other"];
 
 function text(formData: FormData | undefined, key: string): string {
@@ -45,6 +47,7 @@ function parseDuration(s: string): number | null {
 export async function addEvent(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const title = text(formData, "title");
   const kind = text(formData, "kind") || "race";
   const date = text(formData, "event_date");
@@ -91,6 +94,7 @@ export async function addEvent(_prev: ActionState, formData: FormData): Promise<
 export async function deleteEvent(eventId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(eventId)) return { ok: false, message: "Not found." };
   try {
     const rows = await sql`
@@ -110,6 +114,7 @@ export async function deleteEvent(eventId: string, _prev: ActionState): Promise<
 export async function joinEvent(eventId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(eventId)) return { ok: false, message: "Not found." };
   try {
     const rows = await sql`
@@ -133,6 +138,7 @@ export async function joinEvent(eventId: string, _prev: ActionState): Promise<Ac
 export async function leaveEvent(eventId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(eventId)) return { ok: false, message: "Not found." };
   try {
     await sql`DELETE FROM public.event_people WHERE event_id = ${eventId} AND user_id = ${me.id}`;
@@ -149,6 +155,7 @@ export async function leaveEvent(eventId: string, _prev: ActionState): Promise<A
 export async function saveResult(eventId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(eventId)) return { ok: false, message: "Not found." };
   const seconds = parseDuration(text(formData, "result"));
   const note = text(formData, "note");
@@ -177,6 +184,7 @@ export async function saveResult(eventId: string, _prev: ActionState, formData: 
 export async function addPersonalMilestone(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const metric = text(formData, "metric");
   const target = Number(text(formData, "target"));
   const sport = text(formData, "sport");
@@ -213,6 +221,7 @@ export async function addPersonalMilestone(_prev: ActionState, formData: FormDat
 export async function deletePersonalMilestone(id: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(id)) return { ok: false, message: "Not found." };
   try {
     await sql`DELETE FROM public.personal_milestones WHERE id = ${id} AND user_id = ${me.id}`;
@@ -230,6 +239,7 @@ export async function deletePersonalMilestone(id: string, _prev: ActionState): P
 export async function markCelebrated(codes: string[]): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const clean = codes.filter((c) => typeof c === "string" && c.length <= 80).slice(0, 50);
   if (clean.length === 0) return { ok: true, message: "" };
   try {

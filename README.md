@@ -41,6 +41,7 @@ Plus **Sign in** (`/login`). There is no public sign-up: the admin creates accou
 | `sql/14_strava_any.sql` | Optional. Sets every running goal of everyone who connected Strava to "Any activity from Strava", then checks in this month's activities that hadn't counted yet. Has a preview step. |
 | `sql/12_demo_cheers.sql` | Optional, for the class demo: made-up cheers on the demo check-ins. Goes away with `10_restore_real_data.sql`. |
 | `sql/15_demo_family.sql` | "The Demo Family": 5 fictional people, their goals, check-ins, and cheers for the last two months up to today, for the professor's access. Safe to re-run (it rebuilds itself and never touches The Hansen Family). Part 2 adds the professor's login. |
+| `sql/28_demo_visitor.sql` | **Run before deploying `/demo`.** The one-click demo login: gives the fictional Emma in The Demo Family a random password the app keeps server-side, and locks her email and password. Run again after any re-run of `15`. |
 | `sql/16_strava_deep_dive.sql` | **Run before deploying the deep dive.** Adds Strava's Relative Effort and start point to `strava_activities`, and the view `v_strava_activity_metrics` (miles, mph, pace, route key per activity) that the Strava deep dive on each person's page reads. Then tap **Sync everyone** on Volume to fill the new columns. |
 | `sql/19_accounts.sql` | **Run before deploying sign-up.** Adds `families.invite_code` (the invite link) and an index on `profiles.family_id`. Deletes nothing. |
 | `sql/20_profiles.sql` | **Run before deploying profiles.** Adds the bio, prompts, and birthday columns to `profiles`, and `profile_photos` (one small photo per person). Deletes nothing. |
@@ -169,6 +170,15 @@ real data. Loaded on the live database Dec 7, 2026.
 
 The demo family's Strava connections are placeholders that never call Strava (see the file's
 header).
+
+## Public demo link
+
+`/demo` (https://acc556finalproject.vercel.app/demo) signs any visitor in as Emma, one of the five
+fictional people in The Demo Family, with no password to type. It is read-only: every Server
+Action refuses that login (`lib/demo.ts`, checked by `node scripts/check-demo-guard.mjs`), and
+`proxy.ts` keeps it off Strava connect, setup, join and password reset. Signing out only signs out
+that browser. Set up with `sql/28_demo_visitor.sql`; turn it off with
+`DELETE FROM demo_access.visitor;`.
 
 ## Phase 4 video
 

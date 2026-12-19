@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/app/actions";
 import { getCurrentMember } from "@/lib/auth";
+import { READ_ONLY_MESSAGE, isDemoVisitor } from "@/lib/demo";
 import { sql } from "@/lib/db";
 import { PLAN_SPORTS, SPORT_LABEL, type PlanSport } from "@/lib/plans";
 
@@ -14,6 +15,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SIGNED_OUT: ActionState = { ok: false, message: "Please sign in again." };
+const READ_ONLY: ActionState = { ok: false, message: READ_ONLY_MESSAGE };
 
 function text(formData: FormData | undefined, key: string): string {
   const v = formData?.get(key);
@@ -32,6 +34,7 @@ function refresh() {
 export async function addPlan(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const sport = text(formData, "sport") as PlanSport;
   const date = text(formData, "plan_date");
   const time = text(formData, "start_time");
@@ -93,6 +96,7 @@ function refreshed(state: ActionState): ActionState {
 export async function answerPlan(planId: string, going: boolean, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(planId)) return { ok: false, message: "Not found." };
   try {
     const rows = await sql`
@@ -114,6 +118,7 @@ export async function answerPlan(planId: string, going: boolean, _prev: ActionSt
 export async function cancelPlan(planId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(planId)) return { ok: false, message: "Not found." };
   try {
     const rows = await sql`

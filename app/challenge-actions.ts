@@ -5,6 +5,7 @@ import { settleQuietly } from "@/lib/tokens";
 import type postgres from "postgres";
 import type { ActionState } from "@/app/actions";
 import { getCurrentMember } from "@/lib/auth";
+import { READ_ONLY_MESSAGE, isDemoVisitor } from "@/lib/demo";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
 
 // Writes for count goals (reps a day) and family challenges (sql/21). Same two rules as
@@ -19,6 +20,7 @@ import { PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SIGNED_OUT: ActionState = { ok: false, message: "Please sign in again." };
+const READ_ONLY: ActionState = { ok: false, message: READ_ONLY_MESSAGE };
 
 class UserError extends Error {}
 
@@ -104,6 +106,7 @@ export async function logReps(
 ): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId) || !DATE_RE.test(date)) return { ok: false, message: "Goal not found." };
   const typed = text(formData, "amount");
   const asked = typed ? Number(typed) : amount;
@@ -135,6 +138,7 @@ export async function logReps(
 export async function undoLastSet(goalId: string, date: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId) || !DATE_RE.test(date)) return { ok: false, message: "Goal not found." };
   try {
     await sql.begin(async (tx) => {
@@ -161,6 +165,7 @@ export async function undoLastSet(goalId: string, date: string, _prev: ActionSta
 export async function clearRepDay(goalId: string, date: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId) || !DATE_RE.test(date)) return { ok: false, message: "Goal not found." };
   try {
     await sql.begin(async (tx) => {
@@ -182,6 +187,7 @@ export async function clearRepDay(goalId: string, date: string, _prev: ActionSta
 export async function createCountGoal(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const title = text(formData, "title");
   const unit = text(formData, "unit") || "reps";
   const perDay = Number(text(formData, "daily_target"));
@@ -214,6 +220,7 @@ export async function createCountGoal(_prev: ActionState, formData: FormData): P
 export async function startChallenge(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const title = text(formData, "title");
   const unit = text(formData, "unit") || "reps";
   const perDay = Number(text(formData, "daily_target"));
@@ -269,6 +276,7 @@ async function joinIn(tx: Tx, memberId: string, month: string, challengeId: stri
 export async function joinChallenge(challengeId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(challengeId)) return { ok: false, message: "Challenge not found." };
   try {
     await sql.begin(async (tx) => {

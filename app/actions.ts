@@ -7,6 +7,7 @@ import type { TransactionSql } from "postgres";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentMember, getSessionUser } from "@/lib/auth";
+import { READ_ONLY_MESSAGE, isDemoVisitor } from "@/lib/demo";
 import { cleanInviteCode, familyForCode, newInviteCode } from "@/lib/family";
 import { PG_UNDEFINED_COLUMN, PG_UNIQUE_VIOLATION, pgErrorCode, sql } from "@/lib/db";
 import { PRIZE_PCT, formatNames } from "@/lib/format";
@@ -34,6 +35,7 @@ const UUID_RE =
 const MONTH_RE = /^\d{4}-\d{2}-01$/;
 
 const SIGNED_OUT: ActionState = { ok: false, message: "Please sign in again." };
+const READ_ONLY: ActionState = { ok: false, message: READ_ONLY_MESSAGE };
 
 // Thrown inside a transaction to roll it back with a message for the user.
 class UserError extends Error {}
@@ -71,7 +73,9 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
 
 export async function signOut() {
   const supabase = await createSupabase();
-  await supabase.auth.signOut();
+  // The demo login is shared by every visitor: sign out this browser only, not all of them.
+  const user = await getSessionUser();
+  await supabase.auth.signOut(isDemoVisitor(user?.id) ? { scope: "local" } : undefined);
   redirect("/login");
 }
 
@@ -115,6 +119,7 @@ export async function updatePassword(_prev: ActionState, formData: FormData): Pr
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "That reset link has expired. Ask for a new one." };
+  if (isDemoVisitor(user.id)) return READ_ONLY;
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     if (error.code === "same_password") return { ok: false, message: "That's your current password. Pick a new one." };
@@ -202,6 +207,7 @@ async function joinAs(
 export async function createFamily(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await getSessionUser();
   if (!user) return SIGNED_OUT;
+  if (isDemoVisitor(user.id)) return READ_ONLY;
   const fields = setupFields(formData);
   if (typeof fields === "string") return { ok: false, message: fields };
   let familyName = text(formData, "family_name").replace(/\s+/g, " ");
@@ -226,6 +232,7 @@ export async function createFamily(_prev: ActionState, formData: FormData): Prom
 export async function joinFamily(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await getSessionUser();
   if (!user) return SIGNED_OUT;
+  if (isDemoVisitor(user.id)) return READ_ONLY;
   const fields = setupFields(formData);
   if (typeof fields === "string") return { ok: false, message: fields };
   const code = cleanInviteCode(text(formData, "code"));
@@ -248,6 +255,7 @@ const MAX_PHOTO_BYTES = 400_000; // the browser makes a 512 x 512 JPEG, usually 
 export async function savePhoto(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const file = formData.get("photo");
   if (!(file instanceof Blob) || file.size === 0) return { ok: false, message: "Pick a photo first." };
   if (file.size > MAX_PHOTO_BYTES) return { ok: false, message: "That photo is too large. Try another one." };
@@ -275,6 +283,7 @@ export async function savePhoto(_prev: ActionState, formData: FormData): Promise
 export async function removePhoto(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   await sql.begin(async (tx) => {
     await tx`DELETE FROM public.profile_photos WHERE profile_id = ${me.id}`;
     await tx`UPDATE public.profiles SET avatar_url = NULL WHERE id = ${me.id}`;
@@ -293,6 +302,7 @@ function optional(formData: FormData, key: string, max: number): string | null |
 export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const name = text(formData, "full_name").replace(/\s+/g, " ");
   if (!name || name.length > 60) return { ok: false, message: "Enter your name (60 characters at most)." };
   const fields = {
@@ -336,6 +346,7 @@ const ADMINS_ONLY: ActionState = { ok: false, message: "Only a family admin can 
 export async function renameFamily(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return ADMINS_ONLY;
   const name = text(formData, "family_name").replace(/\s+/g, " ");
   if (!name || name.length > 60) return { ok: false, message: "Enter a family name (60 characters at most)." };
@@ -348,6 +359,7 @@ export async function renameFamily(_prev: ActionState, formData: FormData): Prom
 export async function resetInviteCode(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return ADMINS_ONLY;
   await sql`UPDATE public.families SET invite_code = ${newInviteCode()} WHERE id = ${me.family_id}`;
   refresh();
@@ -370,6 +382,7 @@ export async function setMemberRole(
 ): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return ADMINS_ONLY;
   if (!UUID_RE.test(memberId) || (role !== "admin" && role !== "member")) return { ok: false, message: "Person not found." };
   if (role === "member" && (await otherAdmins(me.family_id, memberId)) === 0) {
@@ -391,6 +404,7 @@ export async function setMemberRole(
 export async function removeMember(memberId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return ADMINS_ONLY;
   if (!UUID_RE.test(memberId) || memberId === me.id) return { ok: false, message: "Use Leave the family to remove yourself." };
   const rows = await sql`
@@ -406,6 +420,7 @@ export async function removeMember(memberId: string, _prev: ActionState): Promis
 export async function leaveFamily(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   const [{ others }] = await sql<{ others: number }[]>`
     SELECT count(*)::int AS others FROM public.profiles WHERE family_id = ${me.family_id} AND id <> ${me.id}
   `;
@@ -460,6 +475,7 @@ export async function logCheckin(
 ): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
   const note = formData ? text(formData, "note") : "";
   if (note.length > 280) return { ok: false, message: "Keep the note under 280 characters." };
@@ -490,6 +506,7 @@ export async function undoCheckin(
 ): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
 
   try {
@@ -517,6 +534,7 @@ export async function undoCheckin(
 export async function cheer(checkinId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(checkinId)) return { ok: false, message: "Check-in not found." };
   try {
     const rows = await sql`
@@ -553,6 +571,7 @@ export async function cheer(checkinId: string, _prev: ActionState): Promise<Acti
 export async function uncheer(checkinId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(checkinId)) return { ok: false, message: "Check-in not found." };
   try {
     await sql`
@@ -571,6 +590,7 @@ export async function uncheer(checkinId: string, _prev: ActionState): Promise<Ac
 export async function thankCheers(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   try {
     await sql`
       UPDATE public.cheers ch
@@ -594,6 +614,7 @@ export async function thankCheers(_prev: ActionState): Promise<ActionState> {
 export async function createGoal(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
 
   const title = text(formData, "title");
   const category = text(formData, "category");
@@ -641,6 +662,7 @@ export async function renameGoal(
 ): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
   const title = text(formData, "title");
   if (title.length < 2 || title.length > 80) {
@@ -667,6 +689,7 @@ export async function renameGoal(
 export async function endGoal(goalId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
   try {
     const rows = await sql`
@@ -691,6 +714,7 @@ export async function endGoal(goalId: string, _prev: ActionState): Promise<Actio
 export async function pauseGoal(goalId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
   try {
     const rows = await sql`
@@ -720,6 +744,7 @@ export async function pauseGoal(goalId: string, _prev: ActionState): Promise<Act
 export async function resumeGoal(goalId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
   try {
     const resumed = await sql.begin(async (tx) => {
@@ -760,6 +785,7 @@ export async function resumeGoal(goalId: string, _prev: ActionState): Promise<Ac
 export async function deleteGoal(goalId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
   try {
     const rows = await sql`
@@ -794,6 +820,7 @@ export async function setGoalStrava(
 ): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (!UUID_RE.test(goalId)) return { ok: false, message: "Goal not found." };
   const strava = stravaType(text(formData, "strava_sport_type"));
   if (strava === undefined) return { ok: false, message: "Pick a Strava activity type from the list." };
@@ -825,6 +852,7 @@ export async function setGoalStrava(
 export async function syncStravaNow(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   try {
     const result = await syncStrava(me, true);
     refresh();
@@ -846,6 +874,7 @@ export async function syncStravaNow(_prev: ActionState): Promise<ActionState> {
 export async function importMyStravaHistory(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   try {
     const imported = await importStravaHistory(me);
     refresh();
@@ -867,6 +896,7 @@ export async function importMyStravaHistory(_prev: ActionState): Promise<ActionS
 export async function syncEveryoneStrava(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return { ok: false, message: "Only a family admin can sync everyone." };
   try {
     const r = await syncFamilyStrava(me.family_id);
@@ -896,6 +926,7 @@ const PULSE_COOLDOWN_SECONDS = 30;
 export async function refreshFamilyPulse(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   try {
     const r = await syncFamilyStrava(me.family_id, { history: false, cooldownSeconds: PULSE_COOLDOWN_SECONDS });
     refresh();
@@ -925,6 +956,7 @@ export async function refreshFamilyPulse(_prev: ActionState): Promise<ActionStat
 export async function setJourney(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return { ok: false, message: "Only a family admin can set the journey." };
   const title = text(formData, "title");
   const target = Number(text(formData, "target_miles"));
@@ -1014,6 +1046,7 @@ export async function setJourney(_prev: ActionState, formData: FormData): Promis
 export async function deleteJourney(journeyId: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return { ok: false, message: "Only a family admin can delete a journey." };
   if (!UUID_RE.test(journeyId)) return { ok: false, message: "Journey not found." };
   try {
@@ -1033,6 +1066,7 @@ export async function deleteJourney(journeyId: string, _prev: ActionState): Prom
 export async function disconnectStrava(_prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   try {
     await forgetStrava(me.id);
   } catch (err) {
@@ -1052,6 +1086,7 @@ export async function disconnectStrava(_prev: ActionState): Promise<ActionState>
 export async function awardPrize(month: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return { ok: false, message: "Only a family admin can award the prize." };
   if (!MONTH_RE.test(month)) return { ok: false, message: "Unknown month." };
   const familyId = me.family_id;
