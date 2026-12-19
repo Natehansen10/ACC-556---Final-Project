@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentMember } from "@/lib/auth";
+import { READ_ONLY_MESSAGE, isDemoVisitor } from "@/lib/demo";
 import { sql } from "@/lib/db";
 import {
   BONUS_SPIN_STREAK,
@@ -32,6 +33,7 @@ export type GameResult = { ok: boolean; message: string; data?: Record<string, u
 
 class GameError extends Error {}
 const SIGNED_OUT: GameResult = { ok: false, message: "Please sign in again." };
+const READ_ONLY: GameResult = { ok: false, message: READ_ONLY_MESSAGE };
 const NOT_READY: GameResult = { ok: false, message: "The game isn't switched on yet." };
 
 function done(message: string, data?: Record<string, unknown>): GameResult {
@@ -58,6 +60,7 @@ export async function spin(): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   try {
     if (!(await canSpinToday(m.id, m.today))) throw new GameError("Check in a goal first, then spin.");
     const result = await sql.begin(async (tx) => {
@@ -123,6 +126,7 @@ export async function setPerk(perk: string, on: boolean): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   if (!PERKS.some((p) => p.id === perk)) return { ok: false, message: "Unknown perk." };
   try {
     await sql.begin(async (tx) => {
@@ -160,6 +164,7 @@ export async function buyItem(itemId: string): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   if (typeof itemId !== "string" || itemId.length > 40) return { ok: false, message: "Item not found." };
   try {
     const out = await sql.begin(async (tx) => {
@@ -201,6 +206,7 @@ export async function undoBuy(buyId: string): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   if (!/^\d{1,18}$/.test(buyId)) return { ok: false, message: "Nothing to undo." };
   try {
     await sql.begin(async (tx) => {
@@ -232,6 +238,7 @@ export async function equip(slot: string, itemId: string | null): Promise<GameRe
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   if (!["frame", "banner", "hat", "top", "bottoms", "shoes", "extra"].includes(slot)) return { ok: false, message: "Unknown slot." };
   try {
     if (itemId === null) {
@@ -268,6 +275,7 @@ export async function saveLook(look: BodyLook): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   const ok = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
   if (
     !ok(look.skin, 5) || !ok(look.hair, 7) || !ok(look.hair_color, 5) || !ok(look.eyes, 5) || !ok(look.mouth, 5) ||
@@ -296,6 +304,7 @@ export async function saveCharacterName(raw: string): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   const name = String(raw ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
   if ([...name].length > 20) return { ok: false, message: "Names are 20 characters or fewer." };
   if (name && !/^[\p{L}\p{N} .'&!?-]+$/u.test(name)) return { ok: false, message: "Use letters, numbers and simple punctuation." };
@@ -317,6 +326,7 @@ export async function buyUpgrade(upgrade: string): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   const def = UPGRADES.find((u) => u.id === upgrade);
   if (!def) return { ok: false, message: "Unknown upgrade." };
   try {
@@ -347,6 +357,7 @@ export async function startBooster(): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   try {
     await sql.begin(async (tx) => {
       await tickIn(tx, m.id, m.today);
@@ -375,6 +386,7 @@ export async function sendTaps(count: number): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   if (!Number.isInteger(count) || count < 1) return { ok: false, message: "No taps." };
   try {
     const out = await sql.begin(async (tx) => {
@@ -399,6 +411,7 @@ export async function chooseTrack(track: string): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   if (!TRACKS.some((t) => t.id === track)) return { ok: false, message: "Unknown track." };
   try {
     const [s] = await sql<{ bonus_laps: number }[]>`
@@ -423,6 +436,7 @@ export async function findSecret(code: string): Promise<GameResult> {
   const m = await me();
   if (!m) return SIGNED_OUT;
   if (m === "not-ready") return NOT_READY;
+  if (isDemoVisitor(m.id)) return READ_ONLY;
   if (!CLIENT_SECRETS.includes(code)) return { ok: false, message: "Nothing here." };
   try {
     const fresh = await sql.begin(async (tx) => {
@@ -448,6 +462,6 @@ export async function findSecret(code: string): Promise<GameResult> {
 // After a check-in or a cheer: pay right away so the coins fly while you're still looking.
 export async function settleMine(): Promise<void> {
   const m = await getCurrentMember();
-  if (!m) return;
+  if (!m || isDemoVisitor(m.id)) return;
   await settleQuietly(m.id, m.timezone, m.today);
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/app/actions";
 import { getCurrentMember } from "@/lib/auth";
+import { READ_ONLY_MESSAGE, isDemoVisitor } from "@/lib/demo";
 import { sql } from "@/lib/db";
 
 // Writes for the named monthly prize and a journey's finish date and reward (sql/23).
@@ -13,6 +14,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MONTH_RE = /^\d{4}-\d{2}-01$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SIGNED_OUT: ActionState = { ok: false, message: "Please sign in again." };
+const READ_ONLY: ActionState = { ok: false, message: READ_ONLY_MESSAGE };
 const ADMINS_ONLY: ActionState = { ok: false, message: "Only a family admin can do that." };
 
 function text(formData: FormData | undefined, key: string): string {
@@ -41,6 +43,7 @@ export async function setPrizePlan(_prev: ActionState, formData: FormData): Prom
   const month = text(formData, "month");
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return ADMINS_ONLY;
   if (!MONTH_RE.test(month) || month < me.month || month > nextMonth(me.month)) {
     return { ok: false, message: "You can name the prize for this month or next month." };
@@ -71,6 +74,7 @@ export async function setPrizePlan(_prev: ActionState, formData: FormData): Prom
 export async function clearPrizePlan(month: string, _prev: ActionState): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return ADMINS_ONLY;
   if (!MONTH_RE.test(month)) return { ok: false, message: "Unknown month." };
   try {
@@ -92,6 +96,7 @@ export async function clearPrizePlan(month: string, _prev: ActionState): Promise
 export async function setJourneyFinish(journeyId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await getCurrentMember();
   if (!me) return SIGNED_OUT;
+  if (isDemoVisitor(me.id)) return READ_ONLY;
   if (me.role !== "admin") return ADMINS_ONLY;
   if (!UUID_RE.test(journeyId)) return { ok: false, message: "Journey not found." };
   const parsed = finishFields(formData);
